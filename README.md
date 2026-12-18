@@ -17,7 +17,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: release 0.4 "Cimbru"** (0.3 "Zarzavat" is the last published one until 0.4 is shipped). Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: release 0.4 "Cimbru"** (published as v0.4.0). Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
