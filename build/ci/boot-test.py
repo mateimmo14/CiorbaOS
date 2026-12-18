@@ -59,8 +59,16 @@ def write_png(path, w, h, rgb):
                 + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
 
+def _menu_bar_pixel(r, g, b):
+    # graphical GRUB (gfxterm): light-red highlight (255,85,85); Calamares/desktop reds have a higher green part
+    if r >= 220 and 55 <= g <= 125 and 55 <= b <= 125:
+        return True
+    # plain text-mode GRUB (what Secure Boot ends up with when gfxterm is refused): VGA red (170,0,0)
+    return 140 <= r <= 200 and g <= 30 and b <= 30
+
+
 def grub_menu_visible(w, h, rgb):
-    """GRUB's highlighted entry is a long light-red (255,85,85) bar. Look for >= 300 px in one row.
+    """GRUB's highlighted entry is a long red bar. Look for >= 300 px of it in one row.
 
     A plain pixel count is not enough: the red Plymouth logo has plenty of similar pixels but is round,
     so it never forms a straight run that long."""
@@ -70,7 +78,7 @@ def grub_menu_visible(w, h, rgb):
         base = y * w * 3
         for x in range(w):
             i = base + x * 3
-            if rgb[i] >= 220 and 55 <= rgb[i + 1] <= 125 and 55 <= rgb[i + 2] <= 125:
+            if _menu_bar_pixel(rgb[i], rgb[i + 1], rgb[i + 2]):
                 run += 1
                 if run >= need:
                     return True
@@ -190,7 +198,7 @@ def main():
                     w, h, rgb = read_ppm(ppm)
                     write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), w, h, rgb)
                 break
-            time.sleep(3)
+            time.sleep(1 if not keys_sent else 3)
         else:
             reason = "GRUB menu never appeared" if not keys_sent else "no display manager within the time limit"
     finally:

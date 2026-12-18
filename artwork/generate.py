@@ -361,6 +361,10 @@ def main(out):
     cal = os.path.join(out, sh, "calamares/branding/ciorba")
     render(logo_svg_path, os.path.join(cal, "logo.png"), w=256, h=256)
     render(logo_svg_path, os.path.join(cal, "icon.png"), w=128, h=128)
+    # pictures for the installer's "Pachet de aplicații" step (same tiles as the app icons)
+    appicons.write_preset_svgs(os.path.join(tmp, "presets"))
+    for ident in appicons.PRESET_ICONS:
+        render(os.path.join(tmp, "presets", f"preset-{ident}.svg"), os.path.join(cal, f"preset-{ident}.png"), w=256, h=256)
     wel = os.path.join(tmp, "cal-welcome.svg")
     W, H = 1000, 560
     write(wel, f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'

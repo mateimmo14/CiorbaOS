@@ -8,8 +8,18 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > this section before stopping: what is done, what is half-done, what to do next,
 > and what you verified vs. could NOT verify. Keep it short and honest. Date it.
 
-**Last updated:** 2026-12-18. Everything below is committed and pushed to `claude/laughing-dirac-r8hv8g`
-(the last commit may lag by the final doc edits; check `git status`). **CI run 2 (2026-12-18) built a 1.7 GB ISO (squashfs 1.5 GB); BIOS and UEFI boot tests passed; the Secure Boot test only "failed" because the test's GRUB-menu detector was fooled by the Plymouth logo, and its screenshots show the full Bors desktop up under Secure Boot.** Never installed to disk yet.
+**Last updated:** 2026-12-18 (late). Keep this section current: the user asked for AGENTS.md to be updated
+constantly and to be pushed before usage runs out, because the work is handed to another model (Codex) next.
+Dev branch `claude/laughing-dirac-r8hv8g`; open PR #1 (dev -> main) is how the user merges (releases cannot be created from the Claude session type, HTTP 403; do not work around it).
+
+**State of CI:** run 50304415079 (commit 4dbda13): build OK (ISO 1.7 GB), BIOS + UEFI boot tests PASS, Secure Boot test FAILED only because the GRUB-menu detector missed it (under Secure Boot GRUB falls back to *text-mode* colours: VGA red 170,0,0 instead of the light-red graphical bar). Its screenshots show the whole Bors desktop up under Secure Boot, and the earlier fixes held (no startup overview, Bun venit opaque, no "too hot" popup at login). Detector fixed since (`_menu_bar_pixel` in `build/ci/boot-test.py`, tested on real screenshots); the polling is 1 s until the menu is handled.
+
+**Done after that run (committed locally/pushed, all UNVERIFIED by CI until the next run):**
+* One terminal only: kitty named **Oala** (GNOME Terminal removed from `packages.list`; `org.gnome.desktop.default-applications.terminal`=kitty; Nautilus right-click "Deschide în Oala" via `overlay/usr/share/nautilus-python/extensions/ciorba-oala.py`, needs `python3-nautilus`; `00-ciorba` dconf file is now just comments).
+* Icon set: `artwork/appicons.py` draws 14 stock-app icons (Nautilus, kitty, TextEditor, Settings, SystemMonitor, Epiphany, Calculator, Evince, eog, DiskUtility, FileRoller, Totem, tweaks, Logs; names verified from the real .desktop files) into the `Ciorba` icon theme by real icon name, plus the same tile style for Store/Welcome/installer. Contact sheet looked at; never seen in the real shell.
+* Installer app choices (Calamares): two steps after "users": `packagechooser@presets` (one preset: minim, birou, creativ, dezvoltator, jocuri, complet) and `packagechooser@apps` (any extra apps). Both use method `legacy` (they only store ids in global storage). Our own job `ciorbaapps` (`overlay/usr/lib/ciorba/calamares-modules/ciorbaapps/`, listed in `modules-search`) installs the packages in the target with apt, *non-fatally* (the stock `packages` module would abort the whole install after partitioning): it swaps in the live DNS servers for the chroot, tries one transaction then package by package, and writes failures to `/var/lib/ciorba/apps-not-installed`; Bun venit shows a banner to retry from Ciorba Store. Needs internet; `hasInternet` comes from the welcome module check. `tests/calamares-apps-test.py` passes (ids match, 33 packages resolve on noble, fake-libcalamares logic test). **Never run inside real Calamares**: global-storage key names (`packagechooser_<instance id>`) and the Python job API usage were read from upstream v3.3.5 source, not run.
+
+**Agents in flight when this was written (check `git status` / `git log` for their result):** (1) Plymouth logo off-centre on the user's VMware VM: investigation + fix in `overlay/usr/share/plymouth/themes/ciorba/` and the Plymouth part of `artwork/generate.py`; (2) arm64 ISO as a separate workflow `.github/workflows/build-iso-arm64.yml` (ARCH-parametrized build scripts, `build/packages-{amd64,arm64}.list`, UEFI-only ISO, boot-test mode `uefi-arm64`). Both are untested until CI runs; arm64 in particular has never been built.
 
 **Goal:** first fully usable CiorbaOS release: Ubuntu 24.04 base, "Bors Desktop" (GNOME), Ciorba theme,
 Ciorba Store, Calamares installer, release ISO built **only by GitHub Actions** (the user asked for this;
@@ -37,6 +47,7 @@ never build the ISO by hand in the dev container).
 * boot-test.py menu detection now looks for a long straight light-red run (GRUB highlight), not just red pixels.
 
 ### Next steps, in order
+0. Look at the first CI run that contains the Oala/icon/installer-apps changes (and the arm64 workflow once it exists). Things most likely to break: package list for arm64, `python3-nautilus`, kitty needing OpenGL in VMs (software GL usually works), Calamares loading the `ciorbaapps` module from the extra search path, the VMware Plymouth centring fix.
 1. **Every push to the dev branch builds** (dispatch returns 404 until the workflow is on `main`; the `push` trigger is a temporary workaround). Read the run, fix the first failure. Artifacts: `ciorbaos-iso`, `boot-*`.
 2. Read the boot-test screenshots/serial logs (artifacts `boot-bios`, `boot-uefi`, `boot-uefi-secureboot`). Trust them over assumptions. Check the Bors session actually starts, the shell extension loads (gauge in the top bar), the Plymouth theme shows.
 3. Try the installer path in a VM by hand if possible (the user can); CI does not install.

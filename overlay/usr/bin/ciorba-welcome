@@ -22,6 +22,7 @@ UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))
 SKIP_FLAG = os.path.join(STATE_DIR, "welcome-skip")
+MISSING_APPS = "/var/lib/ciorba/apps-not-installed"  # written by the installer job (ciorbaapps)
 
 # (title, subtitle, colour-scheme, gtk-theme, preview file)
 LOOKS = [
@@ -74,6 +75,20 @@ class WelcomeWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         header.set_show_title(False)
         view.add_top_bar(header)
+
+        # Apps picked in the installer that could not be downloaded (no internet) are listed by the
+        # installer in this file; offer to finish the job from Ciorba Store.
+        if not live and os.path.exists(MISSING_APPS):
+            try:
+                with open(MISSING_APPS, encoding="utf-8") as f:
+                    names = [ln.strip() for ln in f if ln.strip()]
+            except OSError:
+                names = []
+            more = f" ({', '.join(names[:4])}{'…' if len(names) > 4 else ''})" if names else ""
+            banner = Adw.Banner(title=f"Unele aplicații alese la instalare nu s-au descărcat{more}.",
+                                button_label="Deschide Ciorba Store", revealed=True)
+            banner.connect("button-clicked", self._open_store_for_missing)
+            view.add_top_bar(banner)
 
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         clamp = Adw.Clamp(maximum_size=620, margin_top=8, margin_bottom=28, margin_start=18, margin_end=18)
@@ -193,6 +208,10 @@ class WelcomeWindow(Adw.ApplicationWindow):
         # Safety net: if the compositor stalls frame callbacks (window behind the overview, VM, ...) the
         # animation can freeze half way. After 700 ms the window is fully visible no matter what.
         self.connect("map", lambda *_: GLib.timeout_add(700, self._ensure_visible))
+
+    def _open_store_for_missing(self, banner):
+        launch_desktop("os.ciorba.Store.desktop")
+        banner.set_revealed(False)
 
     def _ensure_visible(self):
         self.set_opacity(1.0)

@@ -200,6 +200,22 @@ def logs():
         + rows + rings), "lo")
 
 
+def games():
+    return tile("#6FB04C", "#336B22", (
+        f'<path d="M150 170H362a68 68 0 0 1 66 54l24 100a46 46 0 0 1-80 40l-30-44H170l-30 44a46 46 0 0 1-80-40l24-100a68 68 0 0 1 66-54Z" fill="{CREAM}"/>'
+        f'<path d="M180 214V282M146 248H214" stroke="{BROTH}" stroke-width="22" stroke-linecap="round"/>'
+        f'<circle cx="322" cy="222" r="18" fill="{TOMATO}"/><circle cx="372" cy="262" r="18" fill="{LEMON}"/>'
+        f'<circle cx="272" cy="262" r="18" fill="#4D8FD8"/><circle cx="322" cy="302" r="18" fill="{PARSLEY}"/>'), "ga")
+
+
+def everything():
+    return tile("#E86A3E", "#A82A18", (
+        f'<path d="M96 262H416c0 84-60 138-160 138S96 346 96 262Z" fill="{CREAM}"/>'
+        f'<path d="M96 262H416" stroke="{CREAM_2}" stroke-width="10"/>'
+        f'<path d="M176 226c-18-26 18-40 0-70M256 226c-18-26 18-40 0-70M336 226c-18-26 18-40 0-70" fill="none" stroke="{CREAM}" stroke-width="14" stroke-linecap="round" opacity=".75"/>'
+        f'<circle cx="190" cy="318" r="14" fill="{TOMATO}"/><circle cx="256" cy="346" r="14" fill="{PARSLEY}"/><circle cx="322" cy="318" r="14" fill="{LEMON}"/>'), "ev")
+
+
 # --------------------------------------------------- our own apps (logo + badge) --
 def brand_badge(glyph, viewbox, inner):
     g = {
@@ -232,6 +248,24 @@ APP_ICONS = {
     "org.gnome.tweaks": tweaks,
     "org.gnome.Logs": logs,
 }
+
+
+# installer preset id -> drawing (rendered as the picture next to the preset in Calamares)
+PRESET_ICONS = {
+    "minim": everything,      # a plain bowl
+    "birou": text_editor,
+    "creativ": image_viewer,
+    "dezvoltator": terminal,
+    "jocuri": games,
+    "complet": archive,       # the full jar
+}
+
+
+def write_preset_svgs(dest_dir):
+    os.makedirs(dest_dir, exist_ok=True)
+    for ident, fn in PRESET_ICONS.items():
+        with open(os.path.join(dest_dir, f"preset-{ident}.svg"), "w", encoding="utf-8") as f:
+            f.write(fn())
 
 
 def write_theme_icons(dest_dir):
