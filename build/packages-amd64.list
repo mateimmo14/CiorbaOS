@@ -1,0 +1,11 @@
+# Extra packages for the amd64 image (added on top of packages.list).
+
+## --- CPU microcode (x86 only) ----------------------------------------------
+intel-microcode
+amd64-microcode
+
+## --- bootloader pieces: BIOS + UEFI + Secure Boot ---------------------------
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed

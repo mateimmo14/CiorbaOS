@@ -2,12 +2,14 @@ name: Build CiorbaOS ISO
 
 # The ISO is only ever built here, never on a laptop or in a dev container.
 #   Actions -> "Build CiorbaOS ISO" -> Run workflow
-# A release is published only when you tick "release" or push a tag like v0.1.0.
+# Releases: every push to the `deploy` branch builds, boot-tests and publishes a release named after the
+# commit message (tags v0.2.0, v0.2.1, ... see build/ci/release.sh). You can also tick "release" when
+# running the workflow by hand.
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Publish a GitHub pre-release when the build succeeds"
+        description: "Publish a GitHub release when the build succeeds"
         type: boolean
         default: false
       boot_tests:
@@ -15,10 +17,9 @@ on:
         type: boolean
         default: true
   push:
-    tags: ["v*"]
     # While the workflow only exists on this branch, GitHub cannot "Run workflow" it (that needs the
     # file on the default branch), so pushes to the dev branch build + boot-test. Remove after merging to main.
-    branches: ["claude/laughing-dirac-r8hv8g"]
+    branches: ["deploy", "claude/laughing-dirac-r8hv8g"]
     paths-ignore: ["**.md", "tests/**"]
 
 permissions:
@@ -26,7 +27,8 @@ permissions:
 
 concurrency:
   group: build-iso-${{ github.ref }}
-  cancel-in-progress: true
+  # never cancel a deploy build: every push to deploy must end up as a release
+  cancel-in-progress: ${{ github.ref != 'refs/heads/deploy' }}
 
 jobs:
   build:
@@ -118,56 +120,22 @@ jobs:
           retention-days: 14
 
   release:
-    name: Publish pre-release
+    name: Publish release
     needs: [build, boot-test]
     # run even if boot tests were skipped, but not if they failed
     if: ${{ always() && needs.build.result == 'success' && needs.boot-test.result != 'failure'
-            && (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release == 'true') }}
+            && (github.ref == 'refs/heads/deploy' || github.event.inputs.release == 'true') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4     # for the commit message (release title/description) and release.sh
       - uses: actions/download-artifact@v4
         with:
           name: ciorbaos-iso
           path: out/
 
-      - name: Create release
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          cd out
-          ISO=$(ls ./*.iso | head -n1 | sed 's#^\./##')
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            VER=$(echo "$ISO" | sed -E 's/^ciorbaos-([0-9.]+)-.*/\1/')
-            TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
-          fi
-          # GitHub allows at most 2 GiB per release asset: split bigger ISOs into parts.
-          SIZE=$(stat -c %s "$ISO")
-          ASSETS=("$ISO.sha256" "$ISO.manifest")
-          if [ "$SIZE" -gt $((1900 * 1024 * 1024)) ]; then
-            split -b 1900M -d -a 2 "$ISO" "$ISO.part"
-            rm "$ISO"
-            ASSETS+=("$ISO".part*)
-            JOIN="The ISO is split in parts (GitHub's 2 GiB asset limit). Join them, then verify:
-          \`\`\`
-          cat ${ISO}.part* > ${ISO}
-          sha256sum -c ${ISO}.sha256
-          \`\`\`"
-          else
-            ASSETS+=("$ISO")
-            JOIN="Verify the download with \`sha256sum -c ${ISO}.sha256\`."
-          fi
-          cat > notes.md <<EOF
-          CiorbaOS pre-release: Ubuntu 24.04 base, Bors Desktop, Ciorba Store, Calamares installer.
-
-          ${JOIN}
-
-          Write it to a USB stick with Fedora Media Writer, balenaEtcher or \`dd\`. This is an early build:
-          read the README for what has and has not been tested.
-          EOF
-          gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --target "$GITHUB_SHA" \
-            --title "CiorbaOS ${TAG}" --notes-file notes.md --prerelease
+        run: bash build/ci/release.sh out

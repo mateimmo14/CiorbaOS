@@ -1,4 +1,6 @@
 # Packages installed into the CiorbaOS image (one per line, '#' = comment).
+# This file holds what is common to every architecture; build/packages-$ARCH.list is added on top
+# (CPU microcode, GRUB/shim flavour). Both are installed by build/chroot/setup.sh.
 # Installed with --no-install-recommends on purpose: Ubuntu's metapackages
 # hard-depend on snapd, Firefox-the-snap and cloud-init, none of which belong on
 # a live ISO built in a chroot (snaps cannot be installed without systemd/loop
@@ -59,8 +61,6 @@ gir1.2-gnomedesktop-4.0
 ## --- kernel, firmware, live boot -------------------------------------------
 linux-image-generic
 linux-firmware
-intel-microcode
-amd64-microcode
 initramfs-tools
 casper
 plymouth
@@ -69,12 +69,9 @@ cryptsetup
 cryptsetup-initramfs
 
 ## --- bootloader pieces (so the installer can run grub-install) -------------
+# (the per-architecture GRUB/shim packages are in packages-amd64.list / packages-arm64.list)
 grub2-common
 grub-common
-grub-pc-bin
-grub-efi-amd64-bin
-grub-efi-amd64-signed
-shim-signed
 efibootmgr
 
 ## --- filesystems & disk tools ---------------------------------------------

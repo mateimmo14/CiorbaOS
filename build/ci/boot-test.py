@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Smoke-test a CiorbaOS ISO in QEMU (used by .github/workflows/build-iso.yml).
 
-    boot-test.py ISO --mode bios|uefi|uefi-secureboot --out DIR [--timeout SECONDS]
+    boot-test.py ISO --mode bios|uefi|uefi-secureboot|uefi-arm64 --out DIR [--timeout SECONDS]
 
 What it proves, in order:
   1. the firmware finds the bootloader on the ISO (a GRUB menu shows up on screen),
@@ -9,6 +9,9 @@ What it proves, in order:
   3. casper mounts the live system and systemd reaches the display manager.
 It saves PNG screenshots to DIR so a human can look at what the machine actually showed.
 It does NOT prove that the desktop session or the installer work; read the screenshots.
+
+Mode "uefi-arm64" boots the arm64 ISO with qemu-system-aarch64 (machine "virt", AAVMF firmware) on a native
+arm64 host (build-iso-arm64.yml); there is no BIOS and no Secure Boot variant on arm64.
 Standard library only (the runner needs no extra Python packages).
 """
 import argparse
@@ -24,6 +27,8 @@ import time
 import zlib
 
 OVMF = "/usr/share/OVMF"
+AAVMF = "/usr/share/AAVMF"      # package qemu-efi-aarch64
+MODES = ["bios", "uefi", "uefi-secureboot", "uefi-arm64"]
 SUCCESS = re.compile(r"Started .*(GNOME Display Manager|gdm)|Reached target .*Graphical Interface", re.I)
 TROUBLE = re.compile(r"Kernel panic|emergency mode|Dependency failed for|Failed to mount", re.I)
 
@@ -117,8 +122,33 @@ class Monitor:
             pass
 
 
+def qemu_cmd_arm64(iso, tmp, serial, mon, kvm):
+    """qemu-system-aarch64 on the generic "virt" board: UEFI (AAVMF) is the only way to boot."""
+    code = f"{AAVMF}/AAVMF_CODE.fd"
+    vars_src = f"{AAVMF}/AAVMF_VARS.fd"
+    vars_dst = os.path.join(tmp, "vars.fd")
+    shutil.copy(vars_src, vars_dst)
+    # gic-version=max: GICv3 where available (needed for >8 CPUs and what the firmware expects), both for KVM and TCG.
+    # pauth-impdef=on makes the "max" CPU much faster under TCG (no real pointer-authentication hashing).
+    machine = "virt,gic-version=max" + (",accel=kvm" if kvm else ",accel=tcg")
+    cpu = "host" if kvm else "max,pauth-impdef=on"
+    return ["qemu-system-aarch64", "-machine", machine, "-m", "4096", "-smp", "2", "-cpu", cpu,
+            "-display", "none", "-device", "virtio-gpu-pci",
+            # the virt board has no PS/2: GRUB and the monitor's sendkey need a USB keyboard
+            "-device", "qemu-xhci", "-device", "usb-kbd",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+            "-drive", f"if=pflash,format=raw,file={vars_dst}",
+            # no IDE/SATA on virt: present the ISO as a SCSI CD-ROM
+            "-drive", f"file={iso},if=none,id=cd0,media=cdrom,format=raw,readonly=on",
+            "-device", "virtio-scsi-pci,id=scsi0", "-device", "scsi-cd,bus=scsi0.0,drive=cd0,bootindex=0",
+            "-serial", f"file:{serial}", "-monitor", f"unix:{mon},server,nowait",
+            "-nic", "user,model=virtio-net-pci", "-no-reboot"], kvm
+
+
 def qemu_cmd(iso, mode, tmp, serial, mon):
     kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+    if mode == "uefi-arm64":
+        return qemu_cmd_arm64(iso, tmp, serial, mon, kvm)
     machine = "q35" + (",accel=kvm" if kvm else ",accel=tcg") + (",smm=on" if mode == "uefi-secureboot" else "")
     cmd = ["qemu-system-x86_64", "-machine", machine, "-m", "4096", "-smp", "2",
            "-cpu", "host" if kvm else "max", "-display", "none", "-vga", "std",
@@ -140,9 +170,9 @@ def qemu_cmd(iso, mode, tmp, serial, mon):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso")
-    ap.add_argument("--mode", choices=["bios", "uefi", "uefi-secureboot"], required=True)
+    ap.add_argument("--mode", choices=MODES, required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--timeout", type=int, default=0, help="seconds; default 420 with KVM, 1500 without")
+    ap.add_argument("--timeout", type=int, default=0, help="seconds; default 420 with KVM, 1500 without (2400 for uefi-arm64: TCG is slower there)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="ciorba-boot-")
@@ -151,7 +181,7 @@ def main():
     open(serial, "w").close()
 
     cmd, kvm = qemu_cmd(a.iso, a.mode, tmp, serial, mon)
-    timeout = a.timeout or (420 if kvm else 1500)
+    timeout = a.timeout or (420 if kvm else (2400 if a.mode == "uefi-arm64" else 1500))
     print(f"[{a.mode}] KVM={'yes' if kvm else 'NO (slow emulation)'} timeout={timeout}s")
     print("   ", " ".join(cmd))
     qemu = subprocess.Popen(cmd)

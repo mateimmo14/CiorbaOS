@@ -16,7 +16,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
@@ -106,7 +106,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
         hero.append(title)
-        sub = Gtk.Label(label="Bors Desktop · versiunea 0.1 „Zeamă”")
+        sub = Gtk.Label(label="Bors Desktop · versiunea 0.2 „Perișoare”")
         sub.add_css_class("section-sub")
         hero.append(sub)
         col.append(hero)

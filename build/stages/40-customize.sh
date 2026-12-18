@@ -47,14 +47,15 @@ done
 
 # Files the chroot script needs
 mkdir -p "$CHROOT/build"
-cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/chroot/setup.sh" "$CHROOT/build/"
+cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/packages-$ARCH.list" \
+   "$ROOT/build/chroot/setup.sh" "$CHROOT/build/"
 chmod +x "$CHROOT/build/setup.sh"
 
 # --- run it ------------------------------------------------------------------
 mnt
 chroot "$CHROOT" /usr/bin/env -i \
   HOME=/root TERM=xterm PATH=/usr/sbin:/usr/bin:/sbin:/bin \
-  DEBIAN_FRONTEND=noninteractive MIRROR="$MIRROR" \
+  DEBIAN_FRONTEND=noninteractive MIRROR="$MIRROR" ARCH="$ARCH" \
   /bin/bash /build/setup.sh
 umnt
 trap - EXIT

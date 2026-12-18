@@ -21,7 +21,8 @@ apt-get -y dist-upgrade
 say "apt: installing packages"
 # Pins are already in /etc/apt/preferences.d (from the overlay): snapd and the
 # Firefox *snap stub* are blocked so nothing drags them back in.
-mapfile -t PKGS < <(grep -vE '^\s*(#|$)' /build/packages.list)
+# common list + the per-architecture one (microcode, GRUB/shim flavour)
+mapfile -t PKGS < <(grep -vhE '^\s*(#|$)' /build/packages.list "/build/packages-$ARCH.list")
 apt-get install -y --no-install-recommends "${PKGS[@]}"
 
 # ---------------------------------------------------------------- identity --
@@ -154,15 +155,23 @@ update-initramfs -c -k all
 
 # ---------------------------------------------------------- final sources --
 say "pointing apt at the official archive for the installed system"
+# arm64 (and other non-x86 ports) are served by ports.ubuntu.com, which also carries -security.
+if [ "$ARCH" = "arm64" ]; then
+  FINAL_MAIN=http://ports.ubuntu.com/ubuntu-ports/
+  FINAL_SEC=http://ports.ubuntu.com/ubuntu-ports/
+else
+  FINAL_MAIN=http://archive.ubuntu.com/ubuntu/
+  FINAL_SEC=http://security.ubuntu.com/ubuntu/
+fi
 cat > /etc/apt/sources.list.d/ubuntu.sources <<EOF
 Types: deb
-URIs: http://archive.ubuntu.com/ubuntu/
+URIs: $FINAL_MAIN
 Suites: $UBUNTU_SUITE $UBUNTU_SUITE-updates $UBUNTU_SUITE-backports
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
 Types: deb
-URIs: http://security.ubuntu.com/ubuntu/
+URIs: $FINAL_SEC
 Suites: $UBUNTU_SUITE-security
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg

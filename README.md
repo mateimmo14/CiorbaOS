@@ -4,7 +4,7 @@ A warm bowl of an operating system: **Ubuntu 24.04 LTS** underneath, a custom **
 (**Bors Desktop**), a tomato-and-sour-cream theme, its own app store, and an installer. The whole
 interface is in **Romanian** by default; the jokes are in the names, never in the error messages.
 
-> **Status: first build (release 0.1 "Zeamă").** Everything is written, but nothing has been booted on real
+> **Status: first build (release 0.2 "Perișoare").** Everything is written, but nothing has been booted on real
 > hardware yet. See [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
 
 ## What you get
@@ -37,8 +37,8 @@ the `ciorbaos-iso` artifact (ISO + `.sha256`). If a release was published, the I
 is bigger than GitHub's 2 GiB file limit it comes in `.partNN` pieces:
 
 ```sh
-cat ciorbaos-0.1.0-amd64.iso.part* > ciorbaos-0.1.0-amd64.iso
-sha256sum -c ciorbaos-0.1.0-amd64.iso.sha256
+cat ciorbaos-0.2.0-amd64.iso.part* > ciorbaos-0.2.0-amd64.iso
+sha256sum -c ciorbaos-0.2.0-amd64.iso.sha256
 ```
 
 Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtual machine works too
@@ -54,11 +54,28 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 Minimum: 2 GB RAM (4 recommended), 12 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
 shim and GRUB.
 
+## arm64 (ARM computers and VMs)
+
+There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS ISO (arm64)" → Run workflow**
+(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.2.0-arm64.iso`). It uses the same scripts
+(`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
+Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
+UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
+boot standard UEFI ISOs. Raspberry Pi style boards that need their own firmware/device trees are not covered.
+
+**Untested:** nothing about arm64 has been verified until a CI run of that workflow exists. Its QEMU boot test is
+best effort (GitHub's arm runners may have no KVM, so it can be slow and is allowed to fail). The package list is
+`build/packages.list` plus `build/packages-arm64.list`; all of it was checked to exist for arm64 on Noble.
+Some apps (for example proprietary builds on Flathub) may not have arm64 versions.
+
 ## Build it yourself (CI)
 
 The workflow `.github/workflows/build-iso.yml` runs `build/build.sh` on an Ubuntu 24.04 runner, then boots the ISO
 in QEMU three ways (BIOS, UEFI, UEFI + Secure Boot), saving screenshots and the serial log as artifacts.
-A release is only published if you tick **release** when running the workflow, or push a `v*` tag.
+Releases are made by the workflows, never by hand: **every push to the `deploy` branch** builds the ISO(s), boot-tests
+them and publishes a release whose title and description are the commit message. Tags count up per minor version
+(`v0.2.0`, `v0.2.1`, ...; the minor comes from `OS_VERSION` in `build/config.env`). The amd64 and arm64 workflows attach
+their ISOs to the same release (`build/ci/release.sh`). You can also tick **release** when running a workflow by hand.
 
 Pipeline (`build/stages/`): `deps → art → bootstrap → customize → squashfs → iso`.
 
@@ -103,7 +120,7 @@ the live session, GDM auto-login and the Bors session, the shell extension insid
 ```
 assets/     supplied brand images (logo, wallpapers, photo, avatar)
 artwork/    generate.py (build-time rendering), prepare_assets.py (one-off import of the supplied images)
-build/      host-side pipeline; chroot/setup.sh runs inside the image; ci/boot-test.py is the QEMU smoke test
+build/      host-side pipeline (ARCH=amd64|arm64); chroot/setup.sh runs inside the image; ci/boot-test.py is the QEMU smoke test
 overlay/    files copied into the image (mirrors the root filesystem), including all app code
 tests/      quick local checks (see tests/README.md)
 AGENTS.md   handoff log + style guide for whoever continues the work (human or AI)

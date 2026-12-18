@@ -8,9 +8,11 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > this section before stopping: what is done, what is half-done, what to do next,
 > and what you verified vs. could NOT verify. Keep it short and honest. Date it.
 
-**Last updated:** 2026-12-18 (late). Keep this section current: the user asked for AGENTS.md to be updated
-constantly and to be pushed before usage runs out, because the work is handed to another model (Codex) next.
-Dev branch `claude/laughing-dirac-r8hv8g`; open PR #1 (dev -> main) is how the user merges (releases cannot be created from the Claude session type, HTTP 403; do not work around it).
+**Last updated:** 2026-12-18 (end of session). The user asked for this file to be kept current and for everything to be pushed before usage runs out, because the work is handed to another model (Codex) next.
+Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` is open) and `deploy` (see Releases below). The user is in the Romanian-speaking, hobby-OS mindset: funny names, but a really usable system.
+
+**Releases (user decision, 2026-12-18):** done by workflows only. Every push to branch `deploy` builds, boot-tests and publishes a GitHub release named after the commit message (title = subject, description = body) with tags `v<minor>.N` (`v0.2.0`, `v0.2.1`, ...). Logic: `build/ci/release.sh`, shared by `build-iso.yml` (amd64) and `build-iso-arm64.yml`; whichever finishes first creates the release, the other attaches. The Claude session type cannot create releases itself (HTTP 403) and must not work around that.
+**Version bump checklist** (0.2 "Perișoare" is current): `build/config.env` (`OS_VERSION`, `OS_CODENAME`, `ISO_LABEL`), `overlay/usr/share/calamares/branding/ciorba/branding.desc`, `VERSION` in `overlay/usr/bin/{ciorba-store,ciorba-welcome,ciorbafetch}` and the label in ciorba-welcome, README status line. Codenames are soups: 0.1 Zeamă, 0.2 Perișoare (other candidates the user saw: Rădăuțeană, Burtă, Zarzavat, Găluște).
 
 **State of CI:** run 50304415079 (commit 4dbda13): build OK (ISO 1.7 GB), BIOS + UEFI boot tests PASS, Secure Boot test FAILED only because the GRUB-menu detector missed it (under Secure Boot GRUB falls back to *text-mode* colours: VGA red 170,0,0 instead of the light-red graphical bar). Its screenshots show the whole Bors desktop up under Secure Boot, and the earlier fixes held (no startup overview, Bun venit opaque, no "too hot" popup at login). Detector fixed since (`_menu_bar_pixel` in `build/ci/boot-test.py`, tested on real screenshots); the polling is 1 s until the menu is handled.
 
@@ -19,7 +21,9 @@ Dev branch `claude/laughing-dirac-r8hv8g`; open PR #1 (dev -> main) is how the u
 * Icon set: `artwork/appicons.py` draws 14 stock-app icons (Nautilus, kitty, TextEditor, Settings, SystemMonitor, Epiphany, Calculator, Evince, eog, DiskUtility, FileRoller, Totem, tweaks, Logs; names verified from the real .desktop files) into the `Ciorba` icon theme by real icon name, plus the same tile style for Store/Welcome/installer. Contact sheet looked at; never seen in the real shell.
 * Installer app choices (Calamares): two steps after "users": `packagechooser@presets` (one preset: minim, birou, creativ, dezvoltator, jocuri, complet) and `packagechooser@apps` (any extra apps). Both use method `legacy` (they only store ids in global storage). Our own job `ciorbaapps` (`overlay/usr/lib/ciorba/calamares-modules/ciorbaapps/`, listed in `modules-search`) installs the packages in the target with apt, *non-fatally* (the stock `packages` module would abort the whole install after partitioning): it swaps in the live DNS servers for the chroot, tries one transaction then package by package, and writes failures to `/var/lib/ciorba/apps-not-installed`; Bun venit shows a banner to retry from Ciorba Store. Needs internet; `hasInternet` comes from the welcome module check. `tests/calamares-apps-test.py` passes (ids match, 33 packages resolve on noble, fake-libcalamares logic test). **Never run inside real Calamares**: global-storage key names (`packagechooser_<instance id>`) and the Python job API usage were read from upstream v3.3.5 source, not run.
 
-**Agents in flight when this was written (check `git status` / `git log` for their result):** (1) Plymouth logo off-centre on the user's VMware VM: investigation + fix in `overlay/usr/share/plymouth/themes/ciorba/` and the Plymouth part of `artwork/generate.py`; (2) arm64 ISO as a separate workflow `.github/workflows/build-iso-arm64.yml` (ARCH-parametrized build scripts, `build/packages-{amd64,arm64}.list`, UEFI-only ISO, boot-test mode `uefi-arm64`). Both are untested until CI runs; arm64 in particular has never been built.
+* **arm64 workflow written, UNTESTED on GitHub.** `build/*` takes `ARCH=amd64|arm64` (default amd64; `config.env` picks the ports mirror for arm64, `setup.sh` writes ports.ubuntu.com final apt sources, `packages.list` = common + `packages-$ARCH.list`, `10-deps.sh` refuses a host of another arch, `50-squashfs.sh` drops `-Xbcj x86` on arm64, `60-iso.sh` builds a UEFI-only hybrid ISO with `shimaa64`/`grubaa64` and `@SERIAL_CONSOLE@` in `grub.cfg` = `ttyAMA0,115200`). Workflow `build-iso-arm64.yml` runs on `ubuntu-24.04-arm`, same triggers/release logic (`build/ci/release.sh`, own concurrency group), boot test `--mode uefi-arm64` is `continue-on-error`. Checked locally on the x86 dev box: package lists simulated for arm64 on ports.ubuntu.com, shim/grub/AAVMF file paths read out of the real arm64 debs, the arm64 xorriso command on a dummy tree (El Torito UEFI entry + GPT ESP), and a mini ISO with the real arm64 shim+GRUB booted in `qemu-system-aarch64` (TCG) through `boot-test.py`'s own command builder: GRUB menu appeared, `grub_menu_visible` fired, `sendkey` moved the selection. NOT checked: debootstrap/chroot on arm64, kernel/initrd boot, the desktop on arm64 (virtio-gpu), Calamares install on arm64, Secure Boot on arm64, disk space on the arm runner. amd64 packaging is unchanged (same package set, same xorriso command).
+
+**Agents in flight when this was written (check `git status` / `git log` for their result):** (1) Plymouth logo off-centre on the user's VMware VM: investigation + fix in `overlay/usr/share/plymouth/themes/ciorba/` and the Plymouth part of `artwork/generate.py`; (2) arm64 ISO as a separate workflow `.github/workflows/build-iso-arm64.yml` (ARCH-parametrized build scripts, `build/packages-{amd64,arm64}.list`, UEFI-only ISO, boot-test mode `uefi-arm64`): **written (see the arm64 bullet below)**. Both are untested until CI runs; arm64 in particular has never been built.
 
 **Goal:** first fully usable CiorbaOS release: Ubuntu 24.04 base, "Bors Desktop" (GNOME), Ciorba theme,
 Ciorba Store, Calamares installer, release ISO built **only by GitHub Actions** (the user asked for this;
@@ -86,7 +90,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 
 | Thing | CiorbaOS name | | Thing | CiorbaOS name |
 |---|---|---|---|---|
-| OS | CiorbaOS (releases are soups: 0.1 "Zeamă") | | Disks | Frigider |
+| OS | CiorbaOS (releases are soups: 0.1 "Zeamă", 0.2 "Perișoare") | | Disks | Frigider |
 | Desktop | **Bors Desktop** (session `bors`) | | Archive manager | Borcan |
 | App store | **Ciorba Store** (`os.ciorba.Store`) | | Videos | Televizorul |
 | First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
@@ -133,7 +137,7 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 3. **Never claim something works if only CI can prove it.** Say "untested until CI runs".
 4. **Don't fight Ubuntu where it isn't needed.** We keep `ubuntu-session`, Ubuntu's dock/appindicator/tiling extensions and `GNOME_SHELL_SESSION_MODE=ubuntu` (those extensions only load in that mode). Bors is its own *session* (own `gnome-session` name + systemd target + look) on top.
 5. **No snaps.** `snapd` and the Firefox snap stub are pinned out (`overlay/etc/apt/preferences.d`). Extra apps come from apt or Flathub via Ciorba Store.
-6. **Package list changes:** edit `build/packages.list`, then verify with `apt-cache policy` and `apt-get -s install --no-install-recommends $(grep -vE '^\s*(#|$)' build/packages.list)` on Ubuntu 24.04.
+6. **Package list changes:** edit `build/packages.list` (common) or `build/packages-amd64.list` / `build/packages-arm64.list` (per arch; the amd64 and arm64 builds merge common + their own), then verify with `apt-cache policy` and `apt-get -s install --no-install-recommends $(grep -vE '^\s*(#|$)' build/packages.list)` on Ubuntu 24.04.
 7. **Branding must survive upgrades.** Package-owned files get overwritten; re-apply from `/usr/lib/ciorba/rebrand.sh` / `rename-apps.py` (run after every dpkg operation). Prefer overrides (`/usr/local/share/applications`, gsettings overrides, dconf, extension stylesheets) over editing packaged files. Don't ship overlay files that a package also owns as a conffile (dpkg conffile conflicts); append in `chroot/setup.sh` instead (see `.bashrc`).
 8. **Overlay mirrors the rootfs** and is rsynced over `/`; keep exec bits. Hand-placed overlay files must win over generated art.
 9. **Calamares runs as root in the live session** (`sudo -E`; casper gives passwordless sudo). Keep module configs minimal; cleanup steps use `|| true`. The Calamares package ships no module `.conf` defaults.
@@ -147,7 +151,7 @@ assets/       supplied brand images (logo, wallpapers, photo, avatar)
 artwork/      generate.py (build-time rendering) + prepare_assets.py (one-off import)
 build/        host-side pipeline; chroot/setup.sh runs inside the image
   config.env  name, version, codename, mirror, ISO label
-  packages.list, iso/grub.cfg, stages/10..60
+  packages.list (common), packages-amd64.list, packages-arm64.list, iso/grub.cfg, stages/10..60   (ARCH=amd64|arm64)
 overlay/      files copied over / in the image (mirrors the rootfs), incl. all app code:
   usr/bin/{ciorba-store,ciorba-welcome,ciorba-installer,ciorbafetch}
   usr/lib/ciorba/{store-helper,rebrand.sh,rename-apps.py,live-session.sh}
@@ -157,7 +161,8 @@ overlay/      files copied over / in the image (mirrors the rootfs), incl. all a
   usr/share/gnome-shell/extensions/bors-shell@ciorba.os/    usr/share/plymouth/themes/ciorba/
   etc/ (apt, dconf, polkit, netplan, skel, xdg/kitty, default/grub.d)
 .github/workflows/build-iso.yml   build + QEMU boot tests (BIOS/UEFI/Secure Boot) + opt-in release
-build/ci/boot-test.py             QEMU smoke test used by the workflow
+.github/workflows/build-iso-arm64.yml   arm64 twin (native arm runner, UEFI only, best-effort QEMU boot test, shares build/ci/release.sh)
+build/ci/boot-test.py             QEMU smoke test used by the workflows (modes bios, uefi, uefi-secureboot, uefi-arm64)
 tests/                            local checks (gauge unit test, how to run GTK apps headless)
 ```
 
