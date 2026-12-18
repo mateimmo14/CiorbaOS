@@ -7,7 +7,7 @@ Usage: generate.py <output-root>
 Where the pixels come from:
   assets/logo.svg           the brand logo (supplied)        -> every logo/icon below
   assets/wallpaper-*.png    the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
-  everything else           drawn from code in this file     -> badges, spinner, installer slides...
+  everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
 Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
 """
@@ -18,6 +18,9 @@ import subprocess
 import sys
 
 from PIL import Image, ImageEnhance, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import appicons  # noqa: E402  (stock-app icon set)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(REPO, "assets")
@@ -243,19 +246,10 @@ def logo_parts():
 
 
 def badge_icon(glyph):
-    """App icon = the logo nested in a viewBox'd <svg> (so any logo size fits 512x512),
-    plus a small coloured glyph badge in the bottom-right corner."""
+    """Our own apps: same tile as the stock-app icons (appicons.py), with the supplied logo
+    nested in a viewBox'd <svg> (so any logo size fits) and a small glyph badge."""
     viewbox, inner = logo_parts()
-    g = {
-        "store": ('<path d="M-30 -8 h60 l-6 42 h-48 z" fill="#fff"/><path d="M-16 -8 c0 -26 32 -26 32 0" fill="none" stroke="#fff" stroke-width="9"/>'),
-        "welcome": ('<path d="M-30 -2 L-8 22 L32 -26" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'),
-        "install": ('<path d="M0 -30 V14 M-22 -8 L0 18 L22 -8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 32 H30" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'),
-    }[glyph]
-    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57"}[glyph]
-    return ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'width="512" height="512" viewBox="0 0 512 512">'
-            f'<svg x="0" y="0" width="512" height="512" viewBox="{viewbox}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
-            f'<g transform="translate(398 398)"><circle r="82" fill="{colour}" stroke="#fff" stroke-width="10"/>{g}</g></svg>')
+    return appicons.brand_badge(glyph, viewbox, inner)
 
 
 def symbolic_svg():
@@ -334,6 +328,8 @@ def main(out):
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "places/start-here.svg"))
     os.symlink("start-here.svg", os.path.join(ciorba_icons, "places/distributor-logo.svg"))
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "apps/distributor-logo-ciorba.svg"))
+    # icons for the stock apps, under their real icon names, so the Ciorba theme beats Yaru's
+    appicons.write_theme_icons(os.path.join(ciorba_icons, "apps"))
 
     # shell extension icon (monochrome, hand-drawn)
     ext = os.path.join(out, sh, "gnome-shell/extensions/bors-shell@ciorba.os/icons")

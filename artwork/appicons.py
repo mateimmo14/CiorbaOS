@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Hand-drawn (from code) app icons for the default CiorbaOS apps.
+
+Every icon is a 512x512 SVG: a soft rounded tile with a vertical gradient and a glyph in
+sour-cream white with one accent colour. Same corner radius, same lighting, same stroke
+weights everywhere, so the dock and the overview look like one family.
+
+generate.py writes these into the `Ciorba` icon theme under the *real icon names* of
+the apps (org.gnome.Nautilus, kitty, ...), so no .desktop file has to be edited.
+
+  python3 artwork/appicons.py sheet OUT.png   # contact sheet to eyeball the set
+"""
+import math
+import os
+import subprocess
+import sys
+
+CREAM = "#FFF4DE"
+CREAM_2 = "#E6CFA3"
+TOMATO = "#E2552B"
+PAPRIKA = "#B8321E"
+BROTH = "#2B1810"
+BROTH_2 = "#4A2418"
+PARSLEY = "#5B9A3C"
+LEMON = "#F2C14E"
+CARROT = "#F08A24"
+WOOD = "#9A5A32"
+
+
+def tile(top, bottom, body, uid):
+    """Rounded tile: drop shadow, gradient, thin top highlight."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">'
+        '<defs>'
+        f'<linearGradient id="{uid}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/>'
+        f'<stop offset="1" stop-color="{bottom}"/></linearGradient>'
+        f'<linearGradient id="{uid}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<filter id="{uid}s" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="9"/></filter>'
+        '</defs>'
+        f'<rect x="34" y="46" width="444" height="444" rx="110" fill="#000" opacity=".28" filter="url(#{uid}s)"/>'
+        f'<rect x="32" y="28" width="448" height="448" rx="110" fill="url(#{uid}g)"/>'
+        f'<rect x="33.500" y="29.500" width="445" height="445" rx="108.500" fill="none" stroke="url(#{uid}h)" stroke-width="3"/>'
+        f'{body}</svg>'
+    )
+
+
+def _gear(cx, cy, r_out, r_in, teeth, hole):
+    """Gear outline (trapezoid teeth) plus a round hole, for fill-rule=evenodd."""
+    pts = []
+    pitch = 2 * math.pi / teeth
+    for k in range(teeth):
+        a = k * pitch - math.pi / 2
+        for r, da in ((r_in, -0.36 * pitch), (r_out, -0.2 * pitch), (r_out, 0.2 * pitch), (r_in, 0.36 * pitch)):
+            pts.append(f"{cx + r * math.cos(a + da):.1f},{cy + r * math.sin(a + da):.1f}")
+    ring = "M" + " L".join(pts) + "Z"
+    hole_path = f"M{cx - hole},{cy} a{hole},{hole} 0 1 0 {2 * hole},0 a{hole},{hole} 0 1 0 {-2 * hole},0Z"
+    return ring + hole_path
+
+
+def _rod_beads(y, xs, fills):
+    out = [f'<path d="M122 {y} H390" stroke="{CREAM}" stroke-width="8" stroke-linecap="round"/>']
+    for x, f in zip(xs, fills):
+        out.append(f'<circle cx="{x}" cy="{y}" r="25" fill="{f}" stroke="#00000033" stroke-width="3"/>')
+    return "".join(out)
+
+
+# --------------------------------------------------------------------- glyphs --
+def files():
+    return tile("#F2724A", "#B8321E", (
+        f'<path d="M104 372V164a26 26 0 0 1 26-26h74l38 36h110a26 26 0 0 1 26 26v176a26 26 0 0 1-26 26H130a26 26 0 0 1-26-26Z" fill="{CREAM_2}"/>'
+        f'<rect x="96" y="214" width="320" height="170" rx="28" fill="{CREAM}"/>'
+        f'<rect x="96" y="214" width="320" height="30" rx="15" fill="#fff" opacity=".55"/>'
+        f'<circle cx="256" cy="304" r="22" fill="{TOMATO}"/>'
+        f'<path d="M256 282c6-12 20-14 28-8-4 12-18 16-28 8Z" fill="{PARSLEY}"/>'), "fi")
+
+
+def terminal():
+    return tile("#5B3022", "#2B1810", (
+        f'<path d="M226 150c-14-16 14-28 0-46M286 150c-14-16 14-28 0-46" fill="none" stroke="{CREAM}" stroke-width="12" stroke-linecap="round" opacity=".6"/>'
+        f'<path d="M136 244H376V318a76 76 0 0 1-76 76H212a76 76 0 0 1-76-76Z" fill="{CREAM}"/>'
+        f'<rect x="96" y="262" width="46" height="26" rx="13" fill="{CREAM_2}"/><rect x="370" y="262" width="46" height="26" rx="13" fill="{CREAM_2}"/>'
+        f'<path d="M124 244C124 184 388 184 388 244Z" fill="{TOMATO}"/>'
+        f'<circle cx="256" cy="190" r="15" fill="{CREAM}"/>'
+        f'<path d="M198 292l36 26-36 26" fill="none" stroke="{BROTH}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M252 350h56" stroke="{TOMATO}" stroke-width="16" stroke-linecap="round"/>'), "te")
+
+
+def text_editor():
+    return tile("#F7BE4C", "#D9801C", (
+        f'<rect x="124" y="98" width="220" height="300" rx="26" fill="{CREAM}"/>'
+        f'<path d="M158 168H310M158 218H310M158 268H262" stroke="{CREAM_2}" stroke-width="16" stroke-linecap="round"/>'
+        f'<path d="M408 418L296 306" stroke="{WOOD}" stroke-width="30" stroke-linecap="round"/>'
+        f'<ellipse cx="282" cy="292" rx="52" ry="34" transform="rotate(45 282 292)" fill="#B9703F"/>'
+        f'<ellipse cx="274" cy="284" rx="34" ry="20" transform="rotate(45 274 284)" fill="#fff" opacity=".18"/>'), "ed")
+
+
+def settings():
+    return tile("#7DBB57", "#3F7A2A", (
+        f'<path d="{_gear(256, 256, 150, 114, 10, 50)}" fill="{CREAM}" fill-rule="evenodd"/>'
+        f'<circle cx="256" cy="256" r="30" fill="{TOMATO}"/>'), "se")
+
+
+def system_monitor():
+    return tile("#D8492F", "#8E2415", (
+        f'<rect x="100" y="108" width="312" height="312" rx="40" fill="{CREAM}"/>'
+        f'<rect x="100" y="108" width="312" height="70" rx="40" fill="{CREAM_2}"/><rect x="100" y="140" width="312" height="38" fill="{CREAM_2}"/>'
+        f'<circle cx="160" cy="143" r="16" fill="{TOMATO}"/><circle cx="208" cy="143" r="16" fill="{LEMON}"/><circle cx="256" cy="143" r="16" fill="{PARSLEY}"/>'
+        f'<rect x="140" y="204" width="232" height="176" rx="24" fill="{BROTH}"/>'
+        f'<path d="M160 340l44-52 36 30 40-70 32 36 20-28" fill="none" stroke="{LEMON}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M150 226a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v4H150Z" fill="#fff" opacity=".12"/>'), "sm")
+
+
+def browser():
+    return tile("#5A9BE6", "#2A5DA8", (
+        f'<circle cx="256" cy="256" r="140" fill="{CREAM}"/>'
+        f'<g fill="none" stroke="#2A5DA8" stroke-width="14" stroke-linecap="round">'
+        f'<ellipse cx="256" cy="256" rx="60" ry="140"/><path d="M116 256H396"/>'
+        f'<path d="M136 192Q256 226 376 192M136 320Q256 286 376 320"/></g>'
+        f'<circle cx="256" cy="256" r="140" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="6"/>'
+        f'<circle cx="352" cy="170" r="22" fill="{TOMATO}" stroke="{CREAM}" stroke-width="8"/>'), "br")
+
+
+def calculator():
+    return tile("#F7A042", "#CF6A14", (
+        f'<rect x="102" y="112" width="308" height="288" rx="34" fill="none" stroke="{CREAM}" stroke-width="22"/>'
+        + _rod_beads(180, (160, 204, 248, 352), (CREAM, CREAM, CREAM, TOMATO))
+        + _rod_beads(256, (160, 300, 344, 388), (TOMATO, CREAM, CREAM, CREAM))
+        + _rod_beads(332, (160, 204, 296, 340), (CREAM, CREAM, TOMATO, TOMATO))), "ca")
+
+
+def doc_viewer():
+    return tile("#A8603A", "#5E2E18", (
+        f'<path d="M256 152C222 122 164 120 108 140V382C164 362 222 366 256 398Z" fill="{CREAM}"/>'
+        f'<path d="M256 152C290 122 348 120 404 140V382C348 362 290 366 256 398Z" fill="{CREAM_2}"/>'
+        f'<path d="M144 190q54-12 86 8M144 236q54-12 86 8M144 282q54-12 86 8" fill="none" stroke="#C9AE7B" stroke-width="12" stroke-linecap="round"/>'
+        f'<path d="M282 198q32-20 86-8M282 244q32-20 86-8M282 290q32-20 86-8" fill="none" stroke="#B89A66" stroke-width="12" stroke-linecap="round"/>'
+        f'<path d="M318 128h40v104l-20-18-20 18Z" fill="{TOMATO}"/>'), "dv")
+
+
+def image_viewer():
+    return tile("#55BBAD", "#2A7C76", (
+        f'<rect x="96" y="116" width="320" height="280" rx="30" fill="{CREAM}"/>'
+        f'<clipPath id="ivc"><rect x="126" y="146" width="260" height="220" rx="14"/></clipPath>'
+        f'<g clip-path="url(#ivc)"><rect x="126" y="146" width="260" height="220" fill="#9CCBEF"/>'
+        f'<circle cx="332" cy="200" r="26" fill="{LEMON}"/>'
+        f'<path d="M110 380L206 250L262 322L312 262L400 380Z" fill="{PARSLEY}"/>'
+        f'<path d="M206 250L232 285L206 276L184 285Z" fill="#fff" opacity=".7"/></g>'), "iv")
+
+
+def disks():
+    return tile("#82C8EC", "#3F8FC0", (
+        f'<rect x="146" y="90" width="220" height="332" rx="34" fill="{CREAM}"/>'
+        f'<path d="M146 214H366" stroke="#A9C7D8" stroke-width="10"/>'
+        f'<rect x="322" y="132" width="14" height="52" rx="7" fill="#8AA9BC"/><rect x="322" y="240" width="14" height="86" rx="7" fill="#8AA9BC"/>'
+        f'<circle cx="194" cy="140" r="17" fill="{TOMATO}"/><rect x="178" y="258" width="46" height="30" rx="6" fill="{LEMON}" transform="rotate(-6 200 272)"/>'
+        f'<rect x="168" y="420" width="30" height="16" rx="6" fill="#2F6F98"/><rect x="314" y="420" width="30" height="16" rx="6" fill="#2F6F98"/>'
+        f'<rect x="146" y="90" width="220" height="40" rx="20" fill="#fff" opacity=".4"/>'), "di")
+
+
+def archive():
+    return tile("#EBB83E", "#BB8014", (
+        f'<rect x="164" y="98" width="184" height="52" rx="16" fill="{PAPRIKA}"/>'
+        f'<rect x="164" y="98" width="184" height="18" rx="9" fill="#fff" opacity=".22"/>'
+        f'<path d="M178 150H334V178c40 20 48 46 48 78V352a50 50 0 0 1-50 50H180a50 50 0 0 1-50-50V256c0-32 8-58 48-78Z" fill="{CREAM}"/>'
+        f'<rect x="150" y="232" width="212" height="112" rx="16" fill="{TOMATO}"/>'
+        f'<path d="M256 232V344" stroke="{CREAM}" stroke-width="10" stroke-dasharray="14 12"/>'
+        f'<rect x="236" y="276" width="40" height="26" rx="8" fill="{CREAM}"/>'
+        f'<path d="M158 196c-16 16-20 32-20 60" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".65"/>'), "ar")
+
+
+def video():
+    return tile("#A862B2", "#66307C", (
+        f'<path d="M256 168L196 106M256 168L318 106" stroke="{CREAM}" stroke-width="14" stroke-linecap="round"/>'
+        f'<rect x="88" y="166" width="336" height="222" rx="38" fill="{CREAM}"/>'
+        f'<rect x="118" y="196" width="276" height="162" rx="22" fill="{BROTH}"/>'
+        f'<path d="M232 226V328L318 277Z" fill="{TOMATO}" stroke="{CREAM}" stroke-width="12" stroke-linejoin="round"/>'
+        f'<rect x="152" y="388" width="34" height="18" rx="6" fill="{CREAM_2}"/><rect x="326" y="388" width="34" height="18" rx="6" fill="{CREAM_2}"/>'
+        f'<path d="M126 206q60-12 130-12" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="12" stroke-linecap="round"/>'), "tv")
+
+
+def tweaks():
+    def row(y, x0, x1, knob_x, fill):
+        return (f'<path d="M{x0} {y}H{x1}" stroke="{CREAM}" stroke-width="16" stroke-linecap="round" opacity=".5"/>'
+                f'<path d="M{x0} {y}H{knob_x}" stroke="{CREAM}" stroke-width="16" stroke-linecap="round"/>'
+                f'<circle cx="{knob_x}" cy="{y}" r="32" fill="{fill}" stroke="{CREAM}" stroke-width="12"/>')
+    return tile("#7488A3", "#3F4D64", (
+        row(170, 118, 394, 190, TOMATO) + row(256, 118, 394, 322, LEMON) + row(342, 118, 394, 246, PARSLEY)), "tw")
+
+
+def logs():
+    rows = "".join(
+        f'<rect x="196" y="{y}" width="34" height="14" rx="7" fill="{TOMATO}"/>'
+        f'<rect x="242" y="{y}" width="{w}" height="14" rx="7" fill="#CDB78C"/>'
+        for y, w in ((158, 96), (206, 74), (254, 100), (302, 60), (350, 88)))
+    rings = "".join(f'<rect x="124" y="{y}" width="56" height="16" rx="8" fill="{PAPRIKA}"/>' for y in (136, 196, 256, 316, 376))
+    return tile("#D0954F", "#9C6624", (
+        f'<rect x="150" y="100" width="244" height="316" rx="28" fill="{CREAM}"/>'
+        f'<rect x="150" y="100" width="54" height="316" rx="28" fill="{CREAM_2}"/><rect x="176" y="100" width="28" height="316" fill="{CREAM_2}"/>'
+        + rows + rings), "lo")
+
+
+# --------------------------------------------------- our own apps (logo + badge) --
+def brand_badge(glyph, viewbox, inner):
+    g = {
+        "store": '<path d="M-30 -8h60l-6 42h-48z" fill="#fff"/><path d="M-16 -8c0-26 32-26 32 0" fill="none" stroke="#fff" stroke-width="9"/>',
+        "welcome": '<path d="M-30 -2L-8 22L32 -26" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>',
+        "install": ('<path d="M0 -30V14M-22 -8L0 18L22 -8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'
+                    '<path d="M-30 32H30" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'),
+    }[glyph]
+    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57"}[glyph]
+    return tile("#5B3022", "#2B1810", (
+        f'<svg x="86" y="64" width="340" height="340" viewBox="{viewbox}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
+        f'<g transform="translate(394 394)"><circle r="76" fill="{colour}" stroke="{CREAM}" stroke-width="10"/>'
+        f'<g transform="scale(.9)">{g}</g></g>'), "b" + glyph[:2])
+
+
+# icon name in the Ciorba theme -> drawing
+APP_ICONS = {
+    "org.gnome.Nautilus": files,
+    "kitty": terminal,
+    "org.gnome.TextEditor": text_editor,
+    "org.gnome.Settings": settings,
+    "org.gnome.SystemMonitor": system_monitor,
+    "org.gnome.Epiphany": browser,
+    "org.gnome.Calculator": calculator,
+    "org.gnome.Evince": doc_viewer,
+    "org.gnome.eog": image_viewer,
+    "org.gnome.DiskUtility": disks,
+    "org.gnome.FileRoller": archive,
+    "org.gnome.Totem": video,
+    "org.gnome.tweaks": tweaks,
+    "org.gnome.Logs": logs,
+}
+
+
+def write_theme_icons(dest_dir):
+    os.makedirs(dest_dir, exist_ok=True)
+    for name, fn in APP_ICONS.items():
+        with open(os.path.join(dest_dir, f"{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(fn())
+
+
+def contact_sheet(out_png, size=160):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        write_theme_icons(d)
+        files_ = sorted(os.listdir(d))
+        cols = 5
+        rows = (len(files_) + cols - 1) // cols
+        pad = 24
+        W = cols * (size + pad) + pad
+        H = rows * (size + pad) + pad
+        parts = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}">'
+                 f'<rect width="{W}" height="{H}" fill="#1E1410"/>']
+        for i, fn in enumerate(files_):
+            x = pad + (i % cols) * (size + pad)
+            y = pad + (i // cols) * (size + pad)
+            data = open(os.path.join(d, fn), encoding="utf-8").read()
+            inner = data[data.index(">") + 1:data.rindex("</svg>")]
+            parts.append(f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 512 512">{inner}</svg>')
+        parts.append("</svg>")
+        sheet = os.path.join(d, "sheet.svg")
+        open(sheet, "w", encoding="utf-8").write("".join(parts))
+        subprocess.run(["rsvg-convert", "-o", out_png, sheet], check=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "sheet":
+        contact_sheet(sys.argv[2])
+    else:
+        sys.exit(__doc__)
