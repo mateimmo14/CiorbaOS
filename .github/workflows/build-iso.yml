@@ -45,7 +45,7 @@ jobs:
           df -h /
 
       - name: Build
-        run: sudo env MIRROR=http://azure.archive.ubuntu.com/ubuntu ./build/build.sh
+        run: sudo env MIRROR=http://azure.archive.ubuntu.com/ubuntu bash ./build/build.sh
 
       - name: Locate ISO
         id: find
