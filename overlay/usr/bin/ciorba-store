@@ -7,11 +7,13 @@ The GUI never runs as root. Every change goes through /usr/lib/ciorba/store-help
 via pkexec, which validates its arguments (see that file and the polkit policy).
 """
 import concurrent.futures
+import functools
 import hashlib
 import json
 import os
 import platform
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -478,6 +480,27 @@ def badge(app):
     return lbl
 
 
+# Parts of the system that must never be offered for removal. Keep identical to PROTECTED_APT in
+# /usr/lib/ciorba/store-helper, which enforces it as root (tests/store-protected-test.py compares the two).
+PROTECTED_APT = re.compile(
+    r"^(gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+
+
+@functools.lru_cache(maxsize=None)
+def apt_protected(name):
+    """True for packages that are part of the system: the Store shows them as installed but locked."""
+    base = name.split(":")[0]
+    if PROTECTED_APT.match(base):
+        return True
+    try:
+        info = subprocess.run(["dpkg-query", "-W", "-f=${Essential}|${Priority}", "--", base],
+                              capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    essential, _, priority = info.partition("|")
+    return essential.strip() == "yes" or priority.strip() in ("required", "important")
+
+
 class GetButton(Gtk.Button):
     """Install / Installing... / Installed (click = remove). Keeps itself in sync."""
 
@@ -507,7 +530,11 @@ class GetButton(Gtk.Button):
         elif st == "installed":
             self.set_label("Instalat ✓")
             self.add_css_class("installed-button")
-            self.set_tooltip_text("Apasă pentru a elimina")
+            if self.locked():
+                self.set_sensitive(False)
+                self.set_tooltip_text("Face parte din sistem și nu poate fi eliminat")
+            else:
+                self.set_tooltip_text("Apasă pentru a elimina")
         elif st == "unavailable":
             self.set_label("Indisponibil")
             self.set_sensitive(False)
@@ -518,8 +545,13 @@ class GetButton(Gtk.Button):
             self.add_css_class("get-button")
             self.set_tooltip_text("Instalează")
 
+    def locked(self):
+        return self.app["source"] == "apt" and apt_protected(self.app["ref"])
+
     def _clicked(self, _b):
         if self.window.state(self.app) == "installed":
+            if self.locked():
+                return
             self.window.confirm_remove(self.app)
         else:
             self.window.install(self.app)
@@ -1162,6 +1194,9 @@ class StoreWindow(Adw.ApplicationWindow):
 
     # ---- running changes -------------------------------------------------------------------------
     def confirm_remove(self, app):
+        if app["source"] == "apt" and apt_protected(app["ref"]):
+            self.toast(f"{app['name']} face parte din sistem și nu poate fi eliminat.", None)
+            return
         dlg = Adw.AlertDialog(heading=f"Elimini {app['name']}?",
                               body="Aplicația va fi dezinstalată. Documentele tale nu sunt atinse.")
         dlg.add_response("cancel", "Păstrează")

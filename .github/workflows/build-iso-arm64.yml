@@ -28,7 +28,9 @@ permissions:
 
 concurrency:
   # a different group from build-iso.yml, so the two workflows never cancel each other
-  group: build-iso-arm64-${{ github.ref }}
+  # deploy: one group PER COMMIT. GitHub keeps only one *pending* run per group and replaces the older
+  # pending one, so a shared group would silently drop the release of a commit pushed in between.
+  group: build-iso-arm64-${{ github.ref == 'refs/heads/deploy' && github.sha || github.ref }}
   # never cancel a deploy build: every push to deploy must end up as a release
   cancel-in-progress: ${{ github.ref != 'refs/heads/deploy' }}
 

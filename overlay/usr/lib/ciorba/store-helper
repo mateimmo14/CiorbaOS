@@ -26,6 +26,11 @@ import sys
 APT_NAME = re.compile(r"^[a-z0-9][a-z0-9+.\-]*(:[a-z0-9]+)?$")
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
 FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+# Parts of the system that the Store must never remove, whatever the user clicks (the GUI shows them as locked
+# too; keep this pattern identical to PROTECTED_APT in /usr/bin/ciorba-store, tests/store-protected-test.py checks).
+PROTECTED_APT = re.compile(
+    r"^(gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+MAX_REMOVED_WITH = 40  # removing one app must not drag a whole stack of packages with it
 
 ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8",
            APT_LISTCHANGES_FRONTEND="none", NEEDRESTART_MODE="a",
@@ -43,6 +48,26 @@ APT_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--fo
 def run(cmd):
     say("$ " + " ".join(cmd))
     return subprocess.call(cmd, env=ENV, stdin=subprocess.DEVNULL)
+
+
+def protected_reason(pkg):
+    """Why `apt-get remove pkg` must be refused, or None. Simulates the removal (dependants go too), so
+    removing a library that gdm3 needs is caught as well as removing gdm3 itself."""
+    sim = subprocess.run(["apt-get", "-s", "-q", "remove", pkg], env=ENV, stdin=subprocess.DEVNULL,
+                         capture_output=True, text=True)
+    if sim.returncode != 0:
+        return None  # not installed / unknown: let the real apt-get say so
+    gone = [m.group(1) for m in re.finditer(r"^Remv (\S+)", sim.stdout, re.M)]
+    for name in gone:
+        base = name.split(":")[0]
+        info = subprocess.run(["dpkg-query", "-W", "-f=${Essential}|${Priority}", "--", base], env=ENV,
+                              capture_output=True, text=True).stdout
+        essential, _, priority = info.partition("|")
+        if PROTECTED_APT.match(base) or essential.strip() == "yes" or priority.strip() in ("required", "important"):
+            return base if base == pkg else f"{pkg} (ar elimina și {base})"
+    if len(gone) > MAX_REMOVED_WITH:
+        return f"{pkg} (ar elimina {len(gone)} pachete)"
+    return None
 
 
 def lists_empty():
@@ -95,6 +120,10 @@ def main(argv):
             return 1
         return run(["apt-get", "install", "-y"] + APT_OPTS + [args[0]])
     if cmd == "apt-remove":
+        why = protected_reason(args[0])
+        if why:
+            say(f"Refuz să elimin {why}: face parte din sistem.")
+            return 3
         return run(["apt-get", "remove", "-y", "--autoremove", args[0]])
     if cmd == "apt-upgrade":
         if run(["apt-get", "update"]) != 0:
