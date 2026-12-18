@@ -10,7 +10,17 @@ color-scheme='prefer-dark'
 font-name='Ubuntu Sans 11'
 monospace-font-name='Ubuntu Sans Mono 13'
 enable-hot-corners=false
+show-battery-percentage=true
+clock-show-weekday=true
 enable-animations=true
+
+[org.gnome.desktop.peripherals.touchpad]
+tap-to-click=true
+
+# "Lumina de lumânare": warmer screen in the evening (automatic from the location/time zone, user can turn it off)
+[org.gnome.settings-daemon.plugins.color]
+night-light-enabled=true
+night-light-schedule-automatic=true
 
 [org.gnome.desktop.sound]
 theme-name='Yaru'

@@ -77,7 +77,9 @@ are tuned a little faster than stock GNOME (details below) and always honour the
 * **New in 0.4:** pick your own accent colour in Bun venit (the top bar and dock stay tomato, and the app says so),
   Romanian spell-check, hyphenation and thesaurus, LibreOffice's Romanian pack, **Murături** (Déjà Dup backups),
   per-user Flatpaks removable without a password prompt, and optional panel habits: soup events ("Cămara e plină",
-  "Focul se stinge"), a "Pauza de ciorbă" break reminder and an automatic day/night look.
+  "Focul se stinge", "Oala dă pe dinafară" when memory is nearly full), a "Pauza de ciorbă" break reminder and an
+  automatic day/night look. Friendlier defaults: tap-to-click, battery percentage and weekday in the top bar, and a
+  warmer screen in the evening (night light, automatic, easy to turn off).
 * **Updates:** security updates install themselves (never an automatic reboot); everything else shows up in
   Ciorba Store, and the top bar tells you once a day when updates are "ready to cook".
 

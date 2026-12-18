@@ -73,10 +73,30 @@ for (const t of [S.diskText(90), S.batteryText(5)])
     assert.ok(!/[şţŞŢ]/.test(t.title + t.body), 'comma-below diacritics only');
 
 // ---- remembered state ----
-assert.deepStrictEqual(S.parseState('{"disk": 5, "battery": 7}'), {disk: 5, battery: 7});
-assert.deepStrictEqual(S.parseState('{"disk": 5}'), {disk: 5, battery: null});
+assert.deepStrictEqual(S.parseState('{"disk": 5, "battery": 7}'), {disk: 5, battery: 7, ram: null});
+assert.deepStrictEqual(S.parseState('{"disk": 5}'), {disk: 5, battery: null, ram: null});
 for (const bad of ['', 'nope', 'null', '[]', '{"disk": "x", "battery": -1}', null, undefined, 3])
-    assert.deepStrictEqual(S.parseState(bad), {disk: null, battery: null}, `parseState(${JSON.stringify(bad)})`);
-assert.deepStrictEqual(S.parseState(S.serializeState({disk: 11, battery: null})), {disk: 11, battery: null});
+    assert.deepStrictEqual(S.parseState(bad), {disk: null, battery: null, ram: null}, `parseState(${JSON.stringify(bad)})`);
+assert.deepStrictEqual(S.parseState(S.serializeState({disk: 11, battery: null})), {disk: 11, battery: null, ram: null});
 
+// ---- memory ----
+const mem = (total, avail) => `MemTotal:       ${total} kB\nMemFree:        1 kB\nMemAvailable:   ${avail} kB\nBuffers:        1 kB\n`;
+assert.strictEqual(S.ramUsedPercent(mem(1000, 100)), 90);
+assert.strictEqual(S.ramUsedPercent(mem(1000, 1000)), 0);
+assert.strictEqual(S.ramUsedPercent(mem(1000, 0)), 100);
+for (const bad of ['', 'garbage', null, undefined, 5, mem(0, 0), mem(100, 200), 'MemTotal: 100 kB\n'])
+    assert.strictEqual(S.ramUsedPercent(bad), null, `ramUsedPercent(${JSON.stringify(bad)})`);
+const ram = (o) => S.ramDecision({wasHigh: false, usedPct: 95, lastMs: null, nowMs: NOW, sinceStartMs: late, ...o});
+assert.deepStrictEqual(ram({usedPct: 91}), {high: false, notify: false});
+assert.deepStrictEqual(ram({usedPct: 92}), {high: true, notify: true});
+assert.deepStrictEqual(ram({usedPct: null}), {high: false, notify: false});
+assert.deepStrictEqual(ram({sinceStartMs: MIN}), {high: true, notify: false}, 'warm-up');
+assert.strictEqual(ram({lastMs: NOW - HOUR}).notify, false, 'cooldown 2 h');
+assert.strictEqual(ram({lastMs: NOW - 2 * HOUR}).notify, true);
+assert.strictEqual(ram({wasHigh: true, usedPct: 86}).high, true, 'hysteresis');
+assert.strictEqual(ram({wasHigh: true, usedPct: 84}).high, false);
+assert.ok(S.ramText(93).body.includes('93%'));
+// state round trip keeps the new key and tolerates old files without it
+assert.deepStrictEqual(S.parseState(S.serializeState({disk: 1, battery: 2, ram: 3})), {disk: 1, battery: 2, ram: 3});
+assert.deepStrictEqual(S.parseState('{"disk": 5}'), {disk: 5, battery: null, ram: null});
 console.log('soup-logic: ok');

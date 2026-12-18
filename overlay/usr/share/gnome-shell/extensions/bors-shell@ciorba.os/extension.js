@@ -48,6 +48,12 @@ const WISDOM = [
     'Nu există dependență circulară pe care o oală bună să n-o rezolve.',
     'Ce e în terminal rămâne în terminal.',
     'Lămâie la final, commit la început.',
+    'Un tab în plus e ca o lingură în plus: mai încape, dar oala dă pe dinafară.',
+    'Actualizează cât e ciorba caldă.',
+    'Parola bună e ca sarea: nu o spui nimănui, nu o refolosești.',
+    'Cine se grăbește strică ciorba. Cine face commit des, o salvează.',
+    'Primul gust e al terminalului, al doilea al interfeței grafice.',
+    'O pauză de ciorbă nu a stricat niciodată un proiect.',
 ];
 
 function launchDesktopApp(id) {
@@ -378,6 +384,7 @@ class SoupEvents {
         this._startedAt = GLib.get_monotonic_time();
         this._diskHigh = false;
         this._batteryLow = false;
+        this._ramHigh = false;
         this._upower = null;
         this._cancellable = new Gio.Cancellable();
         // UPower's display device = the combined battery state the shell's own power indicator uses.
@@ -419,6 +426,17 @@ class SoupEvents {
             this._remember('disk', nowMs);
         }
 
+        const ramPct = this._readRamPercent();
+        const ram = Soup.ramDecision({
+            wasHigh: this._ramHigh, usedPct: ramPct, lastMs: this._state.ram, nowMs, sinceStartMs,
+        });
+        this._ramHigh = ram.high;
+        if (ram.notify) {
+            const {title, body} = Soup.ramText(ramPct);
+            this._board.post('ram', 'Oala', 'computer-symbolic', title, body);
+            this._remember('ram', nowMs);
+        }
+
         const battery = this._readBattery();
         const bat = Soup.batteryDecision({
             wasLow: this._batteryLow, battery, lastMs: this._state.battery, nowMs, sinceStartMs,
@@ -436,6 +454,14 @@ class SoupEvents {
             const info = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
             return Soup.diskUsedPercent(
                 info.get_attribute_uint64('filesystem::size'), info.get_attribute_uint64('filesystem::free'));
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    _readRamPercent() {
+        try {
+            return Soup.ramUsedPercent(readText('/proc/meminfo') ?? '');
         } catch (_e) {
             return null;
         }
