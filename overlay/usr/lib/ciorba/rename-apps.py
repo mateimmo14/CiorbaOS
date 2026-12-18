@@ -80,6 +80,16 @@ def main():
     for fname, (name, generic, extra) in RENAMES.items():
         src = os.path.join(SRC, fname)
         if not os.path.isfile(src):
+            # the app was removed (Ciorba Store, apt): do not leave a launcher that points nowhere
+            stale = os.path.join(DST, fname)
+            try:
+                with open(stale, encoding="utf-8") as f:
+                    ours = "X-Ciorba-Original-Name=" in f.read()
+                if ours:
+                    os.remove(stale)
+                    changed += 1
+            except OSError:
+                pass
             continue
         with open(src, encoding="utf-8") as f:
             new = convert(f.read(), name, generic, extra)
@@ -91,6 +101,7 @@ def main():
         if old != new:
             with open(dst, "w", encoding="utf-8") as f:
                 f.write(new)
+            os.chmod(dst, 0o644)  # a strict root umask must not hide the launcher from normal users
             changed += 1
     if changed and os.path.exists("/usr/bin/update-desktop-database"):
         os.system("update-desktop-database -q /usr/local/share/applications 2>/dev/null")

@@ -32,7 +32,11 @@ OVMF = "/usr/share/OVMF"
 AAVMF = "/usr/share/AAVMF"      # package qemu-efi-aarch64
 MODES = ["bios", "uefi", "uefi-secureboot", "uefi-arm64"]
 SUCCESS = re.compile(r"Started .*(GNOME Display Manager|gdm)|Reached target .*Graphical Interface", re.I)
-TROUBLE = re.compile(r"Kernel panic|emergency mode|Dependency failed for|Failed to mount", re.I)
+# Fatal at once: the machine cannot continue.
+TROUBLE = re.compile(r"Kernel panic|emergency mode", re.I)
+# Reported, but only fatal if the display manager never starts: a failed optional unit (printing, Bluetooth,
+# a VM-tools mount ...) prints these too and must not fail an otherwise good boot.
+WARNING = re.compile(r"Dependency failed for|Failed to mount", re.I)
 
 
 def read_ppm(path):
@@ -195,6 +199,7 @@ def main():
         keys_sent = False
         last_shot = 0
         done_at = None
+        warned = None
         while time.time() - t0 < timeout:
             if qemu.poll() is not None:
                 reason = f"QEMU exited early with code {qemu.returncode}"
@@ -221,18 +226,26 @@ def main():
             if TROUBLE.search(text):
                 reason = "boot trouble in serial log: " + TROUBLE.search(text).group(0)
                 break
+            if warned is None and WARNING.search(text):
+                line = next((ln for ln in text.splitlines() if WARNING.search(ln)), "")
+                warned = line.strip()[:200]
+                print(f"[{a.mode}] warning in serial log (not fatal): {warned}")
             if SUCCESS.search(text) and done_at is None:
                 done_at = now
                 print(f"[{a.mode}] display manager reached at {now:.0f}s")
             if done_at is not None and now - done_at >= 25:   # let the greeter/desktop draw
                 verdict, reason = True, "display manager started"
-                if os.path.exists(ppm):
+                try:
                     w, h, rgb = read_ppm(ppm)
                     write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), w, h, rgb)
+                except (OSError, ValueError, IndexError):
+                    pass                      # a half-written screendump must not turn a PASS into a crash
                 break
             time.sleep(1 if not keys_sent else 3)
         else:
             reason = "GRUB menu never appeared" if not keys_sent else "no display manager within the time limit"
+            if warned:
+                reason += f" (serial log warned: {warned})"
     finally:
         qemu.terminate()
         try:

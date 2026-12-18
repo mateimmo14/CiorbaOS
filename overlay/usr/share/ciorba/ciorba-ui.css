@@ -2,6 +2,12 @@
  * Built on libadwaita named colours, so it follows light/dark automatically.
  * Palette: tomato #E2552B, paprika #B8321E, broth #2B1810, cream #FFF4DE, parsley #5B9A3C */
 
+/* The tomato accent. ~/.config/gtk-4.0/gtk.css (from /etc/skel) sets it for every libadwaita app, but
+ * a profile without that file would turn our own apps Adwaita-blue, so they carry it themselves. */
+@define-color accent_color #E2552B;
+@define-color accent_bg_color #E2552B;
+@define-color accent_fg_color #FFFFFF;
+
 /* ---- hero banner ---------------------------------------------------------- */
 .hero {
   background-image: linear-gradient(120deg, #F0703F 0%, #E2552B 38%, #B8321E 100%);

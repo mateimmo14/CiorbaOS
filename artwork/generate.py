@@ -330,6 +330,10 @@ def main(out):
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "places/start-here.svg"))
     os.symlink("start-here.svg", os.path.join(ciorba_icons, "places/distributor-logo.svg"))
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "apps/distributor-logo-ciorba.svg"))
+    # Yaru ships the Ubuntu mark as *symbolic* "start here" / distributor icons too (panel menus, app
+    # pickers); give those the monochrome bowl so no Ubuntu logo can leak through the inheritance.
+    for name in ("start-here-symbolic", "distributor-logo-symbolic", "ubuntu-logo-icon-symbolic"):
+        write(os.path.join(ciorba_icons, f"places/{name}.svg"), symbolic_svg())
     # icons for the stock apps, under their real icon names, so the Ciorba theme beats Yaru's
     appicons.write_theme_icons(os.path.join(ciorba_icons, "apps"))
 

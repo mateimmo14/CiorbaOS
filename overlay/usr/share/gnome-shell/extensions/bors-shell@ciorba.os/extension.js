@@ -46,7 +46,14 @@ const WISDOM = [
 function launchDesktopApp(id) {
     const app = Gio.DesktopAppInfo.new(id);
     if (app) {
-        app.launch([], null);
+        // The shell's own launch context: proper startup notification, the new window gets focus.
+        let context = null;
+        try {
+            context = global.create_app_launch_context(global.get_current_time(), -1);
+        } catch (_e) {
+            context = null;
+        }
+        app.launch([], context);
     } else {
         Main.notify('Bors Desktop', `Nu găsesc ${id} în cămară (aplicația nu este instalată).`);
     }
@@ -153,6 +160,13 @@ class CiorbaGauge extends PanelMenu.Button {
             this._tick();
             return GLib.SOURCE_CONTINUE;
         });
+        // Stop the timer whenever the actor goes away, not only when disable() calls destroy() on it.
+        this.connect('destroy', () => {
+            if (this._timer) {
+                GLib.source_remove(this._timer);
+                this._timer = 0;
+            }
+        });
     }
 
     _tick() {
@@ -187,13 +201,6 @@ class CiorbaGauge extends PanelMenu.Button {
         this._details.label.text = `Procesor ${Math.round(cpu)}%` + (temp === null ? '' : ` · ${Math.round(temp)}°C`);
     }
 
-    destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
-        super.destroy();
-    }
 });
 
 // ---- "updates are ready" notification --------------------------------------------------

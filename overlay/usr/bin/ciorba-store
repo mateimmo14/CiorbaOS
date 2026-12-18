@@ -58,7 +58,8 @@ NON_APP = re.compile(r"(^lib|-dev$|-dbg$|-dbgsym$|-doc$|-data$|-common$|-l10n$|-
 def load_catalog(path=CATALOG):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    return data["categories"], data["apps"]
+    # curated Flathub apps that are not built for this CPU (Steam, Spotify, ... on arm64) are left out
+    return data["categories"], filter_arch(data["apps"], machine_arch())
 
 
 def installed_apt():
@@ -483,8 +484,10 @@ class GetButton(Gtk.Button):
     def __init__(self, window, app):
         super().__init__()
         self.window, self.app = window, app
+        self.was_rooted = False  # a button that is not on screen YET must not be mistaken for one that is gone
         self.set_valign(Gtk.Align.CENTER)
         self.connect("clicked", self._clicked)
+        self.connect("notify::root", lambda *_: setattr(self, "was_rooted", self.was_rooted or self.get_root() is not None))
         window.register_button(self)
         self.sync()
 
@@ -737,6 +740,8 @@ class StoreWindow(Adw.ApplicationWindow):
         self.search_timer = 0
         self.selected_cat = None
         self.updates = None
+        self.task_active = False   # one helper job chain at a time (apt/dpkg hold a lock)
+        self.task_waiting = []
 
         self._build_ui()
         self.refresh_installed(then=self._after_first_refresh)
@@ -754,16 +759,18 @@ class StoreWindow(Adw.ApplicationWindow):
             return "installed" if app["ref"] in self.installed_fp else "available"
         return "installed" if app["ref"] in self.installed_apt else "available"
 
+    @staticmethod
+    def _gone(b):
+        return b.was_rooted and b.get_root() is None  # was shown once, thrown away since
+
     def register_button(self, b):
-        self.buttons = [x for x in self.buttons if x.get_root() is not None or x is b]
+        self.buttons = [x for x in self.buttons if not self._gone(x)]
         self.buttons.append(b)
 
     def sync_buttons(self):
-        for b in list(self.buttons):
-            if b.get_root() is None:
-                self.buttons.remove(b)
-            else:
-                b.sync()
+        self.buttons = [x for x in self.buttons if not self._gone(x)]
+        for b in self.buttons:
+            b.sync()
 
     def refresh_installed(self, then=None):
         def work():
@@ -1173,7 +1180,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def remove(self, app):
         cmd = "apt-remove" if app["source"] == "apt" else "flatpak-remove"
-        self._change(app, [[cmd, app["ref"]]], f"Se elimină {app['name']}…", f"{app['name']} a fost eliminată.")
+        self._change(app, [[cmd, app["ref"]]], f"Se elimină {app['name']}…", f"Am eliminat {app['name']}.")
 
     def _change(self, app, jobs, title, ok_msg):
         self.busy.add(self.key(app))
@@ -1187,7 +1194,12 @@ class StoreWindow(Adw.ApplicationWindow):
         self.run_task(title, jobs, done=finished, quiet_toast=True)
 
     def run_task(self, title, jobs, then=None, done=None, quiet_toast=False):
-        """Run helper jobs one after another with live progress."""
+        """Run helper jobs one after another with live progress. A second request made while one is running
+        waits its turn (two apt-get processes would only fight over the dpkg lock and both look broken)."""
+        if self.task_active:
+            self.task_waiting.append((title, jobs, then, done, quiet_toast))
+            return
+        self.task_active = True
         self.activity_label.set_label(title)
         self.activity_detail.set_label("Se încălzește ciorba…")
         self.activity.set_reveal_child(True)
@@ -1195,17 +1207,26 @@ class StoreWindow(Adw.ApplicationWindow):
         queue = list(jobs)
         results = []
 
+        def hide_activity():
+            if not self.task_active:
+                self.activity.set_reveal_child(False)
+            return False
+
         def next_job():
             if not queue:
                 self._stop_pulse()
                 ok = all(results)
-                GLib.timeout_add(1200, lambda: self.activity.set_reveal_child(False) or False)
+                self.task_active = False
+                GLib.timeout_add(1200, hide_activity)
                 if done:
                     done(ok)
                 elif not quiet_toast:
                     self.toast("Gata!" if ok else "Ceva nu a mers bine.", None if ok else "Detalii")
                 if ok and then:
                     then()
+                self.banner.set_revealed(apt_lists_empty())  # the "empty pantry" banner goes away once the lists are there
+                if self.task_waiting:
+                    self.run_task(*self.task_waiting.pop(0))
                 return
             job = queue.pop(0)
             self._spawn(job, lambda ok: (results.append(ok), next_job()))

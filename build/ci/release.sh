@@ -20,7 +20,8 @@ OS_VERSION=$(sed -n 's/^OS_VERSION="\(.*\)"/\1/p' "$(dirname "$0")/../config.env
 MM="${OS_VERSION%.*}"   # 0.1.0 -> 0.1
 
 TITLE=$(git log -1 --format=%s "$SHA")
-BODY=$(git log -1 --format=%b "$SHA")
+# Commit trailers (Co-Authored-By, Claude-Session links, Signed-off-by) are bookkeeping, not release notes.
+BODY=$(git log -1 --format=%b "$SHA" | sed -E '/^(Co-Authored-By|Claude-Session|Signed-off-by):/Id')
 
 cd "$DIR"
 ISO=$(ls ./*.iso | head -n1 | sed 's#^\./##')
@@ -55,11 +56,15 @@ release_tag_for_sha() {
     --jq ".[] | select(.target_commitish == \"$SHA\") | .tag_name" | head -n1
 }
 next_tag() {
+  # Count release tags AND bare git tags: a tag whose release was deleted would otherwise be picked
+  # again, and `gh release create` would then silently reuse the old tag (pointing at an old commit).
   local max=-1 n
   while read -r t; do
     n="${t#v"$MM".}"
     [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt "$max" ] && max="$n"
-  done < <(gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[].tag_name' | grep -E "^v${MM//./\\.}\.[0-9]+$" || true)
+  done < <({ gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[].tag_name'
+             gh api "repos/$REPO/git/matching-refs/tags/v$MM." --paginate --jq '.[].ref | ltrimstr("refs/tags/")'
+           } 2>/dev/null | grep -E "^v${MM//./\\.}\.[0-9]+$" || true)
   echo "v${MM}.$((max + 1))"
 }
 
@@ -67,6 +72,13 @@ for attempt in 1 2 3 4 5 6; do
   TAG=$(release_tag_for_sha || true)
   if [ -z "$TAG" ]; then
     TAG=$(next_tag)
+    # The other architecture may have created the release while we were counting tags: look once more.
+    EXISTING=$(release_tag_for_sha || true)
+    if [ -n "$EXISTING" ]; then
+      TAG="$EXISTING"
+      echo "release $TAG for this commit appeared meanwhile; attaching"
+      break
+    fi
     echo "creating release $TAG ('$TITLE')"
     # --target SHA so the tag points at exactly the commit that was built
     if gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "$TITLE" --notes-file notes.md; then

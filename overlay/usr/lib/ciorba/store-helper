@@ -36,6 +36,10 @@ def say(msg):
     print(msg, flush=True)
 
 
+# Never stop on a conffile question (stdin is /dev/null, so dpkg would abort the whole upgrade): keep what is there.
+APT_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
 def run(cmd):
     say("$ " + " ".join(cmd))
     return subprocess.call(cmd, env=ENV, stdin=subprocess.DEVNULL)
@@ -75,7 +79,9 @@ def main(argv):
             say(f"{cmd} are nevoie de exact un argument")
             return 2
         pattern = APT_NAME if cmd.startswith("apt") else FLATPAK_ID
-        if not pattern.match(args[0]):
+        # a trailing "-" would make apt-get treat the name as "remove this package" (and "foo-" on `install`
+        # is exactly that): no real package name ends that way
+        if not pattern.match(args[0]) or args[0].split(":")[0].endswith("-"):
             say(f"Refuz un nume suspect: {args[0]!r}")
             return 2
     elif args:
@@ -87,13 +93,13 @@ def main(argv):
     if cmd == "apt-install":
         if lists_empty() and run(["apt-get", "update"]) != 0:
             return 1
-        return run(["apt-get", "install", "-y", args[0]])
+        return run(["apt-get", "install", "-y"] + APT_OPTS + [args[0]])
     if cmd == "apt-remove":
         return run(["apt-get", "remove", "-y", "--autoremove", args[0]])
     if cmd == "apt-upgrade":
         if run(["apt-get", "update"]) != 0:
             return 1
-        return run(["apt-get", "dist-upgrade", "-y"])
+        return run(["apt-get", "dist-upgrade", "-y"] + APT_OPTS)
     if cmd.startswith("flatpak") and not shutil.which("flatpak", path=ENV["PATH"]):
         say("Flatpak nu este instalat pe acest sistem.")
         return 1
