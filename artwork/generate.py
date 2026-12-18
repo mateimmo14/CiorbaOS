@@ -8,7 +8,7 @@ Usage: generate.py <output-root>
 
 Where the pixels come from:
   assets/logo.svg           the brand logo (supplied)        -> every logo/icon below
-  assets/wallpaper-*.png    the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
+  assets/wallpaper-*.webp   the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
   everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
 Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
@@ -264,8 +264,8 @@ def symbolic_svg():
 
 # ------------------------------------------------------------- photo wallpapers --
 WALLPAPERS = {  # output name -> (source asset, display name)
-    "ciorba-de-seara": ("wallpaper-dark.png", "Ciorbă de Seară"),
-    "smantana": ("wallpaper-light.png", "Smântână"),
+    "ciorba-de-seara": ("wallpaper-dark.webp", "Ciorbă de Seară"),
+    "smantana": ("wallpaper-light.webp", "Smântână"),
 }
 
 
@@ -361,7 +361,7 @@ def main(out):
         render(p, os.path.join(ply, f"spinner-{i}.png"), w=64, h=64)
 
     # --- GRUB (ISO menu) background, 1920x1080, from the dark wallpaper -----------------------
-    grub_background(os.path.join(ASSETS, "wallpaper-dark.png"), os.path.join(out, "grub-bg.png"))
+    grub_background(os.path.join(ASSETS, "wallpaper-dark.webp"), os.path.join(out, "grub-bg.png"))
 
     # --- Calamares branding: logo from the SVG, welcome art + slides drawn from code -----------
     cal = os.path.join(out, sh, "calamares/branding/ciorba")
