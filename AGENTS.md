@@ -81,7 +81,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
 | Installer | **Instalează CiorbaOS** (`ciorba-installer`) | | Logs | Caiet de Bucătărie |
 | Files | Cămara | | Calculator | Abac |
-| Terminal | Oala (GNOME Terminal), **Oala Deluxe** (kitty, shows images) | | Doc viewer | Rețetar |
+| Terminal | **Oala** (kitty, the only terminal; shows images) | | Doc viewer | Rețetar |
 | Text editor | Lingura | | Image viewer | Vitrina |
 | Settings | Condimente | | Web browser | Gustă (Epiphany) |
 | System monitor | Cuptor | | | |
@@ -101,7 +101,7 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 - GTK3/Shell: `Ciorba`/`Ciorba-dark` are build-time copies of Yaru-red/-dark with `overlay/usr/share/ciorba/gtk-extra-*.css` appended (Yaru's CSS lives in a gresource and cannot be `@import`ed).
 - libadwaita/GTK4 apps ignore theme names → accent and dark surface colours come from `@define-color` in `/etc/skel/.config/gtk-4.0/gtk.css` and `gtk-dark.css`.
 - Our own apps: GTK4 + libadwaita (`Adw.Application`, `Adw.ToolbarView`, `Adw.StatusPage`, `Adw.AlertDialog`, `Adw.AboutDialog`), shared look in `overlay/usr/share/ciorba/ciorba-ui.css`. Don't hand-roll what Adw already has.
-- Terminals share the broth/tomato palette: `overlay/etc/dconf/db/local.d/00-ciorba` (Oala) and `overlay/etc/xdg/kitty/kitty.conf`.
+- Oala (kitty) uses the broth/tomato palette from `overlay/etc/xdg/kitty/kitty.conf`. GNOME Terminal is not installed; "Deschide în Oala" in Cămara comes from `overlay/usr/share/nautilus-python/extensions/ciorba-oala.py`.
 
 ## 3. Images: what is supplied vs. drawn from code
 

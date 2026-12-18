@@ -103,9 +103,8 @@ gnome-settings-daemon
 gnome-keyring
 libpam-gnome-keyring
 nautilus
-gnome-terminal
-nautilus-extension-gnome-terminal
 kitty
+python3-nautilus
 chafa
 dconf-cli
 xdg-desktop-portal-gnome

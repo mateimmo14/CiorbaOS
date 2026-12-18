@@ -19,7 +19,6 @@ DST = "/usr/local/share/applications"
 # desktop file : (Name, GenericName, extra keywords)
 RENAMES = {
     "org.gnome.Nautilus.desktop":      ("Cămara", "Fișiere", "files;folders;file manager;nautilus;pantry;fișiere;foldere;dosare;manager de fișiere"),
-    "org.gnome.Terminal.desktop":      ("Oala", "Terminal", "terminal;shell;console;command line;pot;consolă;linie de comandă"),
     "org.gnome.TextEditor.desktop":    ("Lingura", "Editor de text", "text;editor;notepad;spoon;notițe;scris"),
     "org.gnome.Settings.desktop":      ("Condimente", "Setări", "settings;preferences;control center;config;seasoning;setări;preferințe;configurare"),
     "org.gnome.SystemMonitor.desktop": ("Cuptor", "Monitor de sistem", "task manager;processes;cpu;memory;oven;procese;procesor;memorie;temperatură"),
@@ -31,7 +30,7 @@ RENAMES = {
     "org.gnome.FileRoller.desktop":    ("Borcan", "Manager de arhive", "zip;tar;archive;compress;extract;jar;arhive;comprimare;extragere"),
     "org.gnome.Totem.desktop":         ("Televizorul", "Videoclipuri", "video;movies;player;media;totem;television;filme;redare"),
     "org.gnome.tweaks.desktop":        ("Mirodenii", "Ajustări", "tweaks;customize;appearance;fonts;spices;ajustări;personalizare;aspect;fonturi"),
-    "kitty.desktop":                   ("Oala Deluxe", "Terminal (afișează imagini)", "terminal;kitty;images;gpu;shell;pot;imagini"),
+    "kitty.desktop":                   ("Oala", "Terminal", "terminal;shell;console;command line;kitty;pot;consolă;linie de comandă;imagini"),
     "org.gnome.Logs.desktop":          ("Caiet de Bucătărie", "Jurnale", "logs;journal;system log;diagnostics;jurnale;diagnosticare"),
 }
 

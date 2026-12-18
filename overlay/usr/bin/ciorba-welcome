@@ -160,7 +160,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         for label, sub_, icon, desktop in [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
             ("Condimente", "Setări: rețea, ecran, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
-            ("Oala", "Terminal", "utilities-terminal-symbolic", "org.gnome.Terminal.desktop"),
+            ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),
             ("Gustă", "Browser web", "web-browser-symbolic", "org.gnome.Epiphany.desktop"),
         ]:
             r = Adw.ActionRow(title=label, subtitle=sub_, activatable=True)

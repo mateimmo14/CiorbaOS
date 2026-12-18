@@ -15,11 +15,11 @@ interface is in **Romanian** by default; the jokes are in the names, never in th
 | App store | **Ciorba Store** | apt + Flathub front-end (GTK4/libadwaita), **no snaps** |
 | First-run window | **Bun venit** | pick dark/light, shortcuts, "Install CiorbaOS" on the live ISO |
 | Installer | **Instalează CiorbaOS** | [Calamares](https://calamares.io), BIOS + UEFI |
-| Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / GNOME Terminal / Text Editor |
+| Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / kitty / Text Editor |
 | Settings / System monitor | Condimente / Cuptor | GNOME Settings / System Monitor |
 | Browser / Calculator | Gustă / Abac | Epiphany / Calculator |
 | Disks / Archives / Videos | Frigider / Borcan / Televizorul | Disks / File Roller / Totem |
-| Terminal that shows images | **Oala Deluxe** | kitty; `ciorbafetch` prints system info next to a photo of ciorbă |
+| Terminal (shows images) | **Oala** | kitty, the only terminal; `ciorbafetch` prints system info next to a photo of ciorbă |
 
 Renamed apps keep their real function as a search keyword ("Terminal" still finds Oala).
 

@@ -86,7 +86,7 @@ CursorSize=24
 EOF
 done
 
-say "dconf system defaults (Oala terminal palette)"
+say "dconf system defaults"
 dconf update
 
 say "icon theme + schemas + caches"

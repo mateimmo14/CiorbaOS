@@ -32,7 +32,7 @@ session-name='bors'
 button-layout=':minimize,maximize,close'
 
 [org.gnome.shell]
-favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Terminal.desktop', 'os.ciorba.Store.desktop', 'org.gnome.Settings.desktop', 'os.ciorba.Welcome.desktop']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.TextEditor.desktop', 'kitty.desktop', 'os.ciorba.Store.desktop', 'org.gnome.Settings.desktop', 'os.ciorba.Welcome.desktop']
 enabled-extensions=['bors-shell@ciorba.os']
 
 [org.gnome.shell.extensions.dash-to-dock]
@@ -71,3 +71,7 @@ picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
 picture-options='zoom'
 primary-color='#2B1810'
+
+[org.gnome.desktop.default-applications.terminal]
+exec='kitty'
+exec-arg=''
