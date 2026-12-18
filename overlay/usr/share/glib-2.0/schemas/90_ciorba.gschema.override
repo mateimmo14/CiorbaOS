@@ -52,7 +52,7 @@ sleep-inactive-ac-timeout=0
 
 [org.gnome.Epiphany]
 default-search-engine='DuckDuckGo'
-search-engines=[('DuckDuckGo', 'https://duckduckgo.com/?q=%s', '!ddg'), ('Google', 'https://www.google.com/search?q=%s', '!g'), ('Wikipedia', 'https://en.wikipedia.org/wiki/Special:Search?search=%s', '!w')]
+search-engines=[('DuckDuckGo', 'https://duckduckgo.com/?q=%s', '!ddg'), ('Google', 'https://www.google.com/search?q=%s', '!g'), ('Wikipedia (română)', 'https://ro.wikipedia.org/wiki/Special:Search?search=%s', '!w')]
 
 # Login screen (GDM runs as its own desktop called GNOME-Greeter; these sections
 # keep their suffix and are not duplicated).

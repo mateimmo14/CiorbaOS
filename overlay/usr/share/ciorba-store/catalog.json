@@ -57,7 +57,7 @@
       "source": "flatpak",
       "ref": "org.mozilla.firefox",
       "icon": "firefox",
-      "summary": "Browserul rapid și privat de la Mozilla.",
+      "summary": "The fast, private web browser from Mozilla.",
       "featured": true
     },
     {
@@ -67,7 +67,7 @@
       "source": "flatpak",
       "ref": "org.chromium.Chromium",
       "icon": "chromium",
-      "summary": "Nucleul open-source al Chrome."
+      "summary": "The open-source core of Chrome."
     },
     {
       "id": "brave",
@@ -76,7 +76,7 @@
       "source": "flatpak",
       "ref": "com.brave.Browser",
       "icon": "brave-browser",
-      "summary": "Browser Chromium axat pe confidențialitate, cu blocare de reclame."
+      "summary": "A privacy-focused Chromium browser with a built-in ad blocker."
     },
     {
       "id": "thunderbird",
@@ -85,7 +85,7 @@
       "source": "flatpak",
       "ref": "org.mozilla.Thunderbird",
       "icon": "thunderbird",
-      "summary": "E-mail, calendar și contacte de la Mozilla.",
+      "summary": "Email, calendar and contacts from Mozilla.",
       "featured": true
     },
     {
@@ -104,7 +104,7 @@
       "source": "flatpak",
       "ref": "org.telegram.desktop",
       "icon": "telegram",
-      "summary": "Mesagerie rapidă și sigură."
+      "summary": "Fast, secure messaging."
     },
     {
       "id": "signal",
@@ -113,7 +113,7 @@
       "source": "flatpak",
       "ref": "org.signal.Signal",
       "icon": "signal-desktop",
-      "summary": "Mesagerie privată, cu criptare integrală."
+      "summary": "Private messaging with end-to-end encryption."
     },
     {
       "id": "discord",
@@ -122,7 +122,7 @@
       "source": "flatpak",
       "ref": "com.discordapp.Discord",
       "icon": "discord",
-      "summary": "Chat vocal, video și text pentru comunități."
+      "summary": "Voice, video and text chat for communities."
     },
     {
       "id": "transmission",
@@ -168,7 +168,7 @@
       "source": "flatpak",
       "ref": "org.onlyoffice.desktopeditors",
       "icon": "onlyoffice-desktopeditors",
-      "summary": "Suită de birou cu compatibilitate foarte bună cu fișierele Microsoft Office."
+      "summary": "Office suite with great Microsoft Office file compatibility."
     },
     {
       "id": "obsidian",
@@ -177,7 +177,7 @@
       "source": "flatpak",
       "ref": "md.obsidian.Obsidian",
       "icon": "obsidian",
-      "summary": "O bază de cunoștințe construită pe fișiere Markdown locale."
+      "summary": "A knowledge base that works on local Markdown files."
     },
     {
       "id": "keepassxc",
@@ -278,7 +278,7 @@
       "source": "flatpak",
       "ref": "org.kde.kdenlive",
       "icon": "kdenlive",
-      "summary": "Un editor video non-liniar puternic."
+      "summary": "A powerful non-linear video editor."
     },
     {
       "id": "handbrake",
@@ -296,7 +296,7 @@
       "source": "flatpak",
       "ref": "com.spotify.Client",
       "icon": "spotify-client",
-      "summary": "Muzică în flux continuu."
+      "summary": "Music streaming."
     },
     {
       "id": "rhythmbox",
@@ -314,7 +314,7 @@
       "source": "flatpak",
       "ref": "com.valvesoftware.Steam",
       "icon": "steam",
-      "summary": "Magazinul și lansatorul de jocuri de la Valve.",
+      "summary": "Valve's game store and launcher.",
       "featured": true
     },
     {
@@ -324,7 +324,7 @@
       "source": "flatpak",
       "ref": "net.lutris.Lutris",
       "icon": "net.lutris.Lutris",
-      "summary": "Un singur lansator pentru toate jocurile, native și Windows."
+      "summary": "One launcher for all your games, native and Windows."
     },
     {
       "id": "prism",
@@ -333,7 +333,7 @@
       "source": "flatpak",
       "ref": "org.prismlauncher.PrismLauncher",
       "icon": "org.prismlauncher.PrismLauncher",
-      "summary": "Gestionează mai multe instanțe de Minecraft."
+      "summary": "Manage many Minecraft instances."
     },
     {
       "id": "supertuxkart",
@@ -378,7 +378,7 @@
       "source": "flatpak",
       "ref": "com.visualstudio.code",
       "icon": "com.visualstudio.code",
-      "summary": "Popularul editor de cod de la Microsoft.",
+      "summary": "The popular code editor from Microsoft.",
       "featured": true
     },
     {
@@ -388,7 +388,7 @@
       "source": "flatpak",
       "ref": "org.gnome.Builder",
       "icon": "org.gnome.Builder",
-      "summary": "Un mediu de dezvoltare (IDE) făcut pentru GNOME."
+      "summary": "An IDE made for GNOME."
     },
     {
       "id": "build-essential",
@@ -514,7 +514,7 @@
       "source": "flatpak",
       "ref": "com.github.tchx84.Flatseal",
       "icon": "com.github.tchx84.Flatseal",
-      "summary": "Verifică și modifică permisiunile aplicațiilor Flatpak."
+      "summary": "Review and change Flatpak app permissions."
     },
     {
       "id": "bottles",
@@ -523,7 +523,7 @@
       "source": "flatpak",
       "ref": "com.usebottles.bottles",
       "icon": "com.usebottles.bottles",
-      "summary": "Rulează programe Windows în sticluțe ordonate."
+      "summary": "Run Windows software in tidy little bottles."
     },
     {
       "id": "gnome-calendar",

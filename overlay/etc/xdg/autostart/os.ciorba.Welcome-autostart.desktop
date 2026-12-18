@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Ciorba Welcome
+Name=Bun venit
 Exec=ciorba-welcome --autostart
 Icon=os.ciorba.Welcome
 OnlyShowIn=GNOME;

@@ -8,37 +8,43 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > this section before stopping: what is done, what is half-done, what to do next,
 > and what you verified vs. could NOT verify. Keep it short and honest. Date it.
 
-**Last updated:** 2026-12-18 (mid-session, not yet stopped; nothing is committed yet)
+**Last updated:** 2026-12-18. Everything below is committed and pushed to `claude/laughing-dirac-r8hv8g`
+(the last commit may lag by the final doc edits; check `git status`). **The ISO has never been built and nothing has booted.**
 
-**Goal:** first fully usable CiorbaOS release: Ubuntu 24.04 base, "Bors Desktop"
-(GNOME), Ciorba theme, Ciorba Store, Calamares installer, release ISO built **only
-by GitHub Actions** (the user asked for this; never build the ISO by hand in the
-dev container).
+**Goal:** first fully usable CiorbaOS release: Ubuntu 24.04 base, "Bors Desktop" (GNOME), Ciorba theme,
+Ciorba Store, Calamares installer, release ISO built **only by GitHub Actions** (the user asked for this;
+never build the ISO by hand in the dev container).
 
 ### Done (and how it was checked)
 | Piece | Status |
 |---|---|
-| `build/` pipeline (`build.sh`, `stages/10..60`, `chroot/setup.sh`, `iso/grub.cfg`, `packages.list`) | written; `bash -n` OK. **ISO never built yet.** |
-| `packages.list` | every name verified against the Noble archive; full `--no-install-recommends` install simulated (831 pkgs; no snapd / Firefox-snap / cloud-init) |
-| gsettings override `90_ciorba.gschema.override` | compiled with `glib-compile-schemas --strict` against real Noble schemas (negative control confirmed the check works) |
-| `rename-apps.py` (Files→Cămara, …) | tested on real Nautilus/Terminal .desktop files; idempotent |
-| `ciorbafetch` | tested: kitty-protocol stream is valid, chafa and ASCII backends aligned |
-| Store catalog | all 38 apt names exist in Noble; 18 Flathub ids are from memory (unverified) |
-| `assets/` images + `artwork/prepare_assets.py` | the four supplied images imported (see §3) |
-| Overlay: Bors session/target, shell extension, plymouth theme, dconf (Oala palette), kitty.conf, polkit live rule, apt pins, netplan | written, **not booted** |
-| `apps/…` | **removed**: app code lives directly in `overlay/` (see §4) |
+| `build/` pipeline, `packages.list`, `iso/grub.cfg` (Romanian entries, `locale=ro_RO.UTF-8`) | written; `bash -n` OK; every package name verified on Noble, full `--no-install-recommends` install simulated |
+| `.github/workflows/build-iso.yml` + `build/ci/boot-test.py` | written; actionlint clean; boot-test helpers unit-checked (PPM/PNG/menu detection). **Never run on GitHub.** |
+| Artwork (`artwork/generate.py`, `prepare_assets.py`) | supplied logo/wallpapers/photo/avatar imported; outputs looked at (icons, badges, GRUB bg, slides, welcome art); steam banding in slides fixed |
+| Default avatar | `assets/avatar.png` -> `overlay/etc/skel/.face` + `/usr/share/pixmaps/faces/ciorba-bowl.png` (disc cut out, transparent). Only affects NEW users |
+| Ciorba Store | runs under xvfb: Explore, search (real apt cache), Installed, Updates verified by screenshot. Install/remove through pkexec **not exercised** |
+| Bun venit (`ciorba-welcome`) | runs under xvfb in live and installed mode; look picker works against real schemas |
+| Calamares config | `settings.conf`, all module confs, branding + QML slideshow. YAML parses; `grubcfg`/`bootloader` validated against the package's JSON schemas. **No install ever run** |
+| gsettings override | compiled `--strict` against real schemas incl. the dash-to-dock one |
+| Bors extension | `node --check` OK; gauge logic unit-tested (`tests/`). **Never loaded in a real GNOME Shell** |
+| Animations | slow-down 0.8 + CSS 150 ms transitions + dock timings + Plymouth fade/breathing + Store/Welcome transitions (all in place, none seen running) |
+| Romanian GUI | see section 2 "Language" |
 
-### Half-done / known gaps (do these first)
-1. `artwork/generate.py` was just rewritten to use `assets/logo.svg` + the photo wallpapers (outputs `.jpg`). **Not yet re-run after the rewrite.** Run it, look at the PNGs, fix.
-2. `90_ciorba.gschema.override` still points at `…/ciorba-de-seara.png` and `…/smantana.png`; the generator now writes `.jpg`. **Change the URIs to `.jpg`** (also the GDM greeter section).
-3. `build/stages/10-deps.sh` needs `python3-pil`. `build/stages/40-customize.sh` currently copies overlay first and art second; switch to **art first, overlay second** so hand-placed overlay files (e.g. `ciorbafetch.png`) can never be overwritten, and assert that `/usr/share/ciorba/ciorbafetch.png` exists afterwards.
-4. Ciorba Store (`overlay/usr/bin/ciorba-store`) is written but **never run**. Test under `xvfb-run` (deps are installed in the dev container): `CIORBA_STORE_NO_PKEXEC=1 CIORBA_UI_CSS=overlay/usr/share/ciorba/ciorba-ui.css CIORBA_STORE_CATALOG=overlay/usr/share/ciorba-store/catalog.json CIORBA_ICON_PATH=<art-out>/usr/share/icons/hicolor`.
-5. Requested by the user, not started yet: **default avatar** (smiling bowl image → `/etc/skel/.face`, plus `/usr/share/pixmaps/faces/`; cut the disc out of the white square first, like the logo) and **smooth/fresh animations** (dock `animation-time`, `St.Settings.slow_down_factor` + CSS `transition-duration` in the Bors extension, Plymouth fade-in, Adw/Gtk transitions in Store/Welcome). Be honest in the README about what GNOME lets us tune (window open/close animations are mutter's own).
-6. Not written yet: **Ciorba Welcome** app (+ autostart, + live-session script that drops an "Install CiorbaOS" icon on the desktop), **`ciorba-installer` launcher + desktop file**, **all Calamares config** (`overlay/etc/calamares/settings.conf` + `modules/*.conf` + branding `branding.desc`, `show.qml`, `stylesheet.qss`; the package ships NO default module confs, so every module used needs an explicit file), **`.github/workflows/build-iso.yml`**, **`README.md`**.
-7. After that: commit to `claude/laughing-dirac-r8hv8g`, push, dispatch the workflow, read logs + boot screenshots, fix.
+### Next steps, in order
+1. **Dispatch "Build CiorbaOS ISO"** (`gh api -X POST repos/mateimmo14/ciorbaos/actions/workflows/build-iso.yml/dispatches -f ref=claude/laughing-dirac-r8hv8g -F 'inputs[release]=false'`). If GitHub says the workflow is unknown, it must first exist on the default branch; ask the user. Read the job logs, fix the first failure, repeat. Expect several rounds: this pipeline has never run.
+2. Read the boot-test screenshots/serial logs (artifacts `boot-bios`, `boot-uefi`, `boot-uefi-secureboot`). Trust them over assumptions. Check the Bors session actually starts, the shell extension loads (gauge in the top bar), the Plymouth theme shows.
+3. Try the installer path in a VM by hand if possible (the user can); CI does not install.
+4. Verify the 18 Flathub ids in the store catalog (written from memory).
+5. Nice to have: Romanian README, gettext if a second language is ever wanted, a LICENSE (the user has not chosen one).
+6. Releases/PRs only when the user asks.
 
-### Unverified (can only be proven by CI or real hardware)
-Everything at boot/install time: GRUB entry points (BIOS + UEFI, Secure Boot), casper, GDM autologin, Bors session start, shell extension load, Calamares install end to end, plymouth. Trust CI screenshots over assumptions. Flathub app ids in the catalog.
+### Unverified (only CI or real hardware can prove it)
+Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xorriso, GRUB BIOS + UEFI + Secure Boot, casper, GDM autologin, Bors session start, extension load, `slow_down_factor` effect, Plymouth, Calamares end to end (unpackfs from `/cdrom`, bootloader, cleanup script), the installed system's first boot, Flathub ids.
+
+### Decisions the user should know about
+* Third wallpaper "Borș Verde" **dropped** (two supplied photo wallpapers only); the green scene survives only as installer slide 3.
+* The supplied "SVG" logo was really a 512x512 JPEG on white; it is masked and wrapped as `assets/logo.svg`. A true vector would help.
+* Wallpapers are upscaled about 1.9x to 3840x2160; real 4K sources would be sharper.
 
 ## 2. UI style guide (CiorbaOS look & feel)
 
@@ -66,8 +72,8 @@ Everything at boot/install time: GRUB entry points (BIOS + UEFI, Secure Boot), c
 | OS | CiorbaOS (releases are soups: 0.1 "Zeamă") | | Disks | Frigider |
 | Desktop | **Bors Desktop** (session `bors`) | | Archive manager | Borcan |
 | App store | **Ciorba Store** (`os.ciorba.Store`) | | Videos | Televizorul |
-| First-run app | **Ciorba Welcome** (`os.ciorba.Welcome`) | | Tweaks | Mirodenii |
-| Installer | **Install CiorbaOS** (`ciorba-installer`) | | Logs | Caiet de Bucătărie |
+| First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
+| Installer | **Instalează CiorbaOS** (`ciorba-installer`) | | Logs | Caiet de Bucătărie |
 | Files | Cămara | | Calculator | Abac |
 | Terminal | Oala (GNOME Terminal), **Oala Deluxe** (kitty, shows images) | | Doc viewer | Rețetar |
 | Text editor | Lingura | | Image viewer | Vitrina |
@@ -76,9 +82,14 @@ Everything at boot/install time: GRUB entry points (BIOS + UEFI, Secure Boot), c
 
 New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing system files.
 
-**Tone:** Romanian food puns, short and warm. Labels stay clear English first; the joke goes in a subtitle, empty state or loading line ("Se încălzește ciorba…", "Nu am găsit nimic în oală"). Never joke in errors that need action or around anything destructive (partitioning, deleting).
+**Language (user decision, 2026-12-18): everything a normal user sees is Romanian**: our own apps, installer slideshow, GRUB entries, polkit prompts, desktop-file texts, panel menu, notifications, store catalog descriptions of apt apps. Strings are written in Romanian directly (no gettext yet). Exceptions, on purpose: terminal output/logs/helper command echo (`ciorbafetch`, `store-helper` `$` lines), **Flathub app descriptions in the catalog stay English**, brand names (CiorbaOS, Ciorba Store, Bors Desktop), and repo docs (README/AGENTS are English). The system locale is `ro_RO.UTF-8` (build/chroot/setup.sh + `locale=` on every GRUB live entry), so stock GNOME apps follow via `language-pack-gnome-ro`. Use correct diacritics (comma-below ș ț, never cedilla ş ţ) and Romanian plural rules (see `update_count_title` in `ciorba-store`).
+
+**Tone:** Romanian food puns, short and warm; the joke lives in titles, subtitles, empty states and loading lines ("Se încălzește ciorba…", "Nu am găsit nimic în oală"). The line that tells the user what to do or what is happening stays plain. Never joke in errors that need action or around anything destructive (partitioning, removing apps; the remove dialog is deliberately serious).
+
+**The computer is a pot of soup** (user idea): the Bors extension's panel gauge turns CPU load/temperature into a "ciorba temperature". Messages (kept verbatim from the user): hot "Ciorba e prea fierbinte, răcește-o acum!", idle "Ciorba a devenit gheață, bravo boss.", comfortable "Ciorba este perfectă." plus a plain-Romanian line below ("Procesor foarte încărcat…"). Logic lives in `gauge-logic.js` (pure, unit-tested); hysteresis avoids flicker; a "too hot" notification fires at most once per 10 min. Extend the metaphor the same way: a joke headline plus a plain explanation.
 
 **Motion:** fast and soft. 150 ms for hover/colour transitions, 250–400 ms for reveals and fades, ease-out. Must stay snappy in VMs and on weak GPUs; never block input on an animation; respect `enable-animations`.
+What is actually set (and the honest limits): shell animation speed via `St.Settings.slow_down_factor` = 0.8 in the Bors extension (restored on disable; shell JS drives windows/overview/menus); `transition-duration: 150ms` in the extension stylesheet; dash-to-dock `animation-time=0.18`, `show-delay=0.10`, `hide-delay=0.10` (Ubuntu hard-codes the dock *startup* animation); Plymouth ~0.6 s fade-in then a slow logo "breathing"; Store/Welcome use Gtk.Stack/Revealer/Adw.TimedAnimation (250-350 ms), which respect the system animation setting. There are no per-effect compositor knobs, so do not promise custom window-open animations.
 
 **Theming rules**
 - GTK3/Shell: `Ciorba`/`Ciorba-dark` are build-time copies of Yaru-red/-dark with `overlay/usr/share/ciorba/gtk-extra-*.css` appended (Yaru's CSS lives in a gresource and cannot be `@import`ed).
@@ -92,7 +103,7 @@ New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing syst
 - `logo.svg`: the brand logo. NOTE: the user's file was a 512×512 **JPEG** on white, so `prepare_assets.py` cut the disc out with a circular mask and wrapped the pixels in an SVG. If a true vector arrives, just replace `assets/logo.svg`; `generate.py` nests whatever viewBox it has. `logo-original.jpg` is the untouched upload.
 - `wallpaper-dark.png` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.png` (desktop `picture-uri`), 2000×1125 originals; `generate.py` resizes to 3840×2160 JPEG q90. They are upscaled ~1.9×; real 4K sources would be sharper.
 - `ciorbafetch-source.png` (full photo) → `overlay/usr/share/ciorba/ciorbafetch.png` (600×600 centre crop, 256-colour PNG, ~160 KiB because `ciorbafetch` sends the whole file to the terminal).
-- The smiling-bowl **avatar** (default profile picture) is the next supplied image to import.
+- `avatar.png`: the smiling-bowl default profile picture (supplied as a disc on a white 2000x2000 square; cut out with the same circular mask as the logo by `prepare_assets.py --avatar`). Copied to `overlay/etc/skel/.face` and `overlay/usr/share/pixmaps/faces/ciorba-bowl.png`.
 - The third generated wallpaper ("Borș Verde") was **dropped**; the two photo wallpapers are the only choices.
 
 **Still hand-drawn as SVG from code (until the user says otherwise):** app badges (Store/Welcome/installer; they nest the logo in a viewBox'd `<svg>`), the Plymouth spinner, the 16×16 monochrome panel icon, Calamares welcome art and slides, letter avatars in the Store. Never commit rendered PNGs of these; they are produced by `artwork/generate.py` at build time.
@@ -100,7 +111,8 @@ New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing syst
 ## 4. Guidance for other models working here
 
 1. **Read before you write.** The repo is small: skim `build/`, `overlay/`, `artwork/generate.py`.
-2. **Do not build the ISO locally.** Builds run in GitHub Actions. Locally you may: `bash -n` / shellcheck scripts, `python3 -I -m py_compile`, run `artwork/generate.py <outdir>` and look at the PNGs, run the GTK apps under `xvfb-run`, validate package names with `apt-cache policy`, compile gsettings with `glib-compile-schemas --strict`.
+2. **Local checks live in `tests/README.md`** (use `/usr/bin/python3.12` for GTK apps in the dev container; `CIORBA_ICON_PATH` must be the directory that *contains* `hicolor/`).
+2b. **Do not build the ISO locally.** Builds run in GitHub Actions. Locally you may: `bash -n` / shellcheck scripts, `python3 -I -m py_compile`, run `artwork/generate.py <outdir>` and look at the PNGs, run the GTK apps under `xvfb-run`, validate package names with `apt-cache policy`, compile gsettings with `glib-compile-schemas --strict`.
 3. **Never claim something works if only CI can prove it.** Say "untested until CI runs".
 4. **Don't fight Ubuntu where it isn't needed.** We keep `ubuntu-session`, Ubuntu's dock/appindicator/tiling extensions and `GNOME_SHELL_SESSION_MODE=ubuntu` (those extensions only load in that mode). Bors is its own *session* (own `gnome-session` name + systemd target + look) on top.
 5. **No snaps.** `snapd` and the Firefox snap stub are pinned out (`overlay/etc/apt/preferences.d`). Extra apps come from apt or Flathub via Ciorba Store.
@@ -120,14 +132,19 @@ build/        host-side pipeline; chroot/setup.sh runs inside the image
   config.env  name, version, codename, mirror, ISO label
   packages.list, iso/grub.cfg, stages/10..60
 overlay/      files copied over / in the image (mirrors the rootfs), incl. all app code:
-  usr/bin/ciorba-store, ciorbafetch         usr/lib/ciorba/{store-helper,rebrand.sh,rename-apps.py}
+  usr/bin/{ciorba-store,ciorba-welcome,ciorba-installer,ciorbafetch}
+  usr/lib/ciorba/{store-helper,rebrand.sh,rename-apps.py,live-session.sh}
+  etc/calamares/{settings.conf,modules/*.conf}  usr/share/calamares/branding/ciorba/ (branding.desc, show.qml, stylesheet.qss)
+  etc/xdg/autostart/ (Bun venit, live-session)  etc/skel/.face
   usr/share/ciorba/ (css, themes extras, ciorbafetch.png)   usr/share/ciorba-store/catalog.json
   usr/share/gnome-shell/extensions/bors-shell@ciorba.os/    usr/share/plymouth/themes/ciorba/
   etc/ (apt, dconf, polkit, netplan, skel, xdg/kitty, default/grub.d)
-.github/workflows/build-iso.yml   (to be written)
+.github/workflows/build-iso.yml   build + QEMU boot tests (BIOS/UEFI/Secure Boot) + opt-in release
+build/ci/boot-test.py             QEMU smoke test used by the workflow
+tests/                            local checks (gauge unit test, how to run GTK apps headless)
 ```
 
 Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if missing):
 `/usr/lib/ciorba/rebrand.sh`, `/usr/share/glib-2.0/schemas/90_ciorba.gschema.override`,
-`/usr/share/ciorba/gtk-extra-3.0.css`, `gtk-extra-4.0.css`, `/usr/share/plymouth/themes/ciorba/ciorba.plymouth`,
+`/usr/share/ciorba/gtk-extra-3.0.css`, `gtk-extra-4.0.css`, `/etc/skel/.face`, `/usr/share/plymouth/themes/ciorba/ciorba.plymouth`,
 `/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/`, `/etc/dconf/db/local.d/`, `/usr/share/icons/Ciorba/index.theme`.

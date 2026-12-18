@@ -61,7 +61,7 @@ class BorsButton extends PanelMenu.Button {
 
         const entries = [
             ['Ciorba Store', 'os.ciorba.Store.desktop'],
-            ['Ciorba Welcome', 'os.ciorba.Welcome.desktop'],
+            ['Bun venit', 'os.ciorba.Welcome.desktop'],
             ['Condimente (Setări)', 'org.gnome.Settings.desktop'],
             ['Oala (Terminal)', 'org.gnome.Terminal.desktop'],
         ];

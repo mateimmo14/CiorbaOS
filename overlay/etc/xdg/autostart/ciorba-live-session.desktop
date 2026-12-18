@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=CiorbaOS live session setup
+Name=Pregătirea sesiunii live CiorbaOS
 Exec=/usr/lib/ciorba/live-session.sh
 OnlyShowIn=GNOME;
 X-GNOME-Autostart-enabled=true
