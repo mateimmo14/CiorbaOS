@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Bors Desktop
+Comment=The CiorbaOS desktop: a hot bowl of GNOME
+Exec=env GNOME_SHELL_SESSION_MODE=ubuntu /usr/bin/gnome-session --session=bors
+TryExec=/usr/bin/gnome-shell
+Type=Application
+DesktopNames=Bors;ubuntu;GNOME;
+X-GDM-SessionRegisters=true
+X-GDM-CanRunHeadless=true

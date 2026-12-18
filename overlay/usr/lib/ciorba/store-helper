@@ -1,0 +1,107 @@
+#!/usr/bin/python3
+"""Root-side helper for Ciorba Store. Started through pkexec (see the polkit policy
+os.ciorba.store.policy), never directly by the GUI.
+
+It does exactly seven things and validates every argument, because anything
+that reaches this file runs as root:
+
+    store-helper apt-update
+    store-helper apt-install <package>
+    store-helper apt-remove  <package>
+    store-helper apt-upgrade
+    store-helper flatpak-install <app-id>
+    store-helper flatpak-remove  <app-id>
+    store-helper flatpak-update
+
+Output goes to stdout line by line; the GUI shows it as live progress.
+"""
+import os
+import re
+import subprocess
+import sys
+
+APT_NAME = re.compile(r"^[a-z0-9][a-z0-9+.\-]*(:[a-z0-9]+)?$")
+FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
+FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8",
+           APT_LISTCHANGES_FRONTEND="none", NEEDRESTART_MODE="a",
+           PATH="/usr/sbin:/usr/bin:/sbin:/bin")
+
+
+def say(msg):
+    print(msg, flush=True)
+
+
+def run(cmd):
+    say("$ " + " ".join(cmd))
+    return subprocess.call(cmd, env=ENV, stdin=subprocess.DEVNULL)
+
+
+def lists_empty():
+    try:
+        return not any(n.endswith("_Packages.lz4") or n.endswith("_Packages") or n.endswith("_Packages.xz")
+                       for n in os.listdir("/var/lib/apt/lists"))
+    except OSError:
+        return True
+
+
+def ensure_flathub():
+    if subprocess.call(["flatpak", "remote-list", "--system"], env=ENV, stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL) == 0:
+        out = subprocess.run(["flatpak", "remote-list", "--system", "--columns=name"], env=ENV,
+                             capture_output=True, text=True).stdout.split()
+        if "flathub" in out:
+            return 0
+    say("Adding the Flathub shelf to the pantry...")
+    return run(["flatpak", "remote-add", "--if-not-exists", "--system", "flathub", FLATHUB_URL])
+
+
+def main(argv):
+    if os.geteuid() != 0:
+        say("This helper must run as root (it is started by pkexec).")
+        return 126
+    if not argv:
+        say(__doc__)
+        return 2
+    cmd, args = argv[0], argv[1:]
+
+    needs_arg = {"apt-install", "apt-remove", "flatpak-install", "flatpak-remove"}
+    if cmd in needs_arg:
+        if len(args) != 1:
+            say(f"{cmd} needs exactly one argument")
+            return 2
+        pattern = APT_NAME if cmd.startswith("apt") else FLATPAK_ID
+        if not pattern.match(args[0]):
+            say(f"Refusing suspicious name: {args[0]!r}")
+            return 2
+    elif args:
+        say(f"{cmd} takes no arguments")
+        return 2
+
+    if cmd == "apt-update":
+        return run(["apt-get", "update"])
+    if cmd == "apt-install":
+        if lists_empty() and run(["apt-get", "update"]) != 0:
+            return 1
+        return run(["apt-get", "install", "-y", args[0]])
+    if cmd == "apt-remove":
+        return run(["apt-get", "remove", "-y", "--autoremove", args[0]])
+    if cmd == "apt-upgrade":
+        if run(["apt-get", "update"]) != 0:
+            return 1
+        return run(["apt-get", "dist-upgrade", "-y"])
+    if cmd == "flatpak-install":
+        if ensure_flathub() != 0:
+            return 1
+        return run(["flatpak", "install", "-y", "--noninteractive", "--system", "flathub", args[0]])
+    if cmd == "flatpak-remove":
+        return run(["flatpak", "uninstall", "-y", "--noninteractive", "--system", args[0]])
+    if cmd == "flatpak-update":
+        return run(["flatpak", "update", "-y", "--noninteractive", "--system"])
+    say(f"Unknown command: {cmd}")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

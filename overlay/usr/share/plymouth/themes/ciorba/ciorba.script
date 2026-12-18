@@ -1,0 +1,81 @@
+# CiorbaOS plymouth theme (script module)
+
+Window.SetBackgroundTopColor(0.17, 0.09, 0.06);
+Window.SetBackgroundBottomColor(0.29, 0.14, 0.09);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+# --- logo ---------------------------------------------------------------------
+logo_image = Image("logo.png");
+logo_sprite = Sprite(logo_image);
+logo_x = screen_w / 2 - logo_image.GetWidth() / 2;
+logo_y = screen_h / 2 - logo_image.GetHeight() / 2 - 40;
+logo_sprite.SetPosition(logo_x, logo_y, 10);
+
+# --- spinner ------------------------------------------------------------------
+for (i = 0; i < 8; i++)
+    spinner_frames[i] = Image("spinner-" + i + ".png");
+
+spinner_sprite = Sprite();
+spinner_x = screen_w / 2 - 32;
+spinner_y = logo_y + logo_image.GetHeight() + 36;
+spinner_sprite.SetPosition(spinner_x, spinner_y, 10);
+
+# Everything fades in over ~0.6 s (refresh runs ~50x/s), then the logo breathes gently.
+logo_sprite.SetOpacity(0);
+spinner_sprite.SetOpacity(0);
+FADE_FRAMES = 30;
+
+frame_counter = 0;
+fun refresh_callback() {
+    frame_counter++;
+    spinner_sprite.SetImage(spinner_frames[Math.Int(frame_counter / 4) % 8]);
+    if (frame_counter <= FADE_FRAMES) {
+        t = frame_counter / FADE_FRAMES;
+        t = 1 - (1 - t) * (1 - t);                    # ease-out
+        logo_sprite.SetOpacity(t);
+        spinner_sprite.SetOpacity(t);
+    } else {
+        # slow 4 s breathing, 0.92 .. 1.0 (Math.Sin takes radians)
+        logo_sprite.SetOpacity(0.96 + 0.04 * Math.Sin(frame_counter / 32));
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# --- password prompt (needed for encrypted installs, otherwise boot would stall) ----
+prompt_sprite = Sprite();
+bullets_sprite = Sprite();
+
+fun display_password_callback(prompt, bullets) {
+    prompt_image = Image.Text(prompt, 1.0, 0.96, 0.87);
+    prompt_sprite.SetImage(prompt_image);
+    prompt_sprite.SetPosition(screen_w / 2 - prompt_image.GetWidth() / 2, spinner_y + 90, 20);
+    dots = "";
+    for (i = 0; i < bullets; i++)
+        dots = dots + "*";
+    if (bullets == 0)
+        dots = " ";
+    bullets_image = Image.Text(dots, 0.89, 0.33, 0.17);
+    bullets_sprite.SetImage(bullets_image);
+    bullets_sprite.SetPosition(screen_w / 2 - bullets_image.GetWidth() / 2, spinner_y + 125, 20);
+    prompt_sprite.SetOpacity(1);
+    bullets_sprite.SetOpacity(1);
+}
+
+fun display_normal_callback() {
+    prompt_sprite.SetOpacity(0);
+    bullets_sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+# --- messages (e.g. "Checking disk") -------------------------------------------------
+message_sprite = Sprite();
+fun message_callback(text) {
+    message_image = Image.Text(text, 1.0, 0.96, 0.87);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetPosition(screen_w / 2 - message_image.GetWidth() / 2, screen_h - 60, 20);
+}
+Plymouth.SetMessageFunction(message_callback);

@@ -1,0 +1,19 @@
+[Icon Theme]
+Name=Ciorba
+Comment=CiorbaOS icons: Yaru-red with a hint of paprika
+Inherits=Yaru-red,Yaru,hicolor
+Directories=scalable/places,scalable/apps
+
+[scalable/places]
+Context=Places
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[scalable/apps]
+Context=Applications
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable

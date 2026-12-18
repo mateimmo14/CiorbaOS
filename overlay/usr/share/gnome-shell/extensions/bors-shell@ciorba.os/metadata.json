@@ -1,0 +1,8 @@
+{
+  "uuid": "bors-shell@ciorba.os",
+  "name": "Bors Desktop",
+  "description": "The Bors Desktop touch for CiorbaOS: a warm top bar, a soup-flavoured menu and a few friendly shortcuts.",
+  "shell-version": ["46"],
+  "session-modes": ["user", "ubuntu"],
+  "url": "https://github.com/mateimmo14/CiorbaOS"
+}

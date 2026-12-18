@@ -1,0 +1,15 @@
+/* CiorbaOS: warm "broth" surfaces for libadwaita apps in dark mode. */
+@define-color accent_color #FF7A52;
+@define-color window_bg_color #231510;
+@define-color window_fg_color #FFF4DE;
+@define-color view_bg_color #1B100C;
+@define-color view_fg_color #FFF4DE;
+@define-color headerbar_bg_color #2B1810;
+@define-color headerbar_fg_color #FFF4DE;
+@define-color headerbar_border_color #4A2418;
+@define-color card_bg_color #33201A;
+@define-color card_fg_color #FFF4DE;
+@define-color popover_bg_color #33201A;
+@define-color popover_fg_color #FFF4DE;
+@define-color sidebar_bg_color #2B1913;
+@define-color sidebar_fg_color #FFF4DE;

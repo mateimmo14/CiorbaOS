@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Bors Desktop on Xorg
+Comment=The CiorbaOS desktop, X11 flavour (for old graphics hardware and some VMs)
+Exec=env GNOME_SHELL_SESSION_MODE=ubuntu /usr/bin/gnome-session --session=bors
+TryExec=/usr/bin/gnome-shell
+Type=Application
+DesktopNames=Bors;ubuntu;GNOME
+X-GDM-SessionRegisters=true

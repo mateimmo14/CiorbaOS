@@ -1,0 +1,14 @@
+// In the live session only (kernel booted with boot=casper) the live user may do
+// administrative things without a password prompt - Ciorba Store, Settings,
+// the installer. On an installed system this rule never matches.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "ciorba") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    try {
+        polkit.spawn(["/bin/grep", "-qs", "boot=casper", "/proc/cmdline"]);
+        return polkit.Result.YES;
+    } catch (e) {
+        return polkit.Result.NOT_HANDLED;
+    }
+});
