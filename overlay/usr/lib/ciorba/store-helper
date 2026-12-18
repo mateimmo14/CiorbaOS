@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Root-side helper for Ciorba Store. Started through pkexec (see the polkit policy
 os.ciorba.store.policy), never directly by the GUI.
 
@@ -17,6 +19,7 @@ Output goes to stdout line by line; the GUI shows it as live progress.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -91,6 +94,9 @@ def main(argv):
         if run(["apt-get", "update"]) != 0:
             return 1
         return run(["apt-get", "dist-upgrade", "-y"])
+    if cmd.startswith("flatpak") and not shutil.which("flatpak", path=ENV["PATH"]):
+        say("Flatpak nu este instalat pe acest sistem.")
+        return 1
     if cmd == "flatpak-install":
         if ensure_flathub() != 0:
             return 1

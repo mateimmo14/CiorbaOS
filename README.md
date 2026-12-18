@@ -4,7 +4,7 @@ A warm bowl of an operating system: **Ubuntu 24.04 LTS** underneath, a custom **
 (**Bors Desktop**), a tomato-and-sour-cream theme, its own app store, and an installer. The whole
 interface is in **Romanian** by default; the jokes are in the names, never in the error messages.
 
-> **Status: first build (release 0.2 "Perișoare").** Everything is written, but nothing has been booted on real
+> **Status: first build (release 0.3 "Zarzavat").** Everything is written, but nothing has been booted on real
 > hardware yet. See [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
 
 ## What you get
@@ -37,8 +37,8 @@ the `ciorbaos-iso` artifact (ISO + `.sha256`). If a release was published, the I
 is bigger than GitHub's 2 GiB file limit it comes in `.partNN` pieces:
 
 ```sh
-cat ciorbaos-0.2.0-amd64.iso.part* > ciorbaos-0.2.0-amd64.iso
-sha256sum -c ciorbaos-0.2.0-amd64.iso.sha256
+cat ciorbaos-0.3.0-amd64.iso.part* > ciorbaos-0.3.0-amd64.iso
+sha256sum -c ciorbaos-0.3.0-amd64.iso.sha256
 ```
 
 Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtual machine works too
@@ -57,7 +57,7 @@ shim and GRUB.
 ## arm64 (ARM computers and VMs)
 
 There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS ISO (arm64)" → Run workflow**
-(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.2.0-arm64.iso`). It uses the same scripts
+(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.3.0-arm64.iso`). It uses the same scripts
 (`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
 Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
 UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
@@ -86,6 +86,13 @@ Pipeline (`build/stages/`): `deps → art → bootstrap → customize → squash
 * `iso`: hybrid BIOS + UEFI image with `xorriso`, casper live boot, md5/sha256 sums.
 
 Package list: `build/packages.list` (installed with `--no-install-recommends`; no snapd, no Firefox snap, no cloud-init).
+
+## License
+
+Our own code and artwork: **PolyForm Strict License 1.0.0** (see [LICENSE](LICENSE)). You can read it, run it and copy it
+for personal / non-commercial use; you may not distribute it or make changes or new works based on it. This is
+"source-available", not open source. The software CiorbaOS is built on (Ubuntu, GNOME, Calamares, Yaru, ...) keeps its
+own licenses: see [NOTICE.md](NOTICE.md). The license is also installed with the system in `/usr/share/doc/ciorbaos/`.
 
 ## Honest notes
 

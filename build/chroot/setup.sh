@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Runs INSIDE the chroot (called by build/stages/40-customize.sh).
 # At this point /overlay files and the rendered artwork are already in place.
 set -euo pipefail
@@ -133,8 +135,16 @@ EOF
 say "systemd units"
 systemctl enable NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
 systemctl set-default graphical.target
-# keep the live ISO snappy / avoid boot-time hangs on odd hardware
-systemctl mask apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
+# Automatic security updates (unattended-upgrades via apt-daily*.timer) belong to the INSTALLED system.
+# The timers used to be masked here for the live ISO, which would have carried over to every install;
+# instead overlay drop-ins (/usr/lib/systemd/system/apt-daily*.d) skip them when booted with boot=casper.
+systemctl enable apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service 2>/dev/null || true
+# pending-updates counter for the Bors notification (also skipped on the live ISO)
+systemctl enable ciorba-update-check.timer
+# printing + network printer discovery (Condimente > Printers), VMware shared folders (only inside VMware)
+systemctl enable cups.socket cups.path cups.service avahi-daemon.service 2>/dev/null || true
+systemctl enable mnt-hgfs.mount 2>/dev/null || true
+mkdir -p /mnt/hgfs
 
 # netplan: let NetworkManager run everything on desktops
 chmod 600 /etc/netplan/*.yaml 2>/dev/null || true
@@ -190,6 +200,8 @@ find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true
 rm -f /var/lib/dbus/machine-id
 ln -sf /etc/machine-id /var/lib/dbus/machine-id
 rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+# no stale update count from the build machine
+rm -f /var/lib/ciorba/updates-count
 rm -f /usr/sbin/policy-rc.d
 rm -f /etc/resolv.conf
 ln -s ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf

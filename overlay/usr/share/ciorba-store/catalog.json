@@ -83,7 +83,7 @@
       "name": "Thunderbird",
       "category": "internet",
       "source": "flatpak",
-      "ref": "org.mozilla.Thunderbird",
+      "ref": "org.mozilla.thunderbird",
       "icon": "thunderbird",
       "summary": "Email, calendar and contacts from Mozilla.",
       "featured": true

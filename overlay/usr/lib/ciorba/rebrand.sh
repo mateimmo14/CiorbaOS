@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Re-applies CiorbaOS identity. Idempotent and cheap.
 #
 # Why this exists: /usr/lib/os-release, /etc/lsb-release and the Ubuntu session

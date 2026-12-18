@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Give stock GNOME apps their CiorbaOS names without touching package files.
 
 For each app below we copy its .desktop file to /usr/local/share/applications
@@ -32,6 +34,7 @@ RENAMES = {
     "org.gnome.tweaks.desktop":        ("Mirodenii", "Ajustări", "tweaks;customize;appearance;fonts;spices;ajustări;personalizare;aspect;fonturi"),
     "kitty.desktop":                   ("Oala", "Terminal", "terminal;shell;console;command line;kitty;pot;consolă;linie de comandă;imagini"),
     "org.gnome.Logs.desktop":          ("Caiet de Bucătărie", "Jurnale", "logs;journal;system log;diagnostics;jurnale;diagnosticare"),
+    "software-properties-drivers.desktop": ("Drivere", "Drivere pentru placa video și Wi-Fi", "drivers;additional drivers;nvidia;amd;wifi;wi-fi;wireless;broadcom;realtek;graphics;gpu;proprietary;firmware;drivere;driver;placă video;placa video;rețea fără fir;wifi nu merge"),
 }
 
 GROUP = re.compile(r"^\[(.+)\]\s*$")

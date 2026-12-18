@@ -1,0 +1,19 @@
+[Unit]
+Description=VMware shared folders (/mnt/hgfs)
+# Only inside VMware, only when the FUSE client from open-vm-tools exists. Outside VMware this unit
+# is silently skipped. Wanted (not required) by multi-user.target: a VM without shared folders enabled
+# must never turn the boot into a failure.
+ConditionVirtualization=vmware
+ConditionPathExists=/usr/bin/vmhgfs-fuse
+ConditionPathExists=/dev/fuse
+After=open-vm-tools.service
+
+[Mount]
+What=.host:/
+Where=/mnt/hgfs
+Type=fuse.vmhgfs-fuse
+# uid/gid 1000 = the first user created by the installer; allow_other so file managers/portals can see it.
+Options=defaults,allow_other,uid=1000,gid=1000
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Assemble a hybrid ISO, from USB stick or optical disc.
 #   amd64: boots on legacy BIOS *and* UEFI (incl. Secure Boot, thanks to Ubuntu's signed shim + GRUB).
 #   arm64: UEFI only (arm64 machines have no BIOS), same signed shim + GRUB chain.

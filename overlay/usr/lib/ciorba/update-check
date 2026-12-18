@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+# Counts the packages that `apt upgrade` would update and writes the number to
+# /var/lib/ciorba/updates-count (world-readable). The Bors shell extension reads it and shows
+# the "Sunt actualizări gata de gătit" notification. Runs as root from ciorba-update-check.service
+# (every 6 h, after apt-daily and after every dpkg run); it only READS the apt lists that apt-daily
+# refreshes, nothing is downloaded or installed.
+set -eu
+export LC_ALL=C
+OUT=/var/lib/ciorba/updates-count
+
+mkdir -p /var/lib/ciorba
+
+# -s = simulate. NoLocking so a running apt/unattended-upgrade (which holds the locks) cannot make us fail.
+# "Inst pkg [old-version] (new-version ...)" = an upgrade of an installed package; a line without the
+# [old-version] bracket is a brand-new dependency, which the user would not call "an update".
+if ! sim=$(apt-get -s -q -o Debug::NoLocking=1 dist-upgrade 2>/dev/null); then
+    exit 1   # leave the previous number in place
+fi
+n=$(printf '%s\n' "$sim" | grep -cE '^Inst [^ ]+ \[' || true)
+
+tmp=$(mktemp "$OUT.XXXXXX")
+printf '%s\n' "$n" > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$OUT"

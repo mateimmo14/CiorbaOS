@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Host tools needed to build the image.
 set -euo pipefail
 source "$ROOT/build/config.env"

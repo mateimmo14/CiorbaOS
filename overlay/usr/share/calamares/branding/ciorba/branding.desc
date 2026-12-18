@@ -14,10 +14,10 @@ navigation: widget
 strings:
     productName:         CiorbaOS
     shortProductName:    CiorbaOS
-    version:             0.2.0
-    shortVersion:        0.2
-    versionedName:       CiorbaOS 0.2 „Perișoare”
-    shortVersionedName:  CiorbaOS 0.2
+    version:             0.3.0
+    shortVersion:        0.3
+    versionedName:       CiorbaOS 0.3 „Zarzavat”
+    shortVersionedName:  CiorbaOS 0.3
     bootloaderEntryName: CiorbaOS
     productUrl:          https://github.com/mateimmo14/ciorbaos
     supportUrl:          https://github.com/mateimmo14/ciorbaos/issues

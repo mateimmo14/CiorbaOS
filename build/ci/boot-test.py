@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Smoke-test a CiorbaOS ISO in QEMU (used by .github/workflows/build-iso.yml).
 
     boot-test.py ISO --mode bios|uefi|uefi-secureboot|uefi-arm64 --out DIR [--timeout SECONDS]

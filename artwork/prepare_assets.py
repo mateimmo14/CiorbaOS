@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """One-off (but rerunnable) import of the brand images into the repo.
 
     prepare_assets.py --logo LOGO.jpg --photo PHOTO.webp --dark DARK.webp --light LIGHT.webp

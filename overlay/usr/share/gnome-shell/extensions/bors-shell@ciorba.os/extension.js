@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
 // Bors Desktop - the CiorbaOS shell extension (GNOME Shell 46, ES modules).
 //
 // What it does:
@@ -5,6 +7,8 @@
 //     Settings; lock the screen; get a spoonful of wisdom),
 //   * shows the "ciorba temperature" in the top bar: CPU load and temperature decide
 //     whether the soup is too hot, frozen or perfect (see gauge-logic.js),
+//   * tells the user once a day (in Romanian) that updates are waiting, with a button that opens
+//     Ciorba Store (count from /var/lib/ciorba/updates-count, see update-logic.js),
 //   * makes shell animations ~20% faster (St slow-down-factor 0.8; windows,
 //     overview and menus are all eased in shell JS, so they follow it),
 //   * ships stylesheet.css, which gnome-shell loads automatically and which gives
@@ -19,10 +23,12 @@ import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as Gauge from './gauge-logic.js';
+import * as Updates from './update-logic.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -190,6 +196,76 @@ class CiorbaGauge extends PanelMenu.Button {
     }
 });
 
+// ---- "updates are ready" notification --------------------------------------------------
+// /var/lib/ciorba/updates-count is written by the root service ciorba-update-check (every 6 h, and after
+// every apt run). We only READ it: a handful of bytes, so a plain synchronous read every 30 minutes
+// cannot stall the shell (the gauge above already reads /proc every 5 s the same way).
+const UPDATES_FILE = '/var/lib/ciorba/updates-count';
+const UPDATES_FIRST_CHECK_S = 2 * 60;        // ~2 min after login (the desktop is busy before that)
+const UPDATES_CHECK_INTERVAL_S = 30 * 60;
+
+class UpdateNotifier {
+    constructor() {
+        this._stateFile = GLib.build_filenamev([GLib.get_user_state_dir(), 'ciorba', 'update-notified']);
+        this._source = null;
+        this._timer = 0;
+        this._schedule(UPDATES_FIRST_CHECK_S);
+    }
+
+    _schedule(seconds) {
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+            this._timer = 0;
+            try {
+                this._check();
+            } catch (e) {
+                logError(e, 'bors-shell: update check failed');
+            }
+            this._schedule(UPDATES_CHECK_INTERVAL_S);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _check() {
+        const count = Updates.parseCount(readText(UPDATES_FILE) ?? '');
+        const last = Updates.parseTimestamp(readText(this._stateFile) ?? '');
+        const now = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
+        if (!Updates.shouldNotify(count, last, now))
+            return;
+        this._notify(count);
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(this._stateFile), 0o755);
+            GLib.file_set_contents(this._stateFile, String(now));
+        } catch (e) {
+            logError(e, 'bors-shell: could not remember the update notification time');
+        }
+    }
+
+    _notify(count) {
+        const {title, body} = Updates.notificationText(count);
+        this._source?.destroy();                      // an unread one from yesterday is replaced
+        const source = new MessageTray.Source({title: 'Actualizări', iconName: 'software-update-available-symbolic'});
+        source.connect('destroy', () => {
+            if (this._source === source)
+                this._source = null;
+        });
+        this._source = source;
+        Main.messageTray.add(source);
+        const notification = new MessageTray.Notification({source, title, body});
+        notification.addAction('Deschide Ciorba Store', () => launchDesktopApp('os.ciorba.Store.desktop'));
+        notification.connect('activated', () => launchDesktopApp('os.ciorba.Store.desktop'));
+        source.addNotification(notification);
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._source?.destroy();
+        this._source = null;
+    }
+}
+
 // 1.0 = GNOME default, below 1.0 = faster. Anything near 0 feels broken, so stay mild.
 const SLOW_DOWN_FACTOR = 0.8;
 
@@ -214,6 +290,7 @@ export default class BorsShellExtension extends Extension {
         }
         this._gauge = new CiorbaGauge();
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
+        this._updates = new UpdateNotifier();
     }
 
     disable() {
@@ -228,6 +305,8 @@ export default class BorsShellExtension extends Extension {
             Main.layoutManager.disconnect(this._startupId);
             this._startupId = 0;
         }
+        this._updates?.destroy();
+        this._updates = null;
         this._gauge?.destroy();
         this._gauge = null;
         this._button?.destroy();

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Compress the root filesystem. xz keeps the ISO small enough that a GitHub
 # release asset (hard limit: 2 GiB per file) is usually possible.
 set -euo pipefail

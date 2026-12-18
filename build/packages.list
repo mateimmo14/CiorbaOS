@@ -153,7 +153,33 @@ open-vm-tools
 open-vm-tools-desktop
 laptop-detect
 fwupd
+alsa-ucm-conf
 ubuntu-drivers-common
+software-properties-gtk
+
+## --- printers, scanners, Bluetooth, network discovery -----------------------
+# Condimente's Printers panel needs the CUPS daemon, cups-pk-helper and the system-config-printer
+# D-Bus service; most modern printers work driverless over IPP (found via Avahi), the drivers
+# below cover older USB ones (HP, Brother laser, Epson/Canon inkjets via Gutenprint, "print to PDF").
+# cups-browsed is left out on purpose (not needed for the panel, and it listens on the network).
+cups
+cups-filters
+cups-pk-helper
+system-config-printer-common
+system-config-printer-udev
+printer-driver-cups-pdf
+printer-driver-gutenprint
+printer-driver-brlaser
+hplip
+sane-airscan
+avahi-daemon
+libnss-mdns
+gnome-bluetooth-sendto
+bluez-obexd
+
+## --- updates ----------------------------------------------------------------
+# security updates install themselves (overlay/etc/apt/apt.conf.d/52ciorba-unattended)
+unattended-upgrades
 
 ## --- everyday apps ---------------------------------------------------------
 epiphany-browser
@@ -175,6 +201,7 @@ gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-plugins-ugly
 gstreamer1.0-libav
+ffmpegthumbnailer
 flatpak
 yelp
 zenity

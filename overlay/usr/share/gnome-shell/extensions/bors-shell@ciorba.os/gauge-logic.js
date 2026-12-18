@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
 // Ciorba temperature: the computer is a pot of soup, and this decides how hot it is.
 // Pure functions only (no gi imports) so they can be unit-tested with plain node.
 

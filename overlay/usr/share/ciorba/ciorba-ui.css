@@ -46,12 +46,20 @@ flowboxchild.chip-holder:selected .chip { background-color: @accent_bg_color; co
 
 /* ---- letter avatars for apps without an icon ---------------------------------- */
 .letter-icon { border-radius: 16px; color: #FFFFFF; font-weight: 800; font-size: 22px; }
+.letter-icon.letter-big { border-radius: 28px; font-size: 56px; }
 .letter-0 { background-image: linear-gradient(135deg, #F0703F, #B8321E); }
 .letter-1 { background-image: linear-gradient(135deg, #7BB661, #3F7A2A); }
 .letter-2 { background-image: linear-gradient(135deg, #F7CF6B, #D9981E); }
 .letter-3 { background-image: linear-gradient(135deg, #6FA8DC, #3A6EA5); }
 .letter-4 { background-image: linear-gradient(135deg, #C77DBA, #8E4A85); }
 .letter-5 { background-image: linear-gradient(135deg, #6CC5B0, #2F8B7A); }
+
+/* ---- real app logos from Flathub (cards, rows, detail view) -------------------- */
+@keyframes logo-in { from { opacity: 0; } to { opacity: 1; } }
+.app-logo { border-radius: 14px; }
+.app-logo picture { animation: logo-in 220ms ease-out; }
+.app-logo.app-logo-big { border-radius: 28px; }
+.verified-badge { color: #5B9A3C; font-size: 12px; font-weight: 800; }
 
 /* ---- badges --------------------------------------------------------------- */
 .source-badge {

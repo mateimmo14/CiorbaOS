@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Right-click "Deschide în Oala" in Cămara (Nautilus).
 
 Ubuntu's Nautilus only gets an "Open in Terminal" entry from the GNOME Terminal

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Generates the CiorbaOS artwork and renders it into a tree that mirrors the
 root filesystem (the build copies that tree over the rootfs).
 

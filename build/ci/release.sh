@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Publish the ISO in $1 (a directory with *.iso, *.iso.sha256, *.iso.manifest) as a GitHub release.
 #
 # Used by BOTH ISO workflows (amd64 and arm64). A push to the `deploy` branch starts both, so they

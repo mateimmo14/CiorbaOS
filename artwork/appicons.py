@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Hand-drawn (from code) app icons for the default CiorbaOS apps.
 
 Every icon is a 512x512 SVG: a soft rounded tile with a vertical gradient and a glyph in
@@ -200,6 +202,18 @@ def logs():
         + rows + rings), "lo")
 
 
+def drivers():
+    pins = "".join(f'<rect x="{x}" y="96" width="22" height="48" rx="8" fill="{CREAM_2}"/><rect x="{x}" y="368" width="22" height="48" rx="8" fill="{CREAM_2}"/>'
+                   f'<rect x="96" y="{x}" width="48" height="22" rx="8" fill="{CREAM_2}"/><rect x="368" y="{x}" width="48" height="22" rx="8" fill="{CREAM_2}"/>'
+                   for x in (166, 245, 324))
+    return tile("#6E7FA6", "#394B72", (
+        pins +
+        f'<rect x="136" y="136" width="240" height="240" rx="34" fill="{CREAM}"/>'
+        f'<rect x="184" y="184" width="144" height="144" rx="20" fill="#394B72"/>'
+        f'<path d="M222 292V222l34 34 34-34v70" fill="none" stroke="{CREAM}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="352" cy="160" r="9" fill="{TOMATO}"/>'), "dr")
+
+
 def games():
     return tile("#6FB04C", "#336B22", (
         f'<path d="M150 170H362a68 68 0 0 1 66 54l24 100a46 46 0 0 1-80 40l-30-44H170l-30 44a46 46 0 0 1-80-40l24-100a68 68 0 0 1 66-54Z" fill="{CREAM}"/>'
@@ -247,6 +261,7 @@ APP_ICONS = {
     "org.gnome.Totem": video,
     "org.gnome.tweaks": tweaks,
     "org.gnome.Logs": logs,
+    "jockey": drivers,      # "Drivere" (Additional Drivers)
 }
 
 

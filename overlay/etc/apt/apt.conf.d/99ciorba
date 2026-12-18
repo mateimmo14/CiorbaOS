@@ -1,2 +1,7 @@
 // Re-apply CiorbaOS branding after every package operation (see /usr/lib/ciorba/rebrand.sh).
 DPkg::Post-Invoke { "if [ -x /usr/lib/ciorba/rebrand.sh ]; then /usr/lib/ciorba/rebrand.sh || true; fi"; };
+
+// Recount the pending updates after every package operation so the notification never talks about
+// updates that were just installed. Only when systemd is running (not in the image build chroot);
+// the service itself does nothing on the live ISO.
+DPkg::Post-Invoke { "if [ -d /run/systemd/system ]; then systemctl start --no-block ciorba-update-check.service >/dev/null 2>&1 || true; fi"; };

@@ -4,6 +4,7 @@ Nothing here boots the OS (only CI can). These are the quick checks that catch m
 
 ```sh
 node tests/gauge-logic.test.mjs                       # panel gauge thresholds/messages
+node tests/update-logic.test.mjs                      # "updates are ready" notification text + 24 h rule
 python3 -I -m py_compile overlay/usr/bin/ciorba-store overlay/usr/bin/ciorba-welcome \
         overlay/usr/lib/ciorba/*.py artwork/*.py build/ci/boot-test.py
 for f in build/*.sh build/stages/*.sh build/chroot/setup.sh; do bash -n "$f"; done

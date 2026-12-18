@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # CiorbaOS Calamares job: install the app preset and the extra apps picked in the installer.
 #
 # Why our own job instead of Calamares' stock `packages` module? The stock module treats a
@@ -9,8 +11,9 @@
 #
 # Inputs (Calamares global storage, written by the two packagechooser instances):
 #   packagechooser_presets  one preset id            e.g. "birou"
-#   packagechooser_apps     comma-separated app ids  e.g. "vlc,gimp"
-# The id -> apt packages tables live in /etc/calamares/modules/ciorbaapps.conf.
+#   packagechooser_apps     comma-separated app ids  e.g. "vlc,gimp,drivers"
+# The id -> apt packages tables live in /etc/calamares/modules/ciorbaapps.conf. An id can also carry a
+# `command` (the "drivers" choice runs `ubuntu-drivers install` in the target, after the packages).
 import os
 import shutil
 
@@ -54,6 +57,18 @@ def chosen_packages(gs, cfg):
         if p not in seen:
             seen.add(p)
             out.append(p)
+    return out
+
+
+def chosen_commands(gs, cfg):
+    """[(id, argv, marker)] for the chosen ids whose table entry has a `command` (e.g. the drivers option)."""
+    out = []
+    for key, table_name in (("packagechooser_presets", "presets"), ("packagechooser_apps", "apps")):
+        table = cfg.get(table_name, {})
+        for ident in (i.strip() for i in str(gs.value(key) or "").split(",")):
+            entry = table.get(ident)
+            if isinstance(entry, dict) and entry.get("command"):
+                out.append((ident, [str(a) for a in entry["command"]], str(entry.get("marker") or ident)))
     return out
 
 
@@ -111,12 +126,13 @@ def run():
     cfg = libcalamares.job.configuration
     root = gs.value("rootMountPoint")
     pkgs = chosen_packages(gs, cfg)
-    if not pkgs:
+    cmds = chosen_commands(gs, cfg)
+    if not pkgs and not cmds:
         debug("ciorbaapps: nothing extra was chosen")
         return None
     if not gs.value("hasInternet"):
-        warning("ciorbaapps: no internet, skipping: " + " ".join(pkgs))
-        _remember(root, pkgs)
+        warning("ciorbaapps: no internet, skipping: " + " ".join(pkgs + [m for _i, _c, m in cmds]))
+        _remember(root, pkgs + [m for _i, _c, m in cmds])
         return None
 
     failed = []
@@ -124,12 +140,18 @@ def run():
         target_env_call(["apt-get", "-q", "update"])
         # one big transaction first (fast); if it fails, fall back to one package at a time
         libcalamares.job.setprogress(0.1)
-        if target_env_call(APT + pkgs) != 0:
+        if pkgs and target_env_call(APT + pkgs) != 0:
             warning("ciorbaapps: bulk install failed, trying one by one")
             for n, pkg in enumerate(pkgs, 1):
                 if target_env_call(APT + [pkg]) != 0:
                     failed.append(pkg)
-                libcalamares.job.setprogress(0.1 + 0.9 * n / len(pkgs))
+                libcalamares.job.setprogress(0.1 + 0.8 * n / len(pkgs))
+        libcalamares.job.setprogress(0.9)
+        # commands (proprietary drivers): last, so a broken driver build can never block the apps above
+        for ident, argv, marker in cmds:
+            if target_env_call(["env", "DEBIAN_FRONTEND=noninteractive"] + argv) != 0:
+                warning(f"ciorbaapps: '{ident}' ({' '.join(argv)}) failed")
+                failed.append(marker)
         libcalamares.job.setprogress(1.0)
     if failed:
         warning("ciorbaapps: could not install: " + " ".join(failed))
@@ -138,7 +160,8 @@ def run():
 
 
 def _remember(root, pkgs):
-    """Leave a note for Bun venit so the user can finish the job from Ciorba Store."""
+    """Leave a note for Bun venit so the user can finish the job from Ciorba Store (or Drivere:
+    the line "drivere" is not a package, it stands for the proprietary-drivers option)."""
     d = os.path.join(root, "var/lib/ciorba")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "apps-not-installed"), "w", encoding="utf-8") as f:

@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Starts the Calamares installer. Only meaningful in the live session.
 #
 # Calamares needs root (partitioning). In the live session casper gives the live user

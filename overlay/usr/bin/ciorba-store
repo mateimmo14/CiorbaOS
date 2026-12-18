@@ -1,13 +1,22 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Ciorba Store - find, install and update apps (apt + Flathub), zero snaps.
 
 The GUI never runs as root. Every change goes through /usr/lib/ciorba/store-helper
 via pkexec, which validates its arguments (see that file and the polkit policy).
 """
+import concurrent.futures
+import hashlib
 import json
 import os
+import platform
 import re
 import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
 
 import gi
 
@@ -16,11 +25,31 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 NO_PKEXEC = bool(os.environ.get("CIORBA_STORE_NO_PKEXEC"))  # tests only
+# Flathub web API (https://flathub.org/api/v2/openapi.json). The env vars exist for tests (offline simulation).
+FLATHUB_API = os.environ.get("CIORBA_FLATHUB_API", "https://flathub.org/api/v2").rstrip("/")
+FLATHUB_ICONS = os.environ.get("CIORBA_FLATHUB_ICONS", "https://dl.flathub.org/media/icons/128x128").rstrip("/")
+FLATHUB_WEB = "https://flathub.org/apps/"
+API_TTL = 3600          # seconds an API answer is considered fresh
+PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
+ICON_WORKERS = 6
+FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
+USER_AGENT = "CiorbaStore/0.3 (+https://github.com/mateimmo14/CiorbaOS)"
+
+# Our category ids -> Flathub main categories (the API takes lower-case ids).
+CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",
+                       "games": "game", "dev": "development", "system": "system", "utilities": "utility",
+                       "education": "education", "science": "science", "health": "healthfitness"}
+# Flathub has these three, our curated catalog does not: they only show Flathub apps.
+EXTRA_CATEGORIES = [
+    {"id": "education", "name": "Educație", "icon": "accessories-dictionary-symbolic", "blurb": "De învățat, cu poftă"},
+    {"id": "science", "name": "Știință", "icon": "applications-science-symbolic", "blurb": "Laboratorul din bucătărie"},
+    {"id": "health", "name": "Sănătate", "icon": "emblem-favorite-symbolic", "blurb": "Mișcare și bunăstare"},
+]
 
 NON_APP = re.compile(r"(^lib|-dev$|-dbg$|-dbgsym$|-doc$|-data$|-common$|-l10n$|-locale|^python3?-|^golang-.*-dev|^node-|^fonts-|^linux-|-headers|-source$|^gir1\.2-)")
 
@@ -43,14 +72,25 @@ def installed_apt():
     return {line.split()[0] for line in out.splitlines() if line.endswith(" ii ") or line.endswith(" ii")}
 
 
-def installed_flatpak():
+def installed_flatpak_info():
+    """{app id: (name, summary)} of installed Flatpak apps (tab separated when not on a tty)."""
     import subprocess
     try:
-        out = subprocess.run(["flatpak", "list", "--app", "--columns=application"],
+        out = subprocess.run(["flatpak", "list", "--app", "--columns=application,name,description"],
                              capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
-        return set()
-    return {l.strip() for l in out.splitlines() if l.strip()}
+        return {}
+    info = {}
+    for line in out.splitlines():
+        parts = [p.strip() for p in line.split("\t")]
+        if parts and FLATPAK_ID.match(parts[0]):
+            info[parts[0]] = (parts[1] if len(parts) > 1 and parts[1] else parts[0],
+                              parts[2] if len(parts) > 2 else "")
+    return info
+
+
+def installed_flatpak():
+    return set(installed_flatpak_info())
 
 
 def apt_lists_empty():
@@ -92,22 +132,340 @@ def match_catalog(apps, query):
     return out
 
 
+# ================================================================ Flathub backend ==
+class FlathubError(Exception):
+    pass
+
+
+def machine_arch():
+    """Flathub's name for this machine's architecture (x86_64 or aarch64)."""
+    m = platform.machine().lower()
+    return {"amd64": "x86_64", "arm64": "aarch64"}.get(m, m)
+
+
+def valid_app_id(app_id):
+    return isinstance(app_id, str) and len(app_id) <= 255 and bool(FLATPAK_ID.match(app_id))
+
+
+def fmt_num(n):
+    """Romanian thousands separator: 204032 -> 204.032"""
+    return f"{int(n):,}".replace(",", ".")
+
+
+def ro_count(n, one, few):
+    """'1 instalare', '2 instalări', '20 de instalări' (Romanian plural rule)."""
+    if n == 1:
+        return f"1 {one}"
+    de = " de" if (n % 100 == 0 or n % 100 >= 20) else ""
+    return f"{fmt_num(n)}{de} {few}"
+
+
+def parse_hit(hit):
+    """One Flathub hit (search/collection/appstream JSON) -> our app dict, or None when unusable."""
+    if not isinstance(hit, dict):
+        return None
+    app_id = hit.get("app_id")
+    if not app_id and "." in str(hit.get("id") or ""):  # appstream/<id> answers use 'id' for the real id
+        app_id = hit["id"]                               # (in search hits 'id' is the underscore form: never use it)
+    if not valid_app_id(app_id):
+        return None
+    if hit.get("type") not in (None, "desktop-application", "desktop"):
+        return None
+    arches = hit.get("arches")
+    icon = hit.get("icon")
+    return {
+        "id": "flatpak:" + app_id, "name": str(hit.get("name") or app_id), "summary": str(hit.get("summary") or ""),
+        "category": None, "source": "flatpak", "ref": app_id, "icon": None,
+        "icon_url": icon if isinstance(icon, str) and icon.startswith(("https://", "http://")) else None,
+        "license": hit.get("project_license") or None,
+        "free": hit.get("is_free_license") if isinstance(hit.get("is_free_license"), bool) else None,
+        "developer": hit.get("developer_name") or None,
+        "verified": bool(hit.get("verification_verified")),
+        "installs": int(hit["installs_last_month"]) if isinstance(hit.get("installs_last_month"), (int, float)) else None,
+        "arches": [a for a in arches if isinstance(a, str)] if isinstance(arches, list) else [],
+        "flathub": True,
+    }
+
+
+def filter_arch(apps, arch):
+    """Keep apps built for `arch` (apps that do not say anything are kept)."""
+    return [a for a in apps if not a.get("arches") or arch in a["arches"]]
+
+
+def parse_listing(data):
+    """Collection/search response -> {'apps': [...], 'page': n, 'pages': n, 'total': n} (not arch-filtered)."""
+    if not isinstance(data, dict) or not isinstance(data.get("hits"), list):
+        raise FlathubError("răspuns neașteptat de la Flathub")
+    apps = [a for a in (parse_hit(h) for h in data["hits"]) if a]
+    pages = data.get("totalPages")
+    total = data.get("totalHits")
+    return {"apps": apps, "page": int(data.get("page") or 1),
+            "pages": int(pages) if isinstance(pages, int) else 1,
+            "total": int(total) if isinstance(total, int) else len(apps)}
+
+
+# ---- disk cache for API answers (~/.cache/ciorba-store/api/) ----
+def cache_root():
+    base = os.environ.get("CIORBA_STORE_CACHE")
+    if base:
+        return base
+    return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "ciorba-store")
+
+
+def _cache_file(key):
+    return os.path.join(cache_root(), "api", hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json")
+
+
+def cache_read(key, ttl=API_TTL, allow_stale=False, now=None):
+    try:
+        with open(_cache_file(key), encoding="utf-8") as f:
+            entry = json.load(f)
+        age = (time.time() if now is None else now) - float(entry["t"])
+        if allow_stale or age < ttl:
+            return entry["data"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def cache_write(key, data, now=None):
+    path = _cache_file(key)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"t": time.time() if now is None else now, "data": data}, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def http_json(url, body=None, timeout=15):
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as r:
+            return json.loads(r.read(8 * 1024 * 1024).decode("utf-8"))
+    except (OSError, ValueError) as e:  # URLError, timeouts and bad JSON are all OSError/ValueError
+        raise FlathubError(str(e)) from e
+
+
+def cached_json(key, loader, ttl=API_TTL):
+    """Fresh cache hit, else load; if the network fails, an old cached answer is better than nothing."""
+    fresh = cache_read(key, ttl)
+    if fresh is not None:
+        return fresh
+    try:
+        data = loader()
+    except Exception:
+        stale = cache_read(key, allow_stale=True)
+        if stale is not None:
+            return stale
+        raise
+    cache_write(key, data)
+    return data
+
+
+def flathub_listing(path, page, per_page=PAGE_SIZE, arch=None, http=http_json):
+    """collection/popular, category/<id>, ... one page, arch-filtered."""
+    url = f"{FLATHUB_API}/collection/{path}?" + urllib.parse.urlencode({"page": page, "per_page": per_page})
+    data = cached_json(url, lambda: parse_listing(http(url)))
+    return dict(data, apps=filter_arch(data["apps"], arch or machine_arch()))
+
+
+def flathub_search(query, page=1, per_page=PAGE_SIZE, arch=None, http=http_json):
+    key = f"search|{query.strip().lower()}|{page}|{per_page}|{FLATHUB_API}"
+    body = {"query": query.strip(), "hits_per_page": per_page, "page": page}
+    data = cached_json(key, lambda: parse_listing(http(FLATHUB_API + "/search", body)))
+    return dict(data, apps=filter_arch(data["apps"], arch or machine_arch()))
+
+
+def flathub_app_info(app_id, http=http_json):
+    """Details for one id (license, developer...) for apps we only know by id."""
+    if not valid_app_id(app_id):
+        raise FlathubError("id nevalid")
+    url = f"{FLATHUB_API}/appstream/{app_id}"
+    data = cached_json(url, lambda: parse_hit(http(url)) or {}, ttl=24 * API_TTL)
+    return data
+
+
+# ---- icons: ~/.cache/ciorba-store/icons/<app id>.png, bounded pool, in-flight de-duplication ----
+def icon_path(app_id):
+    return os.path.join(cache_root(), "icons", app_id + ".png")
+
+
+def icon_url(app):
+    return app.get("icon_url") or f"{FLATHUB_ICONS}/{app['ref']}.png"
+
+
+def looks_like_image(head):
+    return head.startswith(b"\x89PNG") or head.startswith(b"\xff\xd8\xff")
+
+
+def download_icon(url, path, timeout=12):
+    if not url.startswith(("https://", "http://")):
+        return False
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            blob = r.read(2 * 1024 * 1024)
+        if not looks_like_image(blob[:4]):
+            return False
+        with open(tmp, "wb") as f:
+            f.write(blob)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+class IconLoader:
+    """Downloads Flathub icons on a small pool. Asking twice for one id costs one download;
+    requests whose widget has been thrown away in the meantime are dropped before downloading."""
+
+    def __init__(self, workers=ICON_WORKERS, download=download_icon, post=None, retry_after=600):
+        self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers, thread_name_prefix="icon")
+        self.download = download
+        self.post = post or (lambda fn, *a: GLib.idle_add(fn, *a))
+        self.lock = threading.Lock()
+        self.inflight = {}
+        self.failed = {}
+        self.retry_after = retry_after
+
+    def request(self, app, alive, callback):
+        """callback(path or None) runs on the main loop. alive() says whether anyone still wants it."""
+        app_id = app["ref"]
+        path = icon_path(app_id)
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            callback(path)
+            return
+        with self.lock:
+            if time.time() - self.failed.get(app_id, 0) < self.retry_after:
+                return
+            waiters = self.inflight.get(app_id)
+            if waiters is not None:
+                waiters.append((alive, callback))
+                return
+            self.inflight[app_id] = [(alive, callback)]
+        self.pool.submit(self._work, app_id, icon_url(app), path)
+
+    def _work(self, app_id, url, path):
+        with self.lock:
+            if not any(alive() for alive, _cb in self.inflight.get(app_id, [])):
+                self.inflight.pop(app_id, None)
+                return
+        ok = self.download(url, path)
+        with self.lock:
+            waiters = self.inflight.pop(app_id, [])
+            if not ok:
+                self.failed[app_id] = time.time()
+        for alive, cb in waiters:
+            if alive():
+                self.post(lambda cb=cb, p=(path if ok else None): (cb(p), False)[1])
+
+
+_icon_loader = None
+
+
+def icon_loader():
+    global _icon_loader
+    if _icon_loader is None:
+        _icon_loader = IconLoader()
+    return _icon_loader
+
+
 # ================================================================== GUI helpers ==
-def make_icon(app, size):
-    """Theme icon if the system has it, otherwise a coloured letter avatar."""
-    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
-    name = app.get("icon")
-    if name and theme.has_icon(name):
-        img = Gtk.Image.new_from_icon_name(name)
-        img.set_pixel_size(size)
-        return img
+def letter_icon(app, size):
     letter = Gtk.Label(label=(app["name"][:1] or "?").upper())
     letter.add_css_class("letter-icon")
     letter.add_css_class(f"letter-{sum(map(ord, app['name'])) % 6}")
+    if size >= 96:
+        letter.add_css_class("letter-big")
     letter.set_size_request(size, size)
     letter.set_valign(Gtk.Align.CENTER)
     letter.set_halign(Gtk.Align.CENTER)
     return letter
+
+
+class LogoBox(Gtk.Box):
+    """Fixed-size rounded box: shows `placeholder` at once, swaps in the real Flathub logo when it arrives."""
+
+    def __init__(self, app, size, placeholder):
+        super().__init__()
+        self.size = size
+        self._dead = False
+        self._was_rooted = False
+        self.set_size_request(size, size)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        self.set_overflow(Gtk.Overflow.HIDDEN)
+        self.add_css_class("app-logo")
+        if size >= 96:
+            self.add_css_class("app-logo-big")
+        self.append(placeholder)
+        self.connect("notify::root", self._root_changed)
+        icon_loader().request(app, lambda: not self._dead, self._show)
+
+    def _root_changed(self, *_):
+        if self.get_root() is not None:
+            self._was_rooted = True
+        elif self._was_rooted:
+            self._dead = True  # thrown away (list rebuilt): the loader may skip our download
+
+    def _show(self, path):
+        if path is None or self._dead:
+            return
+        try:
+            tex = Gdk.Texture.new_from_filename(path)
+        except GLib.Error:
+            try:
+                os.unlink(path)  # corrupt download: try again next time
+            except OSError:
+                pass
+            return
+        pic = Gtk.Picture.new_for_paintable(tex)
+        pic.set_content_fit(Gtk.ContentFit.CONTAIN)
+        pic.set_can_shrink(True)
+        pic.set_size_request(self.size, self.size)
+        child = self.get_first_child()
+        if child is not None:
+            self.remove(child)
+        self.append(pic)
+
+
+def make_icon(app, size):
+    """Installed icon theme icon when there is one, else the real Flathub logo (Flatpak apps),
+    else a coloured letter avatar."""
+    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    flat = app.get("source") == "flatpak" and valid_app_id(app.get("ref"))
+    if flat:
+        if theme.has_icon(app["ref"]):  # installed: the exported icon of the app itself
+            img = Gtk.Image.new_from_icon_name(app["ref"])
+            img.set_pixel_size(size)
+            return img
+        stand_in = app.get("icon")  # curated theme name: only a stand-in until the real logo arrives
+        if stand_in and theme.has_icon(stand_in):
+            ph = Gtk.Image.new_from_icon_name(stand_in)
+            ph.set_pixel_size(size)
+        else:
+            ph = letter_icon(app, size)
+        return LogoBox(app, size, ph)
+    icon = app.get("icon")
+    if icon and theme.has_icon(icon):
+        img = Gtk.Image.new_from_icon_name(icon)
+        img.set_pixel_size(size)
+        return img
+    return letter_icon(app, size)
 
 
 def badge(app):
@@ -167,10 +525,12 @@ class GetButton(Gtk.Button):
 def app_row(window, app):
     row = Adw.ActionRow(title=GLib.markup_escape_text(app["name"]), subtitle=GLib.markup_escape_text(app["summary"]))
     row.set_subtitle_lines(2)
-    row.set_activatable(False)
+    row.set_activatable(True)
+    row.connect("activated", lambda *_: window.show_detail(app))
     row.add_prefix(make_icon(app, 48))
     row.add_suffix(badge(app))
     row.add_suffix(GetButton(window, app))
+    row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
     return row
 
 
@@ -197,6 +557,15 @@ def app_card(window, app):
     btn = GetButton(window, app)
     btn.set_halign(Gtk.Align.END)
     card.append(btn)
+    click = Gtk.GestureClick()
+
+    def clicked(_g, _n, x, y):
+        hit = card.pick(x, y, Gtk.PickFlags.DEFAULT)
+        if hit is None or not (hit is btn or hit.is_ancestor(btn)):
+            window.show_detail(app)
+
+    click.connect("released", clicked)
+    card.add_controller(click)
     return card
 
 
@@ -219,6 +588,140 @@ def status_page(icon, title, description, *buttons):
     return sp
 
 
+def compact_status(icon, title, description, *buttons):
+    """Small inline version of status_page() for the bottom of a list."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER, margin_top=18, margin_bottom=18)
+    img = Gtk.Image.new_from_icon_name(icon)
+    img.set_pixel_size(48)
+    img.add_css_class("dim-label")
+    box.append(img)
+    t = Gtk.Label(label=title, justify=Gtk.Justification.CENTER, wrap=True)
+    t.add_css_class("heading")
+    box.append(t)
+    d = Gtk.Label(label=description, justify=Gtk.Justification.CENTER, wrap=True)
+    d.add_css_class("dim-label")
+    box.append(d)
+    for b in buttons:
+        b.set_halign(Gtk.Align.CENTER)
+        b.set_margin_top(6)
+        box.append(b)
+    return box
+
+
+def loading_box(text="Se încălzește ciorba…"):
+    box = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=26, margin_bottom=26)
+    box.append(Gtk.Spinner(spinning=True))
+    lbl = Gtk.Label(label=text)
+    lbl.add_css_class("dim-label")
+    box.append(lbl)
+    return box
+
+
+class FlathubFeed(Gtk.Box):
+    """A paginated list of Flathub apps: loads a page in a thread, never blocks the UI, shows a
+    loading line, a plain offline/error state with a retry button, and 'Arată mai multe'."""
+
+    def __init__(self, window, on_state=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.window = window
+        self.on_state = on_state
+        self.gen = 0
+        self.fetch = None
+        self.skip = set()
+        self.seen = set()
+        self.page = 0
+        self.pages = 0
+        self.total = 0
+        self.count = 0
+        self.consumed = 0
+        self.state = "idle"
+        self.listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, visible=False)
+        self.listbox.add_css_class("boxed-list")
+        self.append(self.listbox)
+
+        self.status = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=200)
+        self.status.add_named(Gtk.Box(), "empty")
+        self.status.add_named(loading_box(), "loading")
+        retry = Gtk.Button(label="Încearcă din nou")
+        retry.add_css_class("pill")
+        retry.add_css_class("suggested-action")
+        retry.connect("clicked", lambda *_: self._load(self.page + 1))
+        self.status.add_named(compact_status(
+            "network-offline-symbolic", "Nu mă pot conecta la Flathub",
+            "Verifică conexiunea la internet și încearcă din nou.", retry), "error")
+        self.status.add_named(compact_status(
+            "face-uncertain-symbolic", "Nu am găsit nimic în oală", "Nicio aplicație din Flathub nu se potrivește."), "none")
+        self.append(self.status)
+
+        self.footer = Gtk.Label(xalign=0.5)
+        self.footer.add_css_class("dim-label")
+        self.footer.set_visible(False)
+        self.more = Gtk.Button(label="Arată mai multe", halign=Gtk.Align.CENTER, visible=False)
+        self.more.add_css_class("pill")
+        self.more.connect("clicked", lambda *_: self._load(self.page + 1))
+        self.append(self.more)
+        self.append(self.footer)
+
+    def reset(self, fetch, skip=()):
+        self.gen += 1
+        self.fetch, self.skip = fetch, set(skip)
+        self.seen, self.page, self.pages, self.total, self.count, self.consumed = set(), 0, 0, 0, 0, 0
+        self.listbox.remove_all()
+        self.listbox.set_visible(False)
+        self.more.set_visible(False)
+        self.footer.set_visible(False)
+        self._load(1)
+
+    def _set_state(self, state):
+        self.state = state
+        self.status.set_visible_child_name({"loading": "loading", "error": "error", "none": "none"}.get(state, "empty"))
+        self.status.set_visible(state in ("loading", "error", "none"))
+        if self.on_state:
+            self.on_state(state, self.count)
+
+    def _load(self, page):
+        gen, fetch = self.gen, self.fetch
+        self.more.set_visible(False)
+        self._set_state("loading")
+
+        def work():
+            try:
+                res = fetch(page)
+            except Exception as e:  # network, bad JSON, ...: all shown as the same plain message
+                res = e
+            GLib.idle_add(self._done, gen, page, res)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _done(self, gen, page, res):
+        if gen != self.gen:
+            return False
+        if isinstance(res, Exception):
+            print("ciorba-store: Flathub:", res, file=sys.stderr)
+            self.page = page - 1
+            self._set_state("error")
+            return False
+        self.page, self.pages, self.total = page, res["pages"], res["total"]
+        added = 0
+        self.consumed += len(res["apps"])
+        for a in res["apps"]:
+            if a["ref"] in self.seen or a["ref"] in self.skip:
+                continue
+            self.seen.add(a["ref"])
+            self.listbox.append(app_row(self.window, a))
+            added += 1
+        self.count += added
+        self.listbox.set_visible(self.count > 0)
+        if added == 0 and self.page < self.pages:
+            self._load(self.page + 1)  # a whole page was filtered out (other architecture, duplicates)
+            return False
+        self.more.set_visible(self.page < self.pages)
+        self.footer.set_visible(self.count > 0 and self.page < self.pages)
+        self.footer.set_label(f"{ro_count(min(self.consumed, self.total), 'aplicație afișată', 'aplicații afișate')} din {fmt_num(self.total)}")
+        self._set_state("loaded" if self.count else "none")
+        return False
+
+
 # ===================================================================== window ==
 class StoreWindow(Adw.ApplicationWindow):
     def __init__(self, app):
@@ -226,10 +729,12 @@ class StoreWindow(Adw.ApplicationWindow):
         self.categories, self.catalog = load_catalog()
         self.installed_apt = set()
         self.installed_fp = set()
+        self.installed_fp_info = {}
         self.busy = set()
         self.buttons = []
         self.log = Gtk.TextBuffer()
         self.search_gen = 0
+        self.search_timer = 0
         self.selected_cat = None
         self.updates = None
 
@@ -262,11 +767,11 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def refresh_installed(self, then=None):
         def work():
-            apt, fp = installed_apt(), installed_flatpak()
+            apt, fp = installed_apt(), installed_flatpak_info()
             GLib.idle_add(done, apt, fp)
 
         def done(apt, fp):
-            self.installed_apt, self.installed_fp = apt, fp
+            self.installed_apt, self.installed_fp, self.installed_fp_info = apt, set(fp), fp
             self.sync_buttons()
             self.rebuild_installed_page()
             if then:
@@ -303,7 +808,7 @@ class StoreWindow(Adw.ApplicationWindow):
         view.add_top_bar(header)
 
         self.search_bar = Gtk.SearchBar()
-        self.search_entry = Gtk.SearchEntry(placeholder_text="Caută aplicații sau orice pachet din Ubuntu…", hexpand=True)
+        self.search_entry = Gtk.SearchEntry(placeholder_text="Caută în Ubuntu și în tot Flathub…", hexpand=True)
         clamp = Adw.Clamp(maximum_size=600, child=self.search_entry)
         self.search_bar.set_child(clamp)
         self.search_bar.connect_entry(self.search_entry)
@@ -369,6 +874,7 @@ class StoreWindow(Adw.ApplicationWindow):
                           margin_start=18, margin_end=18)
         scroll.set_child(clamp)
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        self.explore_col = col
         clamp.set_child(col)
 
         hero = Gtk.Box(spacing=26)
@@ -389,7 +895,10 @@ class StoreWindow(Adw.ApplicationWindow):
         # chips
         self.chips = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=12, min_children_per_line=2,
                                  row_spacing=2, column_spacing=2, homogeneous=False)
-        entries = [(None, "Toate", "view-grid-symbolic")] + [(c["id"], c["name"], c["icon"]) for c in self.categories]
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        self.all_categories = list(self.categories) + EXTRA_CATEGORIES
+        entries = [(None, "Toate", "view-grid-symbolic")] + [
+            (c["id"], c["name"], c["icon"] if theme.has_icon(c["icon"]) else "view-grid-symbolic") for c in self.all_categories]
         self.chip_ids = []
         for cid, name, icon in entries:
             box = Gtk.Box(spacing=8)
@@ -403,7 +912,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.chips.connect("selected-children-changed", self.on_chip)
         col.append(self.chips)
 
-        # featured
+        # featured (curated, works offline)
         self.featured_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         eyebrow = Gtk.Label(label="Servit fierbinte", xalign=0)
         eyebrow.add_css_class("eyebrow")
@@ -419,37 +928,79 @@ class StoreWindow(Adw.ApplicationWindow):
         self.featured_box.append(flow)
         col.append(self.featured_box)
 
-        # list
-        self.list_title = Gtk.Label(label="Toate aplicațiile", xalign=0)
+        # curated list of the selected category ("Alese de noi"); also the offline fallback on "Toate"
+        self.curated_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.list_title = Gtk.Label(label="Alese de noi", xalign=0)
         self.list_title.add_css_class("section-title")
-        col.append(self.list_title)
+        self.curated_box.append(self.list_title)
         self.app_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.app_list.add_css_class("boxed-list")
-        col.append(self.app_list)
+        self.curated_box.append(self.app_list)
+        col.append(self.curated_box)
+
+        # everything on Flathub (popular first, every category paginates through all hits)
+        self.fh_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.fh_title = Gtk.Label(label="Populare pe Flathub", xalign=0)
+        self.fh_title.add_css_class("section-title")
+        self.fh_box.append(self.fh_title)
+        self.feed = FlathubFeed(self, on_state=self._feed_state)
+        self.fh_box.append(self.feed)
+        col.append(self.fh_box)
         self.chips.select_child(self.chips.get_child_at_index(0))
-        self.fill_list(None)
         return scroll
 
-    def fill_list(self, cat):
+    def show_category(self, cat):
+        """Fill the Explore page for a category (None = everything, popular first)."""
         self.app_list.remove_all()
-        apps = [a for a in self.catalog if cat is None or a["category"] == cat]
-        for a in sorted(apps, key=lambda a: a["name"].lower()):
-            self.app_list.append(app_row(self, a))
-        name = next((c["name"] for c in self.categories if c["id"] == cat), "Toate aplicațiile")
-        self.list_title.set_label(name if cat else "Toate aplicațiile")
+        curated = sorted((a for a in self.catalog if cat is None or a["category"] == cat), key=lambda a: a["name"].lower())
+        if cat is not None:
+            for a in curated:
+                self.app_list.append(app_row(self, a))
+        self.curated_all = curated
+        self.curated_box.set_visible(cat is not None and bool(curated))
         self.featured_box.set_visible(cat is None)
+        # on "Toate" the Flathub shelf comes first (the curated list is only the offline fallback below it)
+        if cat is None:
+            self.explore_col.reorder_child_after(self.fh_box, self.featured_box)
+        else:
+            self.explore_col.reorder_child_after(self.curated_box, self.featured_box)
+        names = {c["id"]: c["name"] for c in self.all_categories}
+        self.fh_title.set_label("Populare pe Flathub" if cat is None else f"{names.get(cat, 'Flathub')} pe Flathub")
+        if cat is None:
+            path = "popular"
+        else:
+            path = "category/" + CATEGORY_TO_FLATHUB.get(cat, cat)
+        skip = {a["ref"] for a in curated if a["source"] == "flatpak"} if cat is not None else set()
+        self.feed.reset(lambda page, path=path: flathub_listing(path, page), skip)
+
+    def _feed_state(self, state, count):
+        # offline on "Toate": the curated catalog is still there to browse
+        if self.selected_cat is None and hasattr(self, "curated_box"):
+            if state == "error" and count == 0 and not self.app_list.get_first_child():
+                for a in self.curated_all:
+                    self.app_list.append(app_row(self, a))
+                self.list_title.set_label("Alese de noi")
+            self.curated_box.set_visible(state == "error" and count == 0)
+            if state != "error":
+                self.app_list.remove_all()
 
     def on_chip(self, flow):
         sel = flow.get_selected_children()
         if sel:
             self.selected_cat = self.chip_ids[sel[0].get_index()]
-            self.fill_list(self.selected_cat)
+            self.list_title.set_label("Alese de noi")
+            self.show_category(self.selected_cat)
 
     # ---- installed / updates pages ----------------------------------------------------
     def rebuild_installed_page(self):
         if not hasattr(self, "installed_holder"):
             return
         apps = [a for a in self.catalog if self.state(a) == "installed"]
+        known = {a["ref"] for a in self.catalog if a["source"] == "flatpak"}
+        for ref, (name, summary) in self.installed_fp_info.items():  # Flatpaks installed from anywhere, not just our list
+            if ref not in known:
+                apps.append({"id": "flatpak:" + ref, "name": name, "summary": summary, "category": None,
+                             "source": "flatpak", "ref": ref, "icon": None})
         if not apps:
             self.installed_holder.set_child(status_page(
                 "folder-symbolic", "Încă nimic din cămară",
@@ -513,13 +1064,19 @@ class StoreWindow(Adw.ApplicationWindow):
         self.results_stack.add_named(hint, "hint")
         self.results_stack.add_named(status_page("face-uncertain-symbolic", "Nu am găsit nimic în oală",
                                                  "Nicio potrivire. Încearcă alt cuvânt sau reîmprospătează listele de pachete."), "none")
-        spin = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=48, height_request=48)
-        self.results_stack.add_named(spin, "loading")
+        loading = loading_box()
+        loading.set_valign(Gtk.Align.CENTER)
+        self.results_stack.add_named(loading, "loading")
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         clamp = Adw.Clamp(maximum_size=860, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
-        self.results_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.results_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, visible=False)
         self.results_list.add_css_class("boxed-list")
-        clamp.set_child(self.results_list)
+        col.append(self.results_list)
+        self.search_local_done = False
+        self.search_feed = FlathubFeed(self, on_state=lambda *_: self._search_refresh(self.search_gen))
+        col.append(self.search_feed)
+        clamp.set_child(col)
         scroll.set_child(clamp)
         self.results_stack.add_named(scroll, "results")
         return self.results_stack
@@ -527,7 +1084,9 @@ class StoreWindow(Adw.ApplicationWindow):
     def on_search_changed(self, entry):
         q = entry.get_text().strip()
         self.search_gen += 1
-        gen = self.search_gen
+        if self.search_timer:
+            GLib.source_remove(self.search_timer)
+            self.search_timer = 0
         if not q:
             self.outer.set_visible_child_name("browse")
             return
@@ -536,20 +1095,50 @@ class StoreWindow(Adw.ApplicationWindow):
             self.results_stack.set_visible_child_name("hint")
             return
         self.results_stack.set_visible_child_name("loading")
-        local = match_catalog(self.catalog, q)
+        gen = self.search_gen
+        self.search_timer = GLib.timeout_add(350, self._search_fire, q, gen)  # debounce typing
 
-        def show(extra):
+    def _search_fire(self, q, gen):
+        self.search_timer = 0
+        if gen == self.search_gen:
+            self.run_search(q, gen)
+        return False
+
+    def _search_refresh(self, gen):
+        if gen != self.search_gen:
+            return
+        have_local = self.results_list.get_first_child() is not None
+        fh_state = self.search_feed.state
+        if have_local or self.search_feed.count > 0 or (self.search_local_done and fh_state == "error"):
+            name = "results"
+        elif self.search_local_done and fh_state in ("loaded", "none"):
+            name = "none"
+        else:
+            name = "loading"
+        self.results_list.set_visible(have_local)
+        self.results_stack.set_visible_child_name(name)
+
+    def run_search(self, q, gen):
+        local = match_catalog(self.catalog, q)
+        self.search_local_done = False
+        self.results_list.remove_all()
+        for a in local[:60]:
+            self.results_list.append(app_row(self, a))
+        curated_refs = {a["ref"] for a in local if a["source"] == "flatpak"}
+        self.search_feed.reset(lambda page, q=q: flathub_search(q, page), curated_refs)
+
+        def local_done(extra):
             if gen != self.search_gen:
                 return
             seen = {(a["source"], a["ref"]) for a in local}
-            items = local + [a for a in extra if (a["source"], a["ref"]) not in seen]
-            self.results_list.remove_all()
-            for a in items[:60]:
+            for a in [a for a in extra if (a["source"], a["ref"]) not in seen][:40]:
                 self.results_list.append(app_row(self, a))
-            self.results_stack.set_visible_child_name("results" if items else "none")
+            self.search_local_done = True
+            self._search_refresh(gen)
 
+        self._search_refresh(gen)
         if not GLib.find_program_in_path("apt-cache") or apt_lists_empty():
-            show([])
+            local_done([])
             return
         terms = [re.escape(t) for t in q.split()]
         proc = Gio.Subprocess.new(["apt-cache", "search", "--"] + terms,
@@ -560,7 +1149,7 @@ class StoreWindow(Adw.ApplicationWindow):
                 _ok, out, _err = p.communicate_utf8_finish(res)
             except GLib.Error:
                 out = ""
-            show(parse_apt_search(out or "", q))
+            local_done(parse_apt_search(out or "", q))
 
         proc.communicate_utf8_async(None, None, done)
 
@@ -658,6 +1247,111 @@ class StoreWindow(Adw.ApplicationWindow):
             GLib.source_remove(self.progress_pulse_id)
             self.progress_pulse_id = 0
 
+    # ---- detail view ----------------------------------------------------------------------------
+    def show_detail(self, app):
+        app = dict(app)
+        dlg = Adw.Dialog(title=app["name"], content_width=560, content_height=640)
+        tb = Adw.ToolbarView()
+        tb.add_top_bar(Adw.HeaderBar())
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(maximum_size=520, margin_top=12, margin_bottom=28, margin_start=20, margin_end=20)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        clamp.set_child(col)
+        scroll.set_child(clamp)
+        tb.set_content(scroll)
+        dlg.set_child(tb)
+
+        col.append(make_icon(app, 128))
+        title = Gtk.Label(label=app["name"], wrap=True, justify=Gtk.Justification.CENTER)
+        title.add_css_class("title-1")
+        col.append(title)
+        dev = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        dev_label = Gtk.Label(label=app.get("developer") or "")
+        dev_label.add_css_class("dim-label")
+        dev.append(dev_label)
+        verified = Gtk.Box(spacing=4, visible=bool(app.get("verified")))
+        verified.add_css_class("verified-badge")
+        verified.set_tooltip_text("Dezvoltatorul a dovedit că aplicația îi aparține")
+        verified.append(Gtk.Image.new_from_icon_name("emblem-ok-symbolic"))
+        verified.append(Gtk.Label(label="Verificat"))
+        dev.append(verified)
+        dev.set_visible(bool(app.get("developer")))
+        col.append(dev)
+        summary = Gtk.Label(label=app["summary"], wrap=True, justify=Gtk.Justification.CENTER)
+        summary.set_visible(bool(app["summary"]))
+        col.append(summary)
+        btn = GetButton(self, app)
+        btn.set_halign(Gtk.Align.CENTER)
+        btn.add_css_class("pill")
+        col.append(btn)
+
+        facts = Adw.PreferencesGroup(margin_top=6)
+        rows = {}
+
+        def fact(key, title, value, tip=None):
+            row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value))
+            row.set_subtitle_selectable(True)
+            row.add_css_class("property")
+            facts.add(row)
+            rows[key] = row
+            return row
+
+        if app["source"] == "flatpak":
+            fact("source", "Sursă", "Flathub")
+            fact("license", "Licență", self._license_text(app) or "Se încarcă…")
+            if app.get("installs") is not None or app.get("flathub"):
+                fact("installs", "Popularitate", ro_count(app["installs"], "instalare", "instalări") + " luna trecută"
+                     if app.get("installs") is not None else "—")
+            fact("id", "Identificator", app["ref"])
+        else:
+            fact("source", "Sursă", "Ubuntu (apt)")
+            fact("id", "Pachet", app["ref"])
+        col.append(facts)
+        if app["source"] == "flatpak":
+            link = Gtk.LinkButton.new_with_label(FLATHUB_WEB + app["ref"], "Deschide pagina din Flathub")
+            link.set_halign(Gtk.Align.CENTER)
+            col.append(link)
+            note = Gtk.Label(label="Descrierile din Flathub rămân în engleză.", wrap=True)
+            note.add_css_class("dim-label")
+            note.add_css_class("caption")
+            col.append(note)
+            if app.get("license") is None:
+                self._load_detail_info(app, rows, title, dev_label, dev, verified, summary)
+        dlg.present(self)
+
+    @staticmethod
+    def _license_text(app):
+        lic = app.get("license")
+        if not lic:
+            return ""
+        free = app.get("free")
+        return lic + (" (liberă)" if free is True else " (proprietară)" if free is False else "")
+
+    def _load_detail_info(self, app, rows, title, dev_label, dev_box, verified, summary):
+        def work():
+            try:
+                info = flathub_app_info(app["ref"])
+            except Exception as e:
+                print("ciorba-store: Flathub:", e, file=sys.stderr)
+                info = None
+            GLib.idle_add(done, info)
+
+        def done(info):
+            info = info or {}
+            app.update({k: v for k, v in info.items() if v not in (None, "", []) and k in ("license", "free", "developer")})
+            rows["license"].set_subtitle(GLib.markup_escape_text(self._license_text(app) or "—"))
+            if "installs" in rows and app.get("installs") is None:
+                rows["installs"].set_subtitle("—")
+            if app.get("developer"):
+                dev_label.set_label(app["developer"])
+                dev_box.set_visible(True)
+            if not app["summary"] and info.get("summary"):
+                summary.set_label(info["summary"])
+                summary.set_visible(True)
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
+
     # ---- misc dialogs -------------------------------------------------------------------------------
     def toast(self, text, button=None):
         t = Adw.Toast(title=text, timeout=5)
@@ -679,7 +1373,11 @@ class StoreWindow(Adw.ApplicationWindow):
     def show_about(self):
         about = Adw.AboutDialog(application_name="Ciorba Store", application_icon="os.ciorba.Store",
                                 developer_name="Bucătarii CiorbaOS", version=VERSION,
-                                website="https://github.com/mateimmo14/CiorbaOS", license_type=Gtk.License.MIT_X11,
+                                website="https://github.com/mateimmo14/CiorbaOS", license_type=Gtk.License.CUSTOM,
+                                license=("Licențiat sub PolyForm Strict License 1.0.0: poți folosi și copia pentru uz "
+                                         "personal și necomercial, dar nu poți distribui și nu poți modifica. "
+                                         "Textul complet: /usr/share/doc/ciorbaos/LICENSE sau "
+                                         "https://polyformproject.org/licenses/strict/1.0.0"),
                                 comments="Aplicații din Ubuntu și Flathub, fără snap-uri. Servit fierbinte.")
         about.present(self)
 

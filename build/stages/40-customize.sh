@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Copy our overlay + artwork into the rootfs and run chroot/setup.sh inside it.
 set -euo pipefail
 source "$ROOT/build/config.env"
@@ -37,6 +39,9 @@ fi
 # committed under overlay/ (e.g. the ciorbafetch photo) can never be overwritten.
 rsync -a --chown=0:0 --exclude='/grub-bg.png' "$ART/" "$CHROOT/"
 rsync -a --chown=0:0 "$ROOT/overlay/" "$CHROOT/"
+# License + third-party notice travel with the system (the Store's About dialog points here).
+install -D -m 0644 "$ROOT/LICENSE" "$CHROOT/usr/share/doc/ciorbaos/LICENSE"
+install -D -m 0644 "$ROOT/NOTICE.md" "$CHROOT/usr/share/doc/ciorbaos/NOTICE.md"
 
 # Fail early if something we depend on is missing.
 for f in usr/share/ciorba/ciorbafetch.png etc/skel/.face usr/share/backgrounds/ciorba/ciorba-de-seara.jpg \

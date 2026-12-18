@@ -1,4 +1,6 @@
 #!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Ciorba Welcome - first-run window and the front door of the live ISO.
 
 Live session (boot=casper): leads with "Install CiorbaOS" and always shows.
@@ -16,13 +18,16 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))
 SKIP_FLAG = os.path.join(STATE_DIR, "welcome-skip")
 MISSING_APPS = "/var/lib/ciorba/apps-not-installed"  # written by the installer job (ciorbaapps)
+DRIVERS_MARK = "drivere"  # line in that file when the installer's proprietary-drivers step failed
+DRIVERS_DESKTOP = "software-properties-drivers.desktop"  # "Additional Drivers", renamed Drivere
+DRIVERS_FALLBACK = ["software-properties-gtk", "--open-tab=4"]
 
 # (title, subtitle, colour-scheme, gtk-theme, preview file)
 LOOKS = [
@@ -84,11 +89,21 @@ class WelcomeWindow(Adw.ApplicationWindow):
                     names = [ln.strip() for ln in f if ln.strip()]
             except OSError:
                 names = []
-            more = f" ({', '.join(names[:4])}{'…' if len(names) > 4 else ''})" if names else ""
-            banner = Adw.Banner(title=f"Unele aplicații alese la instalare nu s-au descărcat{more}.",
-                                button_label="Deschide Ciorba Store", revealed=True)
-            banner.connect("button-clicked", self._open_store_for_missing)
-            view.add_top_bar(banner)
+            # "drivere" is not an app: it means the proprietary-driver option of the installer could not run.
+            drivers_missing = DRIVERS_MARK in names
+            names = [n for n in names if n != DRIVERS_MARK]
+            if names or not drivers_missing:
+                more = f" ({', '.join(names[:4])}{'…' if len(names) > 4 else ''})" if names else ""
+                banner = Adw.Banner(title=f"Unele aplicații alese la instalare nu s-au descărcat{more}.",
+                                    button_label="Deschide Ciorba Store", revealed=True)
+                banner.connect("button-clicked", self._open_store_for_missing)
+                view.add_top_bar(banner)
+            if drivers_missing:
+                banner = Adw.Banner(title="Driverele proprietare alese la instalare nu s-au descărcat. "
+                                          "Cu internet, le poți instala din Drivere.",
+                                    button_label="Deschide Drivere", revealed=True)
+                banner.connect("button-clicked", self._open_drivers_for_missing)
+                view.add_top_bar(banner)
 
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         clamp = Adw.Clamp(maximum_size=620, margin_top=8, margin_bottom=28, margin_start=18, margin_end=18)
@@ -106,7 +121,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
         hero.append(title)
-        sub = Gtk.Label(label="Bors Desktop · versiunea 0.2 „Perișoare”")
+        sub = Gtk.Label(label="Bors Desktop · versiunea 0.3 „Zarzavat”")
         sub.add_css_class("section-sub")
         hero.append(sub)
         col.append(hero)
@@ -175,13 +190,14 @@ class WelcomeWindow(Adw.ApplicationWindow):
         for label, sub_, icon, desktop in [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
             ("Condimente", "Setări: rețea, ecran, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
+            ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),
             ("Gustă", "Browser web", "web-browser-symbolic", "org.gnome.Epiphany.desktop"),
         ]:
             r = Adw.ActionRow(title=label, subtitle=sub_, activatable=True)
-            r.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            r.add_prefix(Gtk.Image.new_from_gicon(Gio.ThemedIcon.new_from_names([icon] if isinstance(icon, str) else list(icon))))
             r.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-            r.connect("activated", lambda _r, d=desktop: launch_desktop(d))
+            r.connect("activated", lambda _r, d=desktop: launch_desktop(d, DRIVERS_FALLBACK if d == DRIVERS_DESKTOP else None))
             shortcuts.add(r)
         pr = Adw.ActionRow(title="Pagina proiectului", subtitle="Cod sursă, probleme raportate și versiuni", activatable=True)
         pr.add_prefix(Gtk.Image.new_from_icon_name("web-browser-symbolic"))
@@ -211,6 +227,10 @@ class WelcomeWindow(Adw.ApplicationWindow):
 
     def _open_store_for_missing(self, banner):
         launch_desktop("os.ciorba.Store.desktop")
+        banner.set_revealed(False)
+
+    def _open_drivers_for_missing(self, banner):
+        launch_desktop(DRIVERS_DESKTOP, DRIVERS_FALLBACK)
         banner.set_revealed(False)
 
     def _ensure_visible(self):
