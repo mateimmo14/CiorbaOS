@@ -1,0 +1,188 @@
+#!/bin/bash
+# Runs INSIDE the chroot (called by build/stages/40-customize.sh).
+# At this point /overlay files and the rendered artwork are already in place.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+# shellcheck source=/dev/null
+source /build/config.env
+
+say() { printf '\n\033[1;33m== %s\033[0m\n' "$*"; }
+
+# Don't let package postinsts start services inside the build chroot.
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod +x /usr/sbin/policy-rc.d
+# Same idea for initramfs: we run it ourselves once, at the end.
+export INITRD=No
+
+say "apt: refresh + upgrade"
+apt-get update
+apt-get -y dist-upgrade
+
+say "apt: installing packages"
+# Pins are already in /etc/apt/preferences.d (from the overlay): snapd and the
+# Firefox *snap stub* are blocked so nothing drags them back in.
+mapfile -t PKGS < <(grep -vE '^\s*(#|$)' /build/packages.list)
+apt-get install -y --no-install-recommends "${PKGS[@]}"
+
+# ---------------------------------------------------------------- identity --
+say "branding the system"
+echo "$LIVE_HOST" > /etc/hostname
+cat > /etc/hosts <<EOF
+127.0.0.1 localhost
+127.0.1.1 $LIVE_HOST
+
+::1 ip6-localhost ip6-loopback
+fe00::0 ip6-localnet
+ff00::0 ip6-mcastprefix
+ff02::1 ip6-allnodes
+ff02::2 ip6-allrouters
+EOF
+# os-release & friends are (re)written by this script; it also runs after
+# every apt/dpkg run so a base-files upgrade cannot undo the branding.
+cat > /usr/lib/ciorba/release.env <<EOF
+OS_VERSION="$OS_VERSION"
+OS_CODENAME="$OS_CODENAME"
+EOF
+/usr/lib/ciorba/rebrand.sh
+ls /usr/local/share/applications/   # renamed apps (Cămara, Oala, ...)
+
+# ----------------------------------------------------------------- locale --
+say "locales"
+sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ro_RO.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+locale-gen
+# Romanian by default (the whole GUI is Romanian); en_US stays generated for people who switch.
+update-locale LANG=ro_RO.UTF-8 LANGUAGE=ro:en
+echo "Etc/UTC" > /etc/timezone
+ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+
+# ------------------------------------------------------------ the desktop --
+say "Ciorba GTK themes (derived from Yaru-red)"
+# Yaru keeps its CSS inside a gresource, so it cannot be @import-ed from
+# outside. Instead we clone the theme directories and append our tweaks.
+for variant in "" "-dark"; do
+  src="/usr/share/themes/Yaru-red$variant"
+  dst="/usr/share/themes/Ciorba$variant"
+  rm -rf "$dst"
+  cp -a "$src" "$dst"
+  for gtk in gtk-3.0 gtk-4.0; do
+    # gtk.css imports resource:///com/ubuntu/themes/Yaru-red<variant>/... which is
+    # registered from the gresource sitting next to it - still valid in the copy.
+    for f in gtk.css gtk-dark.css; do
+      [ -f "$dst/$gtk/$f" ] && cat "/usr/share/ciorba/gtk-extra-${gtk#gtk-}.css" >> "$dst/$gtk/$f"
+    done
+  done
+  cat > "$dst/index.theme" <<EOF
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Ciorba$variant
+Comment=The CiorbaOS theme (Yaru-red, simmered)
+
+[X-GNOME-Metatheme]
+GtkTheme=Ciorba$variant
+MetacityTheme=Yaru
+IconTheme=Ciorba
+CursorTheme=DMZ-White
+CursorSize=24
+EOF
+done
+
+say "dconf system defaults (Oala terminal palette)"
+dconf update
+
+say "icon theme + schemas + caches"
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+gtk-update-icon-cache -f -t /usr/share/icons/Ciorba || true
+# Our gsettings overrides: duplicate each section for the ':ubuntu' desktop so they
+# win over Ubuntu's own ':ubuntu' sections no matter which session is running.
+OV=/usr/share/glib-2.0/schemas/90_ciorba.gschema.override
+# (sections that already carry a ':desktop' suffix, like the greeter ones, are left alone)
+{ cat "$OV"; echo
+  awk '/^\[/ { keep = ($0 !~ /:/) } keep { if ($0 ~ /^\[.*\]$/) { sub(/\]$/, ":ubuntu]") } print }' "$OV"
+} > "$OV.tmp" && mv "$OV.tmp" "$OV"
+glib-compile-schemas /usr/share/glib-2.0/schemas
+
+say "sessions: Bors Desktop becomes the default"
+# GDM ignores sessions marked Hidden/NoDisplay. Hiding Ubuntu's and stock GNOME's
+# session entries leaves Bors as the only (and therefore default) session.
+# (/usr/lib/ciorba/rebrand.sh repeats this after every dpkg run.)
+
+say "enabling Bors shell extension for new users + the greeter"
+# (also listed in the gsettings override; this makes sure the files are readable)
+chmod -R a+rX /usr/share/gnome-shell/extensions/bors-shell@ciorba.os
+glib-compile-schemas /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas 2>/dev/null || true
+
+# ---------------------------------------------------------------- plymouth --
+say "plymouth splash"
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+  /usr/share/plymouth/themes/ciorba/ciorba.plymouth 200
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/ciorba/ciorba.plymouth
+
+# ------------------------------------------------------------------ casper --
+say "live-session configuration"
+cat > /etc/casper.conf <<EOF
+# Live user created by casper at boot
+export USERNAME="$LIVE_USER"
+export USERFULLNAME="Ciorba Live"
+export HOST="$LIVE_HOST"
+export BUILD_SYSTEM="Ubuntu"
+export FLAVOUR="CiorbaOS"
+EOF
+
+# ---------------------------------------------------------------- services --
+say "systemd units"
+systemctl enable NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
+systemctl set-default graphical.target
+# keep the live ISO snappy / avoid boot-time hangs on odd hardware
+systemctl mask apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
+
+# netplan: let NetworkManager run everything on desktops
+chmod 600 /etc/netplan/*.yaml 2>/dev/null || true
+
+# Flathub: Ciorba Store adds the remote the first time someone installs a Flatpak app.
+
+# Friendly shell greeting (skel files belong to base-files, so append after install).
+cat >> /etc/skel/.bashrc <<'EOF'
+
+# --- CiorbaOS ---------------------------------------------------------------
+if [ -t 1 ] && command -v ciorbafetch >/dev/null 2>&1; then ciorbafetch --short; fi
+EOF
+
+# -------------------------------------------------------------- initramfs --
+say "initramfs (with Ciorba plymouth + casper)"
+unset INITRD
+update-initramfs -c -k all
+
+# ---------------------------------------------------------- final sources --
+say "pointing apt at the official archive for the installed system"
+cat > /etc/apt/sources.list.d/ubuntu.sources <<EOF
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: $UBUNTU_SUITE $UBUNTU_SUITE-updates $UBUNTU_SUITE-backports
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: $UBUNTU_SUITE-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+: > /etc/apt/sources.list
+
+# ----------------------------------------------------------------- cleanup --
+say "cleaning up"
+apt-get -y autoremove --purge || true
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/cache/debconf/*-old /var/lib/dpkg/*-old
+rm -rf /tmp/* /var/tmp/* /root/.cache /root/.bash_history
+find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true
+# unique machine-id is generated at first boot (and by Calamares on install)
+: > /etc/machine-id
+rm -f /var/lib/dbus/machine-id
+ln -sf /etc/machine-id /var/lib/dbus/machine-id
+rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+rm -f /usr/sbin/policy-rc.d
+rm -f /etc/resolv.conf
+ln -s ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+say "chroot done 🍲"

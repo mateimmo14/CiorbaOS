@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Copy our overlay + artwork into the rootfs and run chroot/setup.sh inside it.
+set -euo pipefail
+source "$ROOT/build/config.env"
+
+mnt() {
+  mount --bind /dev     "$CHROOT/dev"
+  mount --bind /dev/pts "$CHROOT/dev/pts"
+  mount -t proc proc    "$CHROOT/proc"
+  mount -t sysfs sys    "$CHROOT/sys"
+  mount -t tmpfs tmpfs  "$CHROOT/run"
+}
+umnt() {
+  for m in run sys proc dev/pts dev; do umount -lf "$CHROOT/$m" 2>/dev/null || true; done
+}
+trap umnt EXIT
+umnt
+
+# --- apt sources for the build (mirror may differ from the final system) -----
+cat > "$CHROOT/etc/apt/sources.list" <<EOF
+deb $MIRROR $UBUNTU_SUITE main restricted universe multiverse
+deb $MIRROR $UBUNTU_SUITE-updates main restricted universe multiverse
+deb $MIRROR $UBUNTU_SUITE-security main restricted universe multiverse
+EOF
+rm -f "$CHROOT/etc/apt/sources.list.d/ubuntu.sources"
+
+# --- DNS for the chroot ------------------------------------------------------
+rm -f "$CHROOT/etc/resolv.conf"
+if [ -s /run/systemd/resolve/resolv.conf ]; then
+  cp /run/systemd/resolve/resolv.conf "$CHROOT/etc/resolv.conf"
+else
+  cp /etc/resolv.conf "$CHROOT/etc/resolv.conf"
+fi
+
+# --- artwork + overlay -------------------------------------------------------
+# Generated artwork goes in FIRST, hand-placed overlay files SECOND, so anything
+# committed under overlay/ (e.g. the ciorbafetch photo) can never be overwritten.
+rsync -a --chown=0:0 --exclude='/grub-bg.png' "$ART/" "$CHROOT/"
+rsync -a --chown=0:0 "$ROOT/overlay/" "$CHROOT/"
+
+# Fail early if something we depend on is missing.
+for f in usr/share/ciorba/ciorbafetch.png etc/skel/.face usr/share/backgrounds/ciorba/ciorba-de-seara.jpg \
+         usr/share/backgrounds/ciorba/smantana.jpg usr/share/icons/hicolor/scalable/apps/ciorba-logo.svg \
+         usr/lib/ciorba/rebrand.sh usr/share/plymouth/themes/ciorba/logo.png; do
+  [ -e "$CHROOT/$f" ] || { echo "MISSING in image: /$f" >&2; exit 1; }
+done
+
+# Files the chroot script needs
+mkdir -p "$CHROOT/build"
+cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/chroot/setup.sh" "$CHROOT/build/"
+chmod +x "$CHROOT/build/setup.sh"
+
+# --- run it ------------------------------------------------------------------
+mnt
+chroot "$CHROOT" /usr/bin/env -i \
+  HOME=/root TERM=xterm PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+  DEBIAN_FRONTEND=noninteractive MIRROR="$MIRROR" \
+  /bin/bash /build/setup.sh
+umnt
+trap - EXIT
+
+# Nothing from the build tree may leak into the image.
+rm -rf "$CHROOT/build"
+
+# --- copy kernel + initrd out for the ISO -------------------------------------
+KERNEL="$(ls -1 "$CHROOT"/boot/vmlinuz-* | sort -V | tail -1)"
+VER="${KERNEL##*/vmlinuz-}"
+echo "Kernel: $VER"
+mkdir -p "$WORK/boot"
+cp "$KERNEL" "$WORK/boot/vmlinuz"
+cp "$CHROOT/boot/initrd.img-$VER" "$WORK/boot/initrd"
+chmod 644 "$WORK/boot/vmlinuz" "$WORK/boot/initrd"
+
+# package manifest (shown on the release page)
+chroot "$CHROOT" dpkg-query -W --showformat='${Package}\t${Version}\n' > "$WORK/filesystem.manifest"

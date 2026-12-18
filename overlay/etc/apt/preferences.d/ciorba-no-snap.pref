@@ -1,0 +1,10 @@
+# CiorbaOS does not use snaps. Ubuntu's "firefox" deb is only a stub that
+# installs a snap, and many metapackages pull in snapd. Block both so apt never
+# drags them in by accident. Get Firefox from Ciorba Store (Flathub) instead.
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10
+
+Package: firefox firefox-*
+Pin: release o=Ubuntu
+Pin-Priority: -10

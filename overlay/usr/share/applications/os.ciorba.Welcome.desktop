@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Bun venit
+GenericName=Primii pași
+Comment=Alege-ți aspectul, orientează-te și instalează CiorbaOS
+Keywords=welcome;first run;getting started;install;ciorba;theme;bun venit;primii pași;instalare;temă;
+Exec=ciorba-welcome
+Icon=os.ciorba.Welcome
+Terminal=false
+Categories=GNOME;GTK;System;
+StartupNotify=true
+StartupWMClass=os.ciorba.Welcome

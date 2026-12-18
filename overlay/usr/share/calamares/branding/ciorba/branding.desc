@@ -1,0 +1,39 @@
+# CiorbaOS branding for Calamares. logo.png, icon.png, welcome.png and slide1-3.png
+# are rendered at build time by artwork/generate.py (never committed).
+---
+componentName: ciorba
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,620px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         CiorbaOS
+    shortProductName:    CiorbaOS
+    version:             0.1.0
+    shortVersion:        0.1
+    versionedName:       CiorbaOS 0.1 „Zeamă”
+    shortVersionedName:  CiorbaOS 0.1
+    bootloaderEntryName: CiorbaOS
+    productUrl:          https://github.com/mateimmo14/ciorbaos
+    supportUrl:          https://github.com/mateimmo14/ciorbaos/issues
+    knownIssuesUrl:      https://github.com/mateimmo14/ciorbaos/issues
+    releaseNotesUrl:     https://github.com/mateimmo14/ciorbaos/releases
+
+images:
+    productLogo:    "logo.png"
+    productIcon:    "icon.png"
+    productWelcome: "welcome.png"
+
+style:
+    SidebarBackground:        "#2B1810"
+    SidebarText:              "#FFF4DE"
+    SidebarTextCurrent:       "#FFFFFF"
+    SidebarBackgroundCurrent: "#E2552B"
+
+slideshow:    "show.qml"
+slideshowAPI: 2

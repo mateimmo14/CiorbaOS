@@ -1,0 +1,16 @@
+/* CiorbaOS installer: broth sidebar (set in branding.desc), cream content, tomato buttons. */
+#mainApp { background-color: #FFF4DE; }
+QWidget { font-size: 14px; }
+QPushButton {
+    background-color: #E2552B; color: #FFFFFF; border: none;
+    border-radius: 10px; padding: 8px 20px; font-weight: bold;
+}
+QPushButton:hover    { background-color: #B8321E; }
+QPushButton:disabled { background-color: #D9C7AB; color: #8A7660; }
+QLineEdit, QComboBox {
+    border: 2px solid #D9C7AB; border-radius: 8px; padding: 6px 10px; background: #FFFFFF;
+}
+QLineEdit:focus, QComboBox:focus { border-color: #E2552B; }
+QProgressBar { border: none; border-radius: 6px; background: #E8D9BE; height: 12px; text-align: center; }
+QProgressBar::chunk { background-color: #E2552B; border-radius: 6px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background-color: #E2552B; }

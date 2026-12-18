@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""Generates the CiorbaOS artwork and renders it into a tree that mirrors the
+root filesystem (the build copies that tree over the rootfs).
+
+Usage: generate.py <output-root>
+
+Where the pixels come from:
+  assets/logo.svg           the brand logo (supplied)        -> every logo/icon below
+  assets/wallpaper-*.png    the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
+  everything else           drawn from code in this file     -> badges, spinner, installer slides...
+
+Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
+"""
+import math
+import os
+import re
+import subprocess
+import sys
+
+from PIL import Image, ImageEnhance, ImageFilter
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(REPO, "assets")
+
+# ---------------------------------------------------------------- palette --
+TOMATO = "#E2552B"      # accent: the colour of a good ciorba
+PAPRIKA = "#B8321E"     # deeper red
+BROTH = "#2B1810"       # dark brown background
+BROTH_2 = "#4A2418"
+SMANTANA = "#FFF4DE"    # sour cream
+SMANTANA_2 = "#F3E2BF"
+PARSLEY = "#5B9A3C"     # patrunjel
+LEMON = "#F2C14E"
+CARROT = "#F08A24"
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def render(svg, png, w=None, h=None):
+    os.makedirs(os.path.dirname(png), exist_ok=True)
+    cmd = ["rsvg-convert", "-o", png]
+    if w:
+        cmd += ["-w", str(w)]
+    if h:
+        cmd += ["-h", str(h)]
+    subprocess.run(cmd + [svg], check=True)
+
+
+# ------------------------------------------------------- folk pattern band --
+def folk_band(x0, y, width, unit, fg, bg, accent):
+    """A row of embroidered rhombi, like the ones on a traditional 'ie' blouse."""
+    n = int(width // unit) + 2
+    out = [f'<rect x="{x0}" y="{y}" width="{width}" height="{unit*1.5}" fill="{bg}"/>']
+    out.append(f'<rect x="{x0}" y="{y}" width="{width}" height="{unit*0.12}" fill="{fg}"/>')
+    out.append(f'<rect x="{x0}" y="{y+unit*1.38}" width="{width}" height="{unit*0.12}" fill="{fg}"/>')
+    for i in range(n):
+        cx = x0 + i * unit + unit / 2
+        cy = y + unit * 0.75
+        r = unit * 0.55
+        out.append(f'<path d="M{cx} {cy-r} L{cx+r} {cy} L{cx} {cy+r} L{cx-r} {cy} Z" fill="{fg}"/>')
+        r2 = r * 0.6
+        out.append(f'<path d="M{cx} {cy-r2} L{cx+r2} {cy} L{cx} {cy+r2} L{cx-r2} {cy} Z" fill="{bg}"/>')
+        r3 = r * 0.25
+        out.append(f'<path d="M{cx} {cy-r3} L{cx+r3} {cy} L{cx} {cy+r3} L{cx-r3} {cy} Z" fill="{accent}"/>')
+        # little dots between rhombi
+        out.append(f'<circle cx="{cx+unit/2}" cy="{cy}" r="{unit*0.07}" fill="{accent}"/>')
+    return "\n".join(out)
+
+
+# ------------------------------------------------------------------- bowl --
+def bowl(cx, cy, scale=1.0, steam=True, rim="#FFF4DE", body="#FFF4DE", shade="#E6CFA3",
+         stripe=TOMATO, soup1="#D9481F", soup2="#F2793A", uid="b"):
+    """Draws a bowl of ciorba centred on (cx, cy) = centre of the soup surface."""
+    s = scale
+    rx, ry = 620 * s, 150 * s
+    depth = 620 * s
+    base_rx = 300 * s
+    top = cy
+    bot = cy + depth
+    g = []
+    g.append(f'''
+<defs>
+  <linearGradient id="{uid}body" x1="0" x2="1" y1="0" y2="0">
+    <stop offset="0" stop-color="{shade}"/><stop offset="0.35" stop-color="{body}"/>
+    <stop offset="0.75" stop-color="{body}"/><stop offset="1" stop-color="{shade}"/>
+  </linearGradient>
+  <radialGradient id="{uid}soup" cx="0.5" cy="0.4" r="0.7">
+    <stop offset="0" stop-color="{soup2}"/><stop offset="1" stop-color="{soup1}"/>
+  </radialGradient>
+  <filter id="{uid}blur" x="-400%" y="-30%" width="900%" height="160%"><feGaussianBlur stdDeviation="{22*s}"/></filter>
+  <filter id="{uid}soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="{60*s}"/></filter>
+  <clipPath id="{uid}clip"><path d="M{cx-rx} {top} C{cx-rx} {top+depth*0.85} {cx-base_rx*1.3} {bot} {cx-base_rx} {bot}
+     L{cx+base_rx} {bot} C{cx+base_rx*1.3} {bot} {cx+rx} {top+depth*0.85} {cx+rx} {top} Z"/></clipPath>
+</defs>''')
+    # contact shadow
+    g.append(f'<ellipse cx="{cx}" cy="{bot+25*s}" rx="{base_rx*1.9}" ry="{50*s}" fill="#000" opacity="0.35" filter="url(#{uid}soft)"/>')
+    # foot
+    g.append(f'<ellipse cx="{cx}" cy="{bot}" rx="{base_rx}" ry="{40*s}" fill="{shade}"/>')
+    # body
+    g.append(f'<path d="M{cx-rx} {top} C{cx-rx} {top+depth*0.85} {cx-base_rx*1.3} {bot} {cx-base_rx} {bot} '
+             f'L{cx+base_rx} {bot} C{cx+base_rx*1.3} {bot} {cx+rx} {top+depth*0.85} {cx+rx} {top} Z" fill="url(#{uid}body)"/>')
+    # folk stripes on the body (clipped to the bowl shape)
+    g.append(f'<g clip-path="url(#{uid}clip)">')
+    for k, (yy, h, col, op) in enumerate([(0.30, 0.05, stripe, 1), (0.40, 0.14, stripe, 1), (0.57, 0.04, stripe, 1)]):
+        g.append(f'<rect x="{cx-rx}" y="{top+depth*yy}" width="{rx*2}" height="{depth*h}" fill="{col}" opacity="{op}"/>')
+    unit = 64 * s
+    yy = top + depth * 0.405
+    for i in range(-12, 13):
+        x = cx + i * unit
+        r = unit * 0.34
+        yc = yy + depth * 0.065
+        g.append(f'<path d="M{x} {yc-r} L{x+r} {yc} L{x} {yc+r} L{x-r} {yc} Z" fill="{body}"/>')
+        g.append(f'<circle cx="{x}" cy="{yc}" r="{r*0.28}" fill="{stripe}"/>')
+    g.append('</g>')
+    # rim
+    g.append(f'<ellipse cx="{cx}" cy="{top}" rx="{rx}" ry="{ry}" fill="{rim}"/>')
+    g.append(f'<ellipse cx="{cx}" cy="{top+8*s}" rx="{rx*0.93}" ry="{ry*0.9}" fill="{shade}"/>')
+    # soup
+    g.append(f'<ellipse cx="{cx}" cy="{top+14*s}" rx="{rx*0.9}" ry="{ry*0.84}" fill="url(#{uid}soup)"/>')
+    # soup highlights / oil droplets
+    for (dx, dy, r) in [(-300, -20, 34), (-150, 40, 22), (260, 10, 40), (120, -40, 18), (-40, 62, 28), (340, 50, 20)]:
+        g.append(f'<ellipse cx="{cx+dx*s}" cy="{top+14*s+dy*s}" rx="{r*s*1.6}" ry="{r*s*0.7}" fill="#FFC36B" opacity="0.55"/>')
+    # carrots
+    for (dx, dy) in [(-380, 10), (-60, -45), (230, 30), (390, -10), (-210, 55)]:
+        x, y = cx + dx * s, top + 14 * s + dy * s
+        g.append(f'<ellipse cx="{x}" cy="{y}" rx="{44*s}" ry="{22*s}" fill="{CARROT}"/>')
+        g.append(f'<ellipse cx="{x}" cy="{y}" rx="{26*s}" ry="{12*s}" fill="#FFB45E"/>')
+    # noodles
+    for (dx, dy, rot) in [(-120, 20, -10), (160, -15, 12), (30, 52, 4)]:
+        x, y = cx + dx * s, top + 14 * s + dy * s
+        g.append(f'<path d="M{x-120*s} {y} q{40*s} {-34*s} {80*s} 0 t{80*s} 0 t{80*s} 0" fill="none" stroke="{LEMON}" '
+                 f'stroke-width="{12*s}" stroke-linecap="round" transform="rotate({rot} {x} {y})"/>')
+    # parsley
+    for (dx, dy, rot) in [(-280, -30, -30), (-20, 12, 20), (300, -35, 50), (80, -55, -60), (-420, 35, 70)]:
+        x, y = cx + dx * s, top + 14 * s + dy * s
+        for a in (-35, 0, 35):
+            g.append(f'<ellipse cx="{x}" cy="{y}" rx="{26*s}" ry="{11*s}" fill="{PARSLEY}" '
+                     f'transform="rotate({rot+a} {x} {y}) translate({16*s} 0)"/>')
+    # sour cream dollop with swirl
+    x, y = cx + 20 * s, top + 8 * s
+    g.append(f'<ellipse cx="{x}" cy="{y}" rx="{120*s}" ry="{48*s}" fill="{SMANTANA}"/>')
+    g.append(f'<ellipse cx="{x}" cy="{y-6*s}" rx="{85*s}" ry="{30*s}" fill="#FFFFFF" opacity="0.85"/>')
+    pts = []
+    for i in range(0, 90):
+        t = i / 89
+        a = t * 4.2 * math.pi
+        r = t * 70 * s
+        pts.append((x + math.cos(a) * r * 1.35, y - 6 * s + math.sin(a) * r * 0.5))
+    d = "M" + " L".join(f"{px:.1f} {py:.1f}" for px, py in pts)
+    g.append(f'<path d="{d}" fill="none" stroke="{SMANTANA_2}" stroke-width="{7*s}" stroke-linecap="round"/>')
+    # lemon wedge on the rim
+    lx, ly = cx + 470 * s, top - 4 * s
+    g.append(f'<g transform="rotate(-18 {lx} {ly})"><path d="M{lx-95*s} {ly} A{95*s} {95*s} 0 0 1 {lx+95*s} {ly} Z" fill="{LEMON}"/>'
+             f'<path d="M{lx-75*s} {ly-6*s} A{75*s} {75*s} 0 0 1 {lx+75*s} {ly-6*s} Z" fill="#FBE59A"/>'
+             + "".join(f'<path d="M{lx} {ly-6*s} L{lx+75*s*math.cos(math.radians(a))} {ly-6*s-75*s*math.sin(math.radians(a))}" stroke="{LEMON}" stroke-width="{4*s}"/>' for a in (30, 60, 90, 120, 150))
+             + '</g>')
+    # steam
+    if steam:
+        for i, (dx, h, sway, w, op) in enumerate([(-360, 900, 90, 44, .30), (-170, 1150, -110, 52, .34), (40, 1000, 100, 48, .30),
+                                                  (240, 1200, -90, 54, .34), (420, 850, 80, 40, .26)]):
+            x = cx + dx * s
+            y0 = top - 20 * s
+            h = h * s
+            sway = sway * s
+            d = (f"M{x} {y0} C{x+sway} {y0-h*0.25} {x-sway} {y0-h*0.5} {x+sway*0.6} {y0-h*0.75} "
+                 f"S{x-sway*0.4} {y0-h*0.95} {x+sway*0.2} {y0-h}")
+            g.append(f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{w*s}" stroke-linecap="round" '
+                     f'opacity="{op}" filter="url(#{uid}blur)"/>')
+    return "\n".join(g)
+
+
+# ------------------------------------------------------------ wallpapers --
+def wallpaper(kind, W=3840, H=2160):
+    if kind == "seara":      # dark, dusk-red
+        stops = [(0, "#1A0C09"), (0.55, "#3C1A12"), (1, "#6B2A1A")]
+        glow = TOMATO
+        band_fg, band_bg, band_ac = TOMATO, "#2B1810", LEMON
+        ground = "#25120C"
+    elif kind == "smantana":  # light, creamy
+        stops = [(0, "#FFF9EC"), (0.6, "#FBE8C4"), (1, "#F2CE98")]
+        glow = "#FFD08A"
+        band_fg, band_bg, band_ac = PAPRIKA, SMANTANA, PARSLEY
+        ground = "#EBC48A"
+    else:                     # "bors": green/lemon, herby
+        stops = [(0, "#10230F"), (0.55, "#27501E"), (1, "#4B7F2B")]
+        glow = LEMON
+        band_fg, band_bg, band_ac = LEMON, "#16300F", TOMATO
+        ground = "#12290D"
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">']
+    svg.append('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
+               + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + '</linearGradient>'
+               f'<radialGradient id="glow" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/>'
+               f'<stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient></defs>')
+    svg.append(f'<rect width="{W}" height="{H}" fill="url(#bg)"/>')
+    svg.append(f'<rect width="{W}" height="{H}" fill="url(#glow)"/>')
+    # big soft sun-like circles for depth
+    for (x, y, r, o) in [(520, 520, 380, .06), (3300, 420, 260, .07), (3000, 1500, 520, .05), (700, 1500, 420, .05)]:
+        svg.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" opacity="{o}"/>')
+    # table
+    svg.append(f'<rect x="0" y="1820" width="{W}" height="{H-1820}" fill="{ground}" opacity="0.85"/>')
+    # folk bands top and bottom
+    svg.append(folk_band(0, 0, W, 90, band_fg, band_bg, band_ac))
+    svg.append(folk_band(0, H - 135, W, 90, band_fg, band_bg, band_ac))
+    light = kind == "smantana"
+    svg.append(bowl(W / 2, 1180, 1.25, uid="w",
+                    rim="#FFFFFF" if light else SMANTANA,
+                    body=SMANTANA if light else "#FBEBCB",
+                    shade="#E9D3A8" if light else "#D9BE8E"))
+    svg.append('</svg>')
+    return "\n".join(svg)
+
+
+# ------------------------------------------------------------- logo/icons --
+def logo_parts():
+    """Read assets/logo.svg -> (viewBox, inner markup). Works for any viewBox, so a
+    future true-vector logo can simply replace the file."""
+    with open(os.path.join(ASSETS, "logo.svg"), encoding="utf-8") as f:
+        text = f.read()
+    root = re.search(r"<svg\b([^>]*)>", text, re.S)
+    if not root:
+        sys.exit("assets/logo.svg has no <svg> root")
+    attrs = root.group(1)
+    vb = re.search(r'viewBox="([^"]+)"', attrs)
+    if vb:
+        viewbox = vb.group(1)
+    else:
+        w = re.search(r'width="([\d.]+)', attrs)
+        h = re.search(r'height="([\d.]+)', attrs)
+        viewbox = f"0 0 {w.group(1) if w else 512} {h.group(1) if h else 512}"
+    inner = text[root.end():text.rindex("</svg>")]
+    # rsvg-convert cannot do everything: warn about what is likely to render differently
+    for pat, why in ((r"<text\b", "<text> depends on installed fonts (convert text to paths)"),
+                     (r"<foreignObject", "<foreignObject> is not supported by rsvg"),
+                     (r"<filter\b", "<filter> effects can be slow/differ in rsvg"),
+                     (r"font-family", "font-family used")):
+        if re.search(pat, inner):
+            print("WARNING: assets/logo.svg:", why, file=sys.stderr)
+    return viewbox, inner
+
+
+def badge_icon(glyph):
+    """App icon = the logo nested in a viewBox'd <svg> (so any logo size fits 512x512),
+    plus a small coloured glyph badge in the bottom-right corner."""
+    viewbox, inner = logo_parts()
+    g = {
+        "store": ('<path d="M-30 -8 h60 l-6 42 h-48 z" fill="#fff"/><path d="M-16 -8 c0 -26 32 -26 32 0" fill="none" stroke="#fff" stroke-width="9"/>'),
+        "welcome": ('<path d="M-30 -2 L-8 22 L32 -26" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'),
+        "install": ('<path d="M0 -30 V14 M-22 -8 L0 18 L22 -8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 32 H30" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'),
+    }[glyph]
+    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57"}[glyph]
+    return ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'width="512" height="512" viewBox="0 0 512 512">'
+            f'<svg x="0" y="0" width="512" height="512" viewBox="{viewbox}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
+            f'<g transform="translate(398 398)"><circle r="82" fill="{colour}" stroke="#fff" stroke-width="10"/>{g}</g></svg>')
+
+
+def symbolic_svg():
+    """Monochrome 16x16 symbolic icon (panel menu button)."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
+            '<path fill="#bebebe" d="M1.5 8.5h13c0 3.2-2.2 5.5-6.5 5.5S1.5 11.700 1.500 8.500Z"/>'
+            '<path fill="none" stroke="#bebebe" stroke-width="1.200" stroke-linecap="round" '
+            'd="M5 6.500c-1-1.300 1-2 0-3.300M8 6.500c-1-1.300 1-2 0-3.300M11 6.500c-1-1.300 1-2 0-3.300"/></svg>')
+
+
+# ------------------------------------------------------------- photo wallpapers --
+WALLPAPERS = {  # output name -> (source asset, display name)
+    "ciorba-de-seara": ("wallpaper-dark.png", "Ciorbă de Seară"),
+    "smantana": ("wallpaper-light.png", "Smântână"),
+}
+
+
+def photo_wallpaper(src, dst, size=(3840, 2160), quality=90):
+    """Resize to 4K and write an optimised progressive JPEG (a 4K PNG photo would be ~10 MB)."""
+    im = Image.open(src).convert("RGB").resize(size, Image.LANCZOS)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    im.save(dst, "JPEG", quality=quality, optimize=True, progressive=True)
+
+
+def grub_background(src, dst):
+    """Dark wallpaper, softened and dimmed so the menu text stays readable."""
+    im = Image.open(src).convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    im = im.filter(ImageFilter.GaussianBlur(2.5))
+    im = ImageEnhance.Brightness(im).enhance(0.55)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    im.save(dst, "PNG", optimize=True)
+
+
+# ------------------------------------------------------------------ main --
+def main(out):
+    import shutil
+    tmp = os.path.join(out, ".svg-src")
+    sh = "usr/share"
+    logo_svg_path = os.path.join(ASSETS, "logo.svg")
+    for need in ["logo.svg"] + [v[0] for v in WALLPAPERS.values()]:
+        if not os.path.isfile(os.path.join(ASSETS, need)):
+            sys.exit(f"missing assets/{need}")
+
+    # --- wallpapers (supplied photos) -------------------------------------------------
+    wdir = os.path.join(out, sh, "backgrounds/ciorba")
+    xml = ['<?xml version="1.0"?>', '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">', "<wallpapers>"]
+    for name, (asset, title) in WALLPAPERS.items():
+        src = os.path.join(ASSETS, asset)
+        photo_wallpaper(src, os.path.join(wdir, f"{name}.jpg"))
+        photo_wallpaper(src, os.path.join(out, sh, "ciorba-welcome/previews", f"{name}.jpg"), size=(480, 270), quality=85)
+        xml.append(f"""  <wallpaper deleted="false"><name>{title}</name>
+    <filename>/usr/share/backgrounds/ciorba/{name}.jpg</filename><options>zoom</options>
+    <shade_type>solid</shade_type><pcolor>#2B1810</pcolor><scolor>#2B1810</scolor></wallpaper>""")
+    xml.append("</wallpapers>")
+    write(os.path.join(out, sh, "gnome-background-properties/ciorba-wallpapers.xml"), "\n".join(xml))
+
+    # --- logo, icon theme -----------------------------------------------------------------
+    icons = os.path.join(out, sh, "icons/hicolor")
+    scal = os.path.join(icons, "scalable/apps")
+    os.makedirs(scal, exist_ok=True)
+    shutil.copyfile(logo_svg_path, os.path.join(scal, "ciorba-logo.svg"))
+    for alias in ("distributor-logo-ciorba.svg", "start-here.svg"):  # symlinks keep the image in the ISO once
+        os.symlink("ciorba-logo.svg", os.path.join(scal, alias))
+    write(os.path.join(icons, "symbolic/apps/bors-menu-symbolic.svg"), symbolic_svg())
+    for sz in (48, 64, 128, 256):
+        for name in ("ciorba-logo", "start-here", "distributor-logo-ciorba"):
+            render(logo_svg_path, os.path.join(icons, f"{sz}x{sz}/apps/{name}.png"), w=sz, h=sz)
+    for glyph, name in (("store", "os.ciorba.Store"), ("welcome", "os.ciorba.Welcome"), ("install", "ciorba-installer")):
+        svg = os.path.join(tmp, f"{name}.svg")
+        write(svg, badge_icon(glyph))
+        for sz in (48, 64, 128, 256):
+            render(svg, os.path.join(icons, f"{sz}x{sz}/apps/{name}.png"), w=sz, h=sz)
+    ciorba_icons = os.path.join(out, sh, "icons/Ciorba/scalable")
+    os.makedirs(os.path.join(ciorba_icons, "places"), exist_ok=True)
+    os.makedirs(os.path.join(ciorba_icons, "apps"), exist_ok=True)
+    shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "places/start-here.svg"))
+    os.symlink("start-here.svg", os.path.join(ciorba_icons, "places/distributor-logo.svg"))
+    shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "apps/distributor-logo-ciorba.svg"))
+
+    # shell extension icon (monochrome, hand-drawn)
+    ext = os.path.join(out, sh, "gnome-shell/extensions/bors-shell@ciorba.os/icons")
+    write(os.path.join(ext, "bors-symbolic.svg"), symbolic_svg())
+
+    # GDM login screen logo
+    render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-256.png"), w=256, h=256)
+    render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-128.png"), w=128, h=128)
+
+    # --- plymouth boot splash (logo from the supplied SVG, spinner hand-drawn) ---------------
+    ply = os.path.join(out, sh, "plymouth/themes/ciorba")
+    render(logo_svg_path, os.path.join(ply, "logo.png"), w=240, h=240)
+    for i in range(0, 8):  # spinner frames: a ring of dots
+        dots = []
+        for k in range(8):
+            a = k / 8 * 2 * math.pi
+            fade = ((i - k) % 8) / 8
+            dots.append(f'<circle cx="{32+26*math.sin(a):.2f}" cy="{32-26*math.cos(a):.2f}" r="{4.5-2.5*fade:.2f}" '
+                        f'fill="{SMANTANA}" opacity="{1-0.85*fade:.2f}"/>')
+        s = f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">{"".join(dots)}</svg>'
+        p = os.path.join(tmp, f"spin{i}.svg")
+        write(p, s)
+        render(p, os.path.join(ply, f"spinner-{i}.png"), w=64, h=64)
+
+    # --- GRUB (ISO menu) background, 1920x1080, from the dark wallpaper -----------------------
+    grub_background(os.path.join(ASSETS, "wallpaper-dark.png"), os.path.join(out, "grub-bg.png"))
+
+    # --- Calamares branding: logo from the SVG, welcome art + slides drawn from code -----------
+    cal = os.path.join(out, sh, "calamares/branding/ciorba")
+    render(logo_svg_path, os.path.join(cal, "logo.png"), w=256, h=256)
+    render(logo_svg_path, os.path.join(cal, "icon.png"), w=128, h=128)
+    wel = os.path.join(tmp, "cal-welcome.svg")
+    W, H = 1000, 560
+    write(wel, f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
+               f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{BROTH}"/>'
+               f'<stop offset="1" stop-color="{BROTH_2}"/></linearGradient></defs><rect width="{W}" height="{H}" fill="url(#g)"/>'
+               + bowl(500, 320, 0.45, uid="c", soup1="#D9481F") + '</svg>')
+    render(wel, os.path.join(cal, "welcome.png"))
+    for n, (kind, cap) in enumerate((("seara", "slide1"), ("smantana", "slide2"), ("bors", "slide3")), 1):
+        sl = os.path.join(tmp, f"{cap}.svg")
+        write(sl, wallpaper(kind, 1280, 720))
+        render(sl, os.path.join(cal, f"{cap}.png"), w=1280, h=720)
+
+    shutil.rmtree(tmp)
+    print("artwork rendered into", out)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

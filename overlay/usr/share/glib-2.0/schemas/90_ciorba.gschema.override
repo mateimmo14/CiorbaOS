@@ -1,0 +1,73 @@
+# CiorbaOS defaults. Loaded after Ubuntu's 10_ubuntu-settings override, so these win.
+# build/chroot/setup.sh duplicates every plain section below as '[...:ubuntu]'
+# because Ubuntu's own settings are scoped to the 'ubuntu' desktop name.
+
+[org.gnome.desktop.interface]
+gtk-theme='Ciorba-dark'
+icon-theme='Ciorba'
+cursor-theme='DMZ-White'
+color-scheme='prefer-dark'
+font-name='Ubuntu Sans 11'
+monospace-font-name='Ubuntu Sans Mono 13'
+enable-hot-corners=false
+enable-animations=true
+
+[org.gnome.desktop.sound]
+theme-name='Yaru'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/ciorba/smantana.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-options='zoom'
+primary-color='#2B1810'
+
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+primary-color='#2B1810'
+
+[org.gnome.desktop.session]
+session-name='bors'
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+
+[org.gnome.shell]
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Terminal.desktop', 'os.ciorba.Store.desktop', 'org.gnome.Settings.desktop', 'os.ciorba.Welcome.desktop']
+enabled-extensions=['bors-shell@ciorba.os']
+
+[org.gnome.shell.extensions.dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=false
+intellihide=true
+dash-max-icon-size=48
+show-trash=false
+# dock motion: snappier than the 0.2 / 0.25 / 0.20 defaults
+animation-time=0.18
+show-delay=0.10
+hide-delay=0.10
+
+[org.gnome.settings-daemon.plugins.power]
+sleep-inactive-ac-timeout=0
+
+[org.gnome.Epiphany]
+default-search-engine='DuckDuckGo'
+search-engines=[('DuckDuckGo', 'https://duckduckgo.com/?q=%s', '!ddg'), ('Google', 'https://www.google.com/search?q=%s', '!g'), ('Wikipedia (română)', 'https://ro.wikipedia.org/wiki/Special:Search?search=%s', '!w')]
+
+# Login screen (GDM runs as its own desktop called GNOME-Greeter; these sections
+# keep their suffix and are not duplicated).
+[org.gnome.login-screen]
+logo='/usr/share/ciorba/logo-256.png'
+
+[org.gnome.desktop.interface:GNOME-Greeter]
+gtk-theme='Ciorba-dark'
+icon-theme='Ciorba'
+cursor-theme='DMZ-White'
+font-name='Ubuntu Sans 11'
+color-scheme='prefer-dark'
+
+[org.gnome.desktop.background:GNOME-Greeter]
+picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-options='zoom'
+primary-color='#2B1810'

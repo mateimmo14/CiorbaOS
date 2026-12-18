@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Smoke-test a CiorbaOS ISO in QEMU (used by .github/workflows/build-iso.yml).
+
+    boot-test.py ISO --mode bios|uefi|uefi-secureboot --out DIR [--timeout SECONDS]
+
+What it proves, in order:
+  1. the firmware finds the bootloader on the ISO (a GRUB menu shows up on screen),
+  2. GRUB loads kernel + initrd (we pick the "verbose boot + serial console" entry),
+  3. casper mounts the live system and systemd reaches the display manager.
+It saves PNG screenshots to DIR so a human can look at what the machine actually showed.
+It does NOT prove that the desktop session or the installer work; read the screenshots.
+Standard library only (the runner needs no extra Python packages).
+"""
+import argparse
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+OVMF = "/usr/share/OVMF"
+SUCCESS = re.compile(r"Started .*(GNOME Display Manager|gdm)|Reached target .*Graphical Interface", re.I)
+TROUBLE = re.compile(r"Kernel panic|emergency mode|Dependency failed for|Failed to mount", re.I)
+
+
+def read_ppm(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    tokens, pos = [], 0
+    while len(tokens) < 4:
+        while data[pos:pos + 1].isspace():
+            pos += 1
+        if data[pos:pos + 1] == b"#":
+            pos = data.index(b"\n", pos) + 1
+            continue
+        start = pos
+        while not data[pos:pos + 1].isspace():
+            pos += 1
+        tokens.append(data[start:pos])
+    pos += 1
+    w, h = int(tokens[1]), int(tokens[2])
+    return w, h, data[pos:pos + w * h * 3]
+
+
+def write_png(path, w, h, rgb):
+    raw = b"".join(b"\x00" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
+
+    def chunk(tag, body):
+        c = struct.pack(">I", len(body)) + tag + body
+        return c + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def grub_menu_visible(w, h, rgb):
+    """GRUB's highlighted entry is a long light-red (255,85,85) bar. Look for >= 300 px in one row.
+
+    A plain pixel count is not enough: the red Plymouth logo has plenty of similar pixels but is round,
+    so it never forms a straight run that long."""
+    need = 300
+    for y in range(0, h, 2):
+        run = 0
+        base = y * w * 3
+        for x in range(w):
+            i = base + x * 3
+            if rgb[i] >= 220 and 55 <= rgb[i + 1] <= 125 and 55 <= rgb[i + 2] <= 125:
+                run += 1
+                if run >= need:
+                    return True
+            else:
+                run = 0
+    return False
+
+
+class Monitor:
+    def __init__(self, path):
+        self.path = path
+        self.sock = None
+
+    def connect(self, tries=50):
+        for _ in range(tries):
+            try:
+                s = socket.socket(socket.AF_UNIX)
+                s.connect(self.path)
+                s.settimeout(2)
+                self.sock = s
+                try:
+                    s.recv(4096)
+                except OSError:
+                    pass
+                return
+            except OSError:
+                time.sleep(0.2)
+        raise RuntimeError("cannot reach the QEMU monitor")
+
+    def cmd(self, text):
+        self.sock.sendall(text.encode() + b"\n")
+        time.sleep(0.15)
+        try:
+            self.sock.recv(65536)
+        except OSError:
+            pass
+
+
+def qemu_cmd(iso, mode, tmp, serial, mon):
+    kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+    machine = "q35" + (",accel=kvm" if kvm else ",accel=tcg") + (",smm=on" if mode == "uefi-secureboot" else "")
+    cmd = ["qemu-system-x86_64", "-machine", machine, "-m", "4096", "-smp", "2",
+           "-cpu", "host" if kvm else "max", "-display", "none", "-vga", "std",
+           "-cdrom", iso, "-boot", "d", "-serial", f"file:{serial}",
+           "-monitor", f"unix:{mon},server,nowait", "-nic", "user,model=virtio-net-pci", "-no-reboot"]
+    if mode != "bios":
+        sb = mode == "uefi-secureboot"
+        code = f"{OVMF}/OVMF_CODE_4M{'.ms' if sb else ''}.fd"
+        vars_src = f"{OVMF}/OVMF_VARS_4M{'.ms' if sb else ''}.fd"
+        vars_dst = os.path.join(tmp, "vars.fd")
+        shutil.copy(vars_src, vars_dst)
+        cmd += ["-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                "-drive", f"if=pflash,format=raw,file={vars_dst}"]
+        if sb:
+            cmd += ["-global", "driver=cfi.pflash01,property=secure,value=on"]
+    return cmd, kvm
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("iso")
+    ap.add_argument("--mode", choices=["bios", "uefi", "uefi-secureboot"], required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--timeout", type=int, default=0, help="seconds; default 420 with KVM, 1500 without")
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="ciorba-boot-")
+    serial = os.path.join(a.out, f"serial-{a.mode}.log")
+    mon = os.path.join(tmp, "mon.sock")
+    open(serial, "w").close()
+
+    cmd, kvm = qemu_cmd(a.iso, a.mode, tmp, serial, mon)
+    timeout = a.timeout or (420 if kvm else 1500)
+    print(f"[{a.mode}] KVM={'yes' if kvm else 'NO (slow emulation)'} timeout={timeout}s")
+    print("   ", " ".join(cmd))
+    qemu = subprocess.Popen(cmd)
+    verdict, reason = False, "timeout"
+    try:
+        m = Monitor(mon)
+        m.connect()
+        t0 = time.time()
+        keys_sent = False
+        last_shot = 0
+        done_at = None
+        while time.time() - t0 < timeout:
+            if qemu.poll() is not None:
+                reason = f"QEMU exited early with code {qemu.returncode}"
+                break
+            now = time.time() - t0
+            ppm = os.path.join(tmp, "s.ppm")
+            m.cmd(f"screendump {ppm}")
+            if os.path.exists(ppm) and os.path.getsize(ppm) > 100:
+                try:
+                    w, h, rgb = read_ppm(ppm)
+                except (ValueError, IndexError):
+                    w = h = 0
+                if w and not keys_sent and grub_menu_visible(w, h, rgb):
+                    write_png(os.path.join(a.out, f"{a.mode}-1-grub-menu.png"), w, h, rgb)
+                    print(f"[{a.mode}] GRUB menu seen at {now:.0f}s; choosing the serial/verbose entry")
+                    for k in ("down", "down", "ret"):
+                        m.cmd(f"sendkey {k}")
+                        time.sleep(0.4)
+                    keys_sent = True
+                elif w and now - last_shot >= 45:
+                    write_png(os.path.join(a.out, f"{a.mode}-t{int(now):04d}s.png"), w, h, rgb)
+                    last_shot = now
+            text = open(serial, errors="replace").read()
+            if TROUBLE.search(text):
+                reason = "boot trouble in serial log: " + TROUBLE.search(text).group(0)
+                break
+            if SUCCESS.search(text) and done_at is None:
+                done_at = now
+                print(f"[{a.mode}] display manager reached at {now:.0f}s")
+            if done_at is not None and now - done_at >= 25:   # let the greeter/desktop draw
+                verdict, reason = True, "display manager started"
+                if os.path.exists(ppm):
+                    w, h, rgb = read_ppm(ppm)
+                    write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), w, h, rgb)
+                break
+            time.sleep(3)
+        else:
+            reason = "GRUB menu never appeared" if not keys_sent else "no display manager within the time limit"
+    finally:
+        qemu.terminate()
+        try:
+            qemu.wait(10)
+        except subprocess.TimeoutExpired:
+            qemu.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"[{a.mode}] {'PASS' if verdict else 'FAIL'}: {reason}")
+    return 0 if verdict else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,4 @@
+/* CiorbaOS: libadwaita apps ignore GTK theme names, so the tomato accent is set here. */
+@define-color accent_color #E2552B;
+@define-color accent_bg_color #E2552B;
+@define-color accent_fg_color #FFFFFF;

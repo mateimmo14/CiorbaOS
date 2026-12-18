@@ -1,0 +1,27 @@
+# System-wide dconf defaults for CiorbaOS (compiled by `dconf update` at build time).
+# Relocatable schemas, like GNOME Terminal profiles, cannot be set through gsettings
+# overrides, which is why this lives in dconf.
+
+[org/gnome/terminal/legacy]
+default-show-menubar=false
+theme-variant='dark'
+
+[org/gnome/terminal/legacy/profiles:]
+default='b1dcc9dd-5262-4d8d-a863-c897e6d979b9'
+list=['b1dcc9dd-5262-4d8d-a863-c897e6d979b9']
+
+[org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
+visible-name='Oala'
+use-theme-colors=false
+background-color='#1B100C'
+foreground-color='#FFF4DE'
+bold-color-same-as-fg=true
+cursor-colors-set=true
+cursor-background-color='#E2552B'
+cursor-foreground-color='#1B100C'
+highlight-colors-set=true
+highlight-background-color='#E2552B'
+highlight-foreground-color='#FFFFFF'
+palette=['#2B1810', '#E2552B', '#7BB661', '#F2C14E', '#6FA8DC', '#C77DBA', '#6CC5B0', '#FFF4DE', '#4A2418', '#FF7A52', '#96CF7C', '#FFD87A', '#8DBDEB', '#E39AD6', '#8AE0CC', '#FFFFFF']
+audible-bell=false
+scrollbar-policy='never'

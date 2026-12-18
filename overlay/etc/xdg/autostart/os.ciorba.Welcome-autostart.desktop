@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bun venit
+Exec=ciorba-welcome --autostart
+Icon=os.ciorba.Welcome
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3
+NoDisplay=true

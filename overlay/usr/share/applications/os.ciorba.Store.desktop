@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ciorba Store
+GenericName=Aplicații
+Comment=Caută, instalează și actualizează aplicații. Servite fierbinți, zero snap-uri.
+Keywords=software;apps;store;install;packages;apt;flatpak;flathub;updates;ciorba;aplicații;magazin;instalare;programe;actualizări;
+Exec=ciorba-store
+Icon=os.ciorba.Store
+Terminal=false
+Categories=GNOME;GTK;System;PackageManager;
+StartupNotify=true
+StartupWMClass=os.ciorba.Store
+X-GNOME-UsesNotifications=true

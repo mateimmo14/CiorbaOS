@@ -1,0 +1,31 @@
+
+/* ===== CiorbaOS additions (appended to the copied Yaru-red theme) =========== */
+@define-color ciorba_tomato #E2552B;
+@define-color ciorba_paprika #B8321E;
+@define-color ciorba_broth #2B1810;
+@define-color ciorba_cream #FFF4DE;
+@define-color ciorba_parsley #5B9A3C;
+
+/* tomato accent everywhere Yaru uses the selection colour */
+@define-color theme_selected_bg_color #E2552B;
+@define-color theme_selected_fg_color #FFFFFF;
+@define-color selected_bg_color #E2552B;
+@define-color selected_fg_color #FFFFFF;
+@define-color accent_color #E2552B;
+@define-color accent_bg_color #E2552B;
+@define-color accent_fg_color #FFFFFF;
+
+selection { background-color: #E2552B; color: #FFFFFF; }
+
+/* a bit rounder, like a bowl */
+window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
+button, entry, spinbutton { border-radius: 10px; }
+menu, .menu, .popup, popover.background > contents { border-radius: 10px; }
+.suggested-action, button.suggested-action {
+  background-image: none; background-color: #E2552B; color: #FFFFFF; border-color: #B8321E;
+}
+.suggested-action:hover { background-color: #EA6A42; }
+.suggested-action:active { background-color: #B8321E; }
+progressbar progress, scale highlight, levelbar block.filled { background-color: #E2552B; background-image: none; }
+switch:checked { background-color: #E2552B; background-image: none; }
+check:checked, radio:checked { background-color: #E2552B; background-image: none; border-color: #B8321E; color: #FFFFFF; }

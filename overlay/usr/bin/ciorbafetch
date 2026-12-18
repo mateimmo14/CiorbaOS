@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""ciorbafetch - a bowl of system information, served with a picture.
+
+  ciorbafetch              full display (picture + info)
+  ciorbafetch --short      one warm line, used by new shells
+  ciorbafetch --backend X  force a picture backend: kitty | chafa | ascii | none
+  ciorbafetch --image FILE use another picture
+
+The picture is looked up in this order:
+  1. ~/.config/ciorba/fetch.png            (your own)
+  2. /usr/share/ciorba/ciorbafetch.png     (the CiorbaOS photo, if shipped)
+  3. /usr/share/ciorba/logo-256.png        (the bowl logo, always there)
+
+Picture backends, best first:
+  kitty  native kitty graphics protocol (kitty, WezTerm, Ghostty) - pixel perfect
+  chafa  colour block-art through `chafa`, works in *any* truecolor terminal (Oala too)
+  ascii  a hand-drawn bowl, works everywhere
+"""
+import argparse
+import base64
+import os
+import platform
+import random
+import re
+import shutil
+import subprocess
+import sys
+
+VERSION = "0.1"
+COLS, ROWS = 34, 17  # picture size in terminal cells (cells are ~1:2, so this is square)
+
+TOMATO, PAPRIKA, CREAM = (226, 85, 43), (184, 50, 30), (255, 244, 222)
+PARSLEY, LEMON, CARROT = (91, 154, 60), (242, 193, 78), (240, 138, 36)
+
+WISDOM = [
+    "Ciorba bună nu se grăbește.",
+    "Un pic de smântână face orice bug mai suportabil.",
+    "Un reboot e un borș proaspăt.",
+    "Sudo e ca ardeiul iute: puțin, și cu grijă.",
+    "Lămâie la final, commit la început.",
+    "Backup-ul e ca ciorba de a doua zi: mai bun decât crezi.",
+]
+
+
+def rgb(c, text, bold=False):
+    return f"\x1b[{1 if bold else 0};38;2;{c[0]};{c[1]};{c[2]}m{text}\x1b[0m"
+
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b_.*?\x1b\\")
+
+
+def visible_len(s):
+    return len(ANSI.sub("", s))
+
+
+# ------------------------------------------------------------ system facts --
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def os_release():
+    d = {}
+    for line in read("/etc/os-release").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            d[k] = v.strip().strip('"')
+    return d
+
+
+def uptime():
+    try:
+        secs = int(float(read("/proc/uptime").split()[0]))
+    except (IndexError, ValueError):
+        return "unknown"
+    d, r = divmod(secs, 86400)
+    h, r = divmod(r, 3600)
+    m = r // 60
+    return " ".join(x for x in (f"{d}d" if d else "", f"{h}h" if h else "", f"{m}m") if x)
+
+
+def memory():
+    info = {}
+    for line in read("/proc/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        info[k] = int(v.split()[0]) if v.split() else 0
+    total = info.get("MemTotal", 0) / 1048576
+    used = total - info.get("MemAvailable", 0) / 1048576
+    return f"{used:.1f} / {total:.1f} GiB"
+
+
+def cpu():
+    for line in read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name"):
+            name = re.sub(r"\s+", " ", line.split(":", 1)[1].strip())
+            return f"{name} ({os.cpu_count()})"
+    return f"{os.cpu_count()} cores"
+
+
+def packages():
+    try:
+        out = subprocess.run(["dpkg-query", "-f", ".\n", "-W"], capture_output=True, text=True, timeout=5).stdout
+        return f"{len(out.splitlines())} (dpkg)"
+    except (OSError, subprocess.SubprocessError):
+        return "?"
+
+
+def disk():
+    u = shutil.disk_usage("/")
+    return f"{u.used / 2**30:.1f} / {u.total / 2**30:.1f} GiB"
+
+
+def soup_state():
+    """Our very scientific soup thermometer: 1-minute load average per core."""
+    try:
+        load = os.getloadavg()[0] / (os.cpu_count() or 1)
+    except OSError:
+        return "lukewarm"
+    for limit, label in ((0.15, "lukewarm"), (0.5, "simmering"), (1.0, "boiling"), (9e9, "boiled over!")):
+        if load < limit:
+            return label
+
+
+def desktop():
+    cur = os.environ.get("XDG_CURRENT_DESKTOP", "")
+    if "Bors" in cur:
+        return "Bors Desktop"
+    return cur.split(":")[-1] or "none (a plain bowl)"
+
+
+def info_lines():
+    osr = os_release()
+    user = os.environ.get("USER") or os.environ.get("LOGNAME") or "ciorba"
+    host = platform.node()
+    head = f"{rgb(TOMATO, user, True)}@{rgb(TOMATO, host, True)}"
+    lab = lambda s: rgb(LEMON, f"{s:<10}", True)
+    rows = [
+        head,
+        rgb(PAPRIKA, "─" * (len(user) + len(host) + 1)),
+        f"{lab('OS')}{osr.get('PRETTY_NAME', 'CiorbaOS')}",
+        f"{lab('Kernel')}{platform.release()}",
+        f"{lab('Uptime')}{uptime()}",
+        f"{lab('Packages')}{packages()}",
+        f"{lab('Shell')}{os.path.basename(os.environ.get('SHELL', 'bash'))}",
+        f"{lab('Desktop')}{desktop()}",
+        f"{lab('CPU')}{cpu()}",
+        f"{lab('Memory')}{memory()}",
+        f"{lab('Disk')}{disk()}",
+        f"{lab('Soup')}{soup_state()}",
+        "",
+        "".join(f"\x1b[48;2;{c[0]};{c[1]};{c[2]}m   \x1b[0m" for c in (TOMATO, PAPRIKA, CARROT, LEMON, PARSLEY, CREAM)),
+    ]
+    return rows
+
+
+# ---------------------------------------------------------------- pictures --
+def find_image(explicit=None):
+    candidates = [explicit, os.path.expanduser("~/.config/ciorba/fetch.png"),
+                  "/usr/share/ciorba/ciorbafetch.png", "/usr/share/ciorba/logo-256.png"]
+    for c in candidates:
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def detect_backend(forced=None):
+    if forced:
+        return forced
+    env = os.environ
+    if env.get("KITTY_WINDOW_ID") or env.get("TERM") == "xterm-kitty" or env.get("TERM_PROGRAM") in ("WezTerm", "ghostty"):
+        return "kitty"
+    if shutil.which("chafa") and ("truecolor" in env.get("COLORTERM", "") or "24bit" in env.get("COLORTERM", "")):
+        return "chafa"
+    return "ascii"
+
+
+def kitty_image(path):
+    """Kitty graphics protocol: transmit a PNG and display it in COLS x ROWS cells.
+    C=1 leaves the cursor where it is, so we can print the text beside the picture."""
+    with open(path, "rb") as f:
+        data = base64.standard_b64encode(f.read()).decode()
+    chunks = [data[i:i + 4096] for i in range(0, len(data), 4096)]
+    out = []
+    for i, chunk in enumerate(chunks):
+        more = 1 if i < len(chunks) - 1 else 0
+        if i == 0:
+            out.append(f"\x1b_Ga=T,f=100,c={COLS},r={ROWS},C=1,q=2,m={more};{chunk}\x1b\\")
+        else:
+            out.append(f"\x1b_Gm={more};{chunk}\x1b\\")
+    return "".join(out)
+
+
+def chafa_lines(path):
+    try:
+        res = subprocess.run(["chafa", "-f", "symbols", "--size", f"{COLS}x{ROWS}", "--colors", "full",
+                              "--animate", "off", "--bg", "000000", path],
+                             capture_output=True, text=True, timeout=10)
+        if res.returncode == 0 and res.stdout.strip():
+            text = re.sub(r"\x1b\[\?25[lh]", "", res.stdout)   # chafa hides/shows the cursor itself
+            return text.rstrip("\n").split("\n")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+ASCII_W = 28
+ASCII_ROWS = [
+    "(    (    (",
+    ")  )  )  )",
+    ".-\"\"\"\"\"\"\"\"\"\"\"\"\"-.",
+    "/ ~ ~ * ~ ~ ~ ~ \\",
+    "| ~  (@)  * ~ ~ |",
+    "|" + "▄▀" * 7 + "▄|",
+    " \\_____________/ ",
+    "  `-.._______..-'  ",
+    "      '-----'",
+]
+ASCII_COLORS = {"(": CREAM, ")": CREAM, "~": TOMATO, "*": PARSLEY, "@": LEMON, "▄": PAPRIKA, "▀": PAPRIKA}
+
+
+def ascii_bowl():
+    """Hand-drawn bowl. Rows are plain text centred to one width, then coloured per
+    character, so the layout can never drift."""
+    art = []
+    for row in ASCII_ROWS:
+        row = row.center(ASCII_W)
+        art.append("".join(rgb(ASCII_COLORS.get(ch, CREAM), ch) if ch != " " else " " for ch in row))
+    return art
+
+
+# -------------------------------------------------------------------- main --
+def render(args):
+    info = info_lines()
+    backend = detect_backend(args.backend)
+    img = find_image(args.image)
+    if backend != "ascii" and backend != "none" and not img:
+        backend = "ascii"
+
+    out = []
+    if backend == "kitty":
+        height = max(ROWS, len(info))
+        out.append("\n" * height + f"\x1b[{height}A")        # make room, return to the top
+        out.append(kitty_image(img))
+        for i in range(height):
+            line = info[i] if i < len(info) else ""
+            out.append(f"\x1b[{COLS + 3}G{line}\n")
+        return "".join(out)
+
+    left = None
+    if backend == "chafa":
+        left = chafa_lines(img)
+    if left is None and backend != "none":
+        left = ascii_bowl()
+    if backend == "none":
+        return "\n".join(ANSI.sub("", l) for l in info) + "\n"
+
+    width = max(visible_len(l) for l in left)
+    for i in range(max(len(left), len(info))):
+        l = left[i] if i < len(left) else ""
+        r = info[i] if i < len(info) else ""
+        out.append(l + " " * (width - visible_len(l)) + "   " + r)
+    return "\n".join(out) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description="A bowl of system information.")
+    ap.add_argument("--short", action="store_true", help="one line, for new shells")
+    ap.add_argument("--backend", choices=["kitty", "chafa", "ascii", "none"])
+    ap.add_argument("--image", help="picture to show")
+    ap.add_argument("--version", action="store_true")
+    args = ap.parse_args()
+
+    if args.version:
+        print(f"ciorbafetch {VERSION}")
+        return 0
+    if args.short:
+        osr = os_release()
+        print(f"{rgb(TOMATO, '🍲 ' + osr.get('PRETTY_NAME', 'CiorbaOS'), True)}  {rgb(CREAM, '· ' + random.choice(WISDOM))}"
+              f"  {rgb(LEMON, '(ciorbafetch for more)')}")
+        return 0
+    if not sys.stdout.isatty() and not args.backend:
+        args.backend = "none"
+    sys.stdout.write(render(args))
+    sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

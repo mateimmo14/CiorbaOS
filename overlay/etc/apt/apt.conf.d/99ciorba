@@ -1,0 +1,2 @@
+// Re-apply CiorbaOS branding after every package operation (see /usr/lib/ciorba/rebrand.sh).
+DPkg::Post-Invoke { "if [ -x /usr/lib/ciorba/rebrand.sh ]; then /usr/lib/ciorba/rebrand.sh || true; fi"; };

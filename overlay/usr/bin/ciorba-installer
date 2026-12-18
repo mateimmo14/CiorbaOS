@@ -1,0 +1,19 @@
+#!/bin/sh
+# Starts the Calamares installer. Only meaningful in the live session.
+#
+# Calamares needs root (partitioning). In the live session casper gives the live user
+# passwordless sudo, so `sudo -E` is enough. We force the xcb Qt platform because
+# Calamares 3.3 is Qt5 and is more reliable through XWayland than natively on Wayland.
+if ! grep -qw 'boot=casper' /proc/cmdline 2>/dev/null && [ -z "$CIORBA_INSTALLER_FORCE" ]; then
+    MSG="Instalarea CiorbaOS funcționează doar de pe USB-ul sau ISO-ul live. Acest sistem este deja instalat."
+    echo "$MSG" >&2
+    command -v zenity >/dev/null 2>&1 && zenity --info --title="Instalează CiorbaOS" --text="$MSG" 2>/dev/null
+    exit 1
+fi
+if [ ! -r /cdrom/casper/filesystem.squashfs ]; then
+    MSG="Nu găsesc imaginea de instalare la /cdrom/casper/filesystem.squashfs. Repornește de pe mediul CiorbaOS și încearcă din nou."
+    echo "$MSG" >&2
+    command -v zenity >/dev/null 2>&1 && zenity --error --title="Instalează CiorbaOS" --text="$MSG" 2>/dev/null
+    exit 1
+fi
+exec sudo -E env QT_QPA_PLATFORM=xcb calamares "$@"

@@ -1,0 +1,173 @@
+name: Build CiorbaOS ISO
+
+# The ISO is only ever built here, never on a laptop or in a dev container.
+#   Actions -> "Build CiorbaOS ISO" -> Run workflow
+# A release is published only when you tick "release" or push a tag like v0.1.0.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub pre-release when the build succeeds"
+        type: boolean
+        default: false
+      boot_tests:
+        description: "Boot the ISO in QEMU (BIOS, UEFI, UEFI + Secure Boot) and save screenshots"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+    # While the workflow only exists on this branch, GitHub cannot "Run workflow" it (that needs the
+    # file on the default branch), so pushes to the dev branch build + boot-test. Remove after merging to main.
+    branches: ["claude/laughing-dirac-r8hv8g"]
+    paths-ignore: ["**.md", "tests/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      iso: ${{ steps.find.outputs.iso }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (debootstrap + squashfs + ISO need ~25 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Build
+        run: sudo env MIRROR=http://azure.archive.ubuntu.com/ubuntu bash ./build/build.sh
+
+      - name: Locate ISO
+        id: find
+        run: |
+          ISO=$(ls out/*.iso)
+          echo "iso=$(basename "$ISO")" >> "$GITHUB_OUTPUT"
+          ls -lh out/
+          {
+            echo "### CiorbaOS ISO"
+            echo
+            echo "| File | Size |"
+            echo "|---|---|"
+            for f in out/*; do echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) |"; done
+            echo
+            echo '```'
+            cat out/*.sha256
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciorbaos-iso
+          path: out/
+          compression-level: 0     # the ISO is already xz-compressed
+          retention-days: 14
+          if-no-files-found: error
+
+  boot-test:
+    name: Boot test (${{ matrix.mode }})
+    needs: build
+    if: ${{ github.event_name == 'push' || github.event.inputs.boot_tests != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [bios, uefi, uefi-secureboot]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ciorbaos-iso
+          path: out/
+
+      - name: Install QEMU + OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+
+      - name: Allow KVM for this user (much faster than emulation, when the runner has it)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "No /dev/kvm: the test falls back to slow emulation"
+
+      - name: Boot the ISO
+        run: python3 build/ci/boot-test.py out/*.iso --mode ${{ matrix.mode }} --out shots
+
+      - name: Show the last lines of the serial console
+        if: always()
+        run: tail -n 60 shots/serial-${{ matrix.mode }}.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-${{ matrix.mode }}
+          path: shots/
+          retention-days: 14
+
+  release:
+    name: Publish pre-release
+    needs: [build, boot-test]
+    # run even if boot tests were skipped, but not if they failed
+    if: ${{ always() && needs.build.result == 'success' && needs.boot-test.result != 'failure'
+            && (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release == 'true') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ciorbaos-iso
+          path: out/
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd out
+          ISO=$(ls ./*.iso | head -n1 | sed 's#^\./##')
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VER=$(echo "$ISO" | sed -E 's/^ciorbaos-([0-9.]+)-.*/\1/')
+            TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
+          fi
+          # GitHub allows at most 2 GiB per release asset: split bigger ISOs into parts.
+          SIZE=$(stat -c %s "$ISO")
+          ASSETS=("$ISO.sha256" "$ISO.manifest")
+          if [ "$SIZE" -gt $((1900 * 1024 * 1024)) ]; then
+            split -b 1900M -d -a 2 "$ISO" "$ISO.part"
+            rm "$ISO"
+            ASSETS+=("$ISO".part*)
+            JOIN="The ISO is split in parts (GitHub's 2 GiB asset limit). Join them, then verify:
+          \`\`\`
+          cat ${ISO}.part* > ${ISO}
+          sha256sum -c ${ISO}.sha256
+          \`\`\`"
+          else
+            ASSETS+=("$ISO")
+            JOIN="Verify the download with \`sha256sum -c ${ISO}.sha256\`."
+          fi
+          cat > notes.md <<EOF
+          CiorbaOS pre-release: Ubuntu 24.04 base, Bors Desktop, Ciorba Store, Calamares installer.
+
+          ${JOIN}
+
+          Write it to a USB stick with Fedora Media Writer, balenaEtcher or \`dd\`. This is an early build:
+          read the README for what has and has not been tested.
+          EOF
+          gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --target "$GITHUB_SHA" \
+            --title "CiorbaOS ${TAG}" --notes-file notes.md --prerelease

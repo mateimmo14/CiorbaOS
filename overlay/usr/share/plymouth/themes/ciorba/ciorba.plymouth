@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Ciorba
+Description=CiorbaOS boot splash: a bowl, a spinner and (if you encrypted the disk) a password prompt
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ciorba
+ScriptFile=/usr/share/plymouth/themes/ciorba/ciorba.script
