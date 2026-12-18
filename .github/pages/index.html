@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CiorbaOS — Sistem de operare cu gust de acasă</title>
-<meta name="description" content="CiorbaOS 0.4 „Cimbru” este un sistem de operare românesc bazat pe Ubuntu 24.04 LTS, cu Bors Desktop, Ciorba Store și totul pregătit din prima. Realizat de Guvernul Ciorbei.">
+<meta name="description" content="CiorbaOS 0.4 „Cimbru” — sistem de operare românesc gratuit, rapid și fără reclame, cu Bors Desktop, Ciorba Store și totul pregătit din prima. Realizat de Guvernul Ciorbei.">
 <meta name="theme-color" content="#2B1810" id="meta-theme-color">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ro_RO">
 <meta property="og:title" content="CiorbaOS — Sistem de operare cu gust de acasă">
-<meta property="og:description" content="Îți face atât de poftă, încât te oprești din muncă. Ubuntu 24.04 LTS cu Bors Desktop, Ciorba Store și totul în română.">
+<meta property="og:description" content="Îți face atât de poftă, încât te oprești din muncă. Sistem de operare românesc gratuit, rapid și fără reclame, gata de folosit din prima zi.">
 <meta property="og:image" content="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/.github/pages/img/desktop.jpg">
 <link rel="preload" as="image" type="image/webp" href="img/wallpaper-dark.webp">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232B1810'/%3E%3Cpath d='M23 19c-2-3 2-5 0-8M32 17c-2-3 2-5 0-8M41 19c-2-3 2-5 0-8' fill='none' stroke='%23F2C14E' stroke-width='2.6' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M10 28c0 15 9 24 22 24s22-9 22-24z' fill='%23FFF4DE'/%3E%3Cpath d='M13.5 34h37v6h-37z' fill='%23E2552B'/%3E%3Cpath d='M22 37l3-3 3 3-3 3zm10 0l3-3 3 3-3 3zm10 0l3-3 3 3-3 3z' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='22' ry='6.5' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='18.5' ry='4.3' fill='%23E2552B'/%3E%3Cellipse cx='35' cy='27.5' rx='3.4' ry='1.5' fill='%235B9A3C'/%3E%3Ccircle cx='25' cy='28' r='1.8' fill='%23F2C14E'/%3E%3Crect x='22' y='51' width='20' height='4' rx='2' fill='%23E6CFA3'/%3E%3C/svg%3E">
@@ -17,7 +17,7 @@
 (function(){var t='dark';try{var s=localStorage.getItem('ciorbaos-theme');if(s==='light'||s==='dark')t=s;else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='light'?'#FFF4DE':'#2B1810')})();
 </script>
 <style>
-:root{--tomato:#E2552B;--paprika:#B8321E;--paprika-deep:#9C2615;--btn-primary-bg:#C43A1B;--broth:#2B1810;--broth-2:#4A2418;--smantana:#FFF4DE;--smantana-soft:#F6E6C6;--parsley:#5B9A3C;--lemon:#F2C14E;--carrot:#F08A24;--font-sans:"Ubuntu Sans","Ubuntu","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,"Cascadia Mono","Ubuntu Mono","SFMono-Regular",Menlo,Consolas,monospace;--radius-ctrl:10px;--radius-card:20px;--radius-hero:26px;--max-w:1160px;--edge-w:10px;--top-band:12px;color-scheme:dark;--bg:#2B1810;--bg-elev:#391E14;--header-bg:rgba(43,24,16,0.94);--card:#4A2418;--card-hover:#562A1C;--stage-bg:#23130C;--text:#FFF4DE;--text-muted:#E4CEB0;--accent-text:#FF8A65;--highlight-text:#F2C14E;--border:rgba(255,244,222,0.15);--border-strong:rgba(255,244,222,0.30);--shadow:rgba(24,11,6,0.52);--focus-ring:#F2C14E;--folk-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%232B1810'/%3E%3Crect width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");--folk-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='32' viewBox='0 0 18 32'%3E%3Crect width='18' height='32' fill='%232B1810'/%3E%3Crect width='2' height='32' fill='%23E2552B'/%3E%3Crect x='16' width='2' height='32' fill='%23E2552B'/%3E%3Cpath d='M9 10l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M9 12.4L12.6 16 9 19.6 5.4 16z' fill='%23FFF4DE'/%3E%3Cpath d='M9 14.4L10.6 16 9 17.6 7.4 16z' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='0' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='32' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");--folk-hero:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Crect width='28' height='14' fill='%231F110B'/%3E%3Crect width='28' height='1.6' fill='%23E2552B'/%3E%3Crect y='12.4' width='28' height='1.6' fill='%23E2552B'/%3E%3Cpath d='M14 2.2L18.8 7 14 11.8 9.2 7z' fill='%23E2552B'/%3E%3Cpath d='M14 4.1L16.9 7 14 9.9 11.1 7z' fill='%23FFF4DE'/%3E%3Cpath d='M14 5.7L15.3 7 14 8.3 12.7 7z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='7' r='1.2' fill='%23F2C14E'/%3E%3Ccircle cx='28' cy='7' r='1.2' fill='%23F2C14E'/%3E%3C/svg%3E")}
+:root{--tomato:#E2552B;--paprika:#B8321E;--paprika-deep:#9C2615;--btn-primary-bg:#C43A1B;--broth:#2B1810;--broth-2:#4A2418;--smantana:#FFF4DE;--smantana-soft:#F6E6C6;--parsley:#5B9A3C;--lemon:#F2C14E;--carrot:#F08A24;--font-sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Menlo,Consolas,monospace;--radius-ctrl:10px;--radius-card:20px;--radius-hero:26px;--max-w:1160px;--edge-w:10px;--top-band:12px;color-scheme:dark;--bg:#2B1810;--bg-elev:#391E14;--header-bg:rgba(43,24,16,0.94);--card:#4A2418;--card-hover:#562A1C;--stage-bg:#23130C;--text:#FFF4DE;--text-muted:#E4CEB0;--accent-text:#FF8A65;--highlight-text:#F2C14E;--border:rgba(255,244,222,0.15);--border-strong:rgba(255,244,222,0.30);--shadow:rgba(24,11,6,0.52);--focus-ring:#F2C14E;--folk-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%232B1810'/%3E%3Crect width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");--folk-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='32' viewBox='0 0 18 32'%3E%3Crect width='18' height='32' fill='%232B1810'/%3E%3Crect width='2' height='32' fill='%23E2552B'/%3E%3Crect x='16' width='2' height='32' fill='%23E2552B'/%3E%3Cpath d='M9 10l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M9 12.4L12.6 16 9 19.6 5.4 16z' fill='%23FFF4DE'/%3E%3Cpath d='M9 14.4L10.6 16 9 17.6 7.4 16z' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='0' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='32' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");--folk-hero:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Crect width='28' height='14' fill='%231F110B'/%3E%3Crect width='28' height='1.6' fill='%23E2552B'/%3E%3Crect y='12.4' width='28' height='1.6' fill='%23E2552B'/%3E%3Cpath d='M14 2.2L18.8 7 14 11.8 9.2 7z' fill='%23E2552B'/%3E%3Cpath d='M14 4.1L16.9 7 14 9.9 11.1 7z' fill='%23FFF4DE'/%3E%3Cpath d='M14 5.7L15.3 7 14 8.3 12.7 7z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='7' r='1.2' fill='%23F2C14E'/%3E%3Ccircle cx='28' cy='7' r='1.2' fill='%23F2C14E'/%3E%3C/svg%3E")}
 html[data-theme="light"]{color-scheme:light;--bg:#FFF4DE;--bg-elev:#F8EBD0;--header-bg:rgba(255,244,222,0.95);--card:#F6E6C6;--card-hover:#EFE0BE;--stage-bg:#E9D7B2;--text:#2B1810;--text-muted:#5C3323;--accent-text:#B8321E;--highlight-text:#964B08;--border:rgba(74,36,24,0.16);--border-strong:rgba(74,36,24,0.34);--shadow:rgba(74,36,24,0.16);--focus-ring:#B8321E;--folk-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%23F3E2BF'/%3E%3Crect width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");--folk-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='32' viewBox='0 0 18 32'%3E%3Crect width='18' height='32' fill='%23F3E2BF'/%3E%3Crect width='2' height='32' fill='%23E2552B'/%3E%3Crect x='16' width='2' height='32' fill='%23E2552B'/%3E%3Cpath d='M9 10l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M9 12.4L12.6 16 9 19.6 5.4 16z' fill='%23FFF4DE'/%3E%3Cpath d='M9 14.4L10.6 16 9 17.6 7.4 16z' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='0' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='32' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E")}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -36,14 +36,14 @@ a:hover{color:var(--highlight-text)}
 .folk-bottom-bar{width:100%;height:var(--top-band);background-image:var(--folk-h);background-repeat:repeat-x;background-size:auto 100%;background-position:center;border-top:1px solid var(--border)}
 .container{width:100%;max-width:var(--max-w);margin:0 auto;padding-inline:12px}
 .site-header{position:sticky;top:var(--top-band);z-index:40;background-color:var(--header-bg);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.header-inner{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:58px;padding-block:7px}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:58px;padding-block:7px}
 .brand{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;white-space:nowrap;flex-shrink:0}
 .brand:hover{color:var(--accent-text)}
 .brand svg{width:26px;height:26px;flex-shrink:0}
 .site-nav{display:none;align-items:center;gap:4px}
 .site-nav a{color:var(--text-muted);text-decoration:none;font-weight:600;font-size:0.92rem;padding:7px 11px;border-radius:var(--radius-ctrl);white-space:nowrap;transition:background-color 150ms ease,color 150ms ease}
 .site-nav a:hover{background-color:var(--card);color:var(--text)}
-.header-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:var(--radius-ctrl);border:1px solid transparent;font-family:inherit;font-size:0.95rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,transform 150ms ease}
 .btn:active{transform:translateY(1px)}
 .btn-primary{background-color:var(--btn-primary-bg);border-color:var(--tomato);color:var(--smantana)}
@@ -51,11 +51,14 @@ a:hover{color:var(--highlight-text)}
 .btn-primary:active{background-color:var(--paprika-deep)}
 .btn-secondary{background-color:var(--bg-elev);border-color:var(--border-strong);color:var(--text)}
 .btn-secondary:hover{background-color:var(--card-hover);border-color:var(--tomato);color:var(--text)}
-.btn-compact{min-height:38px;padding:6px 11px;font-size:0.84rem;white-space:nowrap}
+.btn-compact{min-height:38px;padding:6px 10px;font-size:0.82rem;white-space:nowrap}
 .theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:38px;padding:7px 9px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--card);color:var(--text);font-family:inherit;font-size:0.83rem;font-weight:700;line-height:1.1;white-space:nowrap;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}
 .theme-toggle:hover{background-color:var(--card-hover);border-color:var(--tomato)}
 .theme-toggle svg{width:16px;height:16px;flex-shrink:0}
 .theme-label-short,.theme-label-full{display:none}
+.gov-header-btn{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:5px 7px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--card);flex-shrink:0;transition:background-color 150ms ease,border-color 150ms ease}
+.gov-header-btn:hover{background-color:var(--card-hover);border-color:var(--tomato)}
+.gov-header-btn img{width:22px;height:25px;display:block}
 .section{padding-block:40px;scroll-margin-top:80px}
 .section-head{margin-bottom:22px;max-width:70ch}
 .section-head h2{margin:0 0 6px;font-size:clamp(1.55rem,3vw,2.15rem);font-weight:800;line-height:1.2;letter-spacing:-0.02em;color:var(--text)}
@@ -94,7 +97,9 @@ a:hover{color:var(--highlight-text)}
 .feature-icon svg{width:21px;height:21px}
 .feature-card h3{margin:0;font-size:1.14rem;font-weight:800;line-height:1.25;color:var(--text)}
 .feature-card p{margin:0;color:var(--text-muted);font-size:0.96rem}
-.zeama-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
+.wide-card-body{display:grid;grid-template-columns:1fr;gap:16px;align-items:center}
+.wide-card-copy{display:flex;flex-direction:column;gap:9px}
+.zeama-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .zeama-btn{display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:12px;border:2px solid var(--border);background-color:var(--bg-elev);color:var(--text);font-family:inherit;text-align:left;cursor:pointer;transition:border-color 150ms ease,background-color 150ms ease}
 .zeama-btn:hover{border-color:var(--tomato)}
 .zeama-btn[aria-pressed="true"]{border-color:var(--tomato);background-color:var(--card-hover)}
@@ -172,10 +177,10 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 .footer-legal p{margin:0}
 .has-reveal .reveal{opacity:0;transform:translateY(12px);transition:opacity 320ms ease-out,transform 320ms ease-out}
 .has-reveal .reveal.is-visible{opacity:1;transform:translateY(0)}
-@media (min-width:430px){.theme-toggle{padding:7px 11px}.theme-label-short{display:inline}}
-@media (min-width:560px){.container{padding-inline:20px}.hero-grid{padding:32px 28px 34px}.hero-logo{width:70px;height:70px}.hero-actions{flex-direction:row;flex-wrap:wrap}.arch-actions .btn{width:auto}.theme-label-short{display:none}.theme-label-full{display:inline}}
+@media (min-width:480px){.theme-toggle{padding:7px 11px}.theme-label-short{display:inline}}
+@media (min-width:580px){.container{padding-inline:20px}.hero-grid{padding:32px 28px 34px}.hero-logo{width:70px;height:70px}.hero-actions{flex-direction:row;flex-wrap:wrap}.arch-actions .btn{width:auto}.theme-label-short{display:none}.theme-label-full{display:inline}}
 @media (min-width:640px){:root{--edge-w:18px;--top-band:16px}.section{padding-block:50px}.footer-top{flex-direction:row;align-items:center;justify-content:space-between}}
-@media (min-width:720px){.features-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery-item.is-lead{grid-column:1 / -1}.gallery-item.is-lead .gallery-stage{aspect-ratio:16 / 9}.download-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media (min-width:720px){.features-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.feature-card.is-wide{grid-column:1 / -1}.wide-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery-item.is-lead{grid-column:1 / -1}.gallery-item.is-lead .gallery-stage{aspect-ratio:16 / 9}.download-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
 @media (min-width:860px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{padding:24px}.honest-box{padding:26px 28px}}
 @media (min-width:920px){.hero-banner{border-radius:var(--radius-hero)}.hero-grid{grid-template-columns:minmax(0,1.06fr) minmax(0,0.94fr);gap:28px;padding:38px 36px 40px}}
 @media (min-width:960px){.site-nav{display:flex}.header-download-mobile{display:none}}
@@ -216,6 +221,9 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <span class="theme-label-short" id="theme-label-short">Smântână</span>
 <span class="theme-label-full" id="theme-label-full">Smântână</span>
 </button>
+<a class="gov-header-btn" href="https://gov.ciorba.me" aria-label="Guvernul Ciorbei — gov.ciorba.me" title="Guvernul Ciorbei">
+<img src="img/stema.svg" width="22" height="25" alt="Stema Guvernului Ciorbei">
+</a>
 </div>
 </div>
 </header>
@@ -244,9 +252,9 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 </svg>
 <h1 id="hero-heading" class="hero-title">CiorbaOS</h1>
 </div>
-<p class="hero-meta">Versiunea 0.4 „Cimbru” · bazat pe Ubuntu 24.04 LTS</p>
+<p class="hero-meta">Versiunea 0.4 „Cimbru” · Gratuit, fără reclame · 100% în română</p>
 <p class="hero-tagline">Îți face atât de poftă, încât te oprești din muncă.</p>
-<p class="hero-lead">Sistem de operare românesc cu Bors Desktop, Ciorba Store, aplicația Bun venit și instalator propriu.</p>
+<p class="hero-lead">Un sistem de operare românesc rapid și prietenos — fără reclame, fără reporniri forțate și gata de folosit din prima clipă.</p>
 <div class="hero-actions">
 <a class="btn btn-hero-primary" href="#descarca">Descarcă CiorbaOS</a>
 <a class="btn btn-hero-secondary" href="#imagini">Vezi cum arată</a>
@@ -271,50 +279,66 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <div class="container">
 <div class="section-head">
 <h2 id="ce-primesti-heading">Ce primești</h2>
-<p>Gluma rămâne în titluri; sub fiecare scrie exact ce este și cu ce te ajută.</p>
+<p>Gluma rămâne în titluri; dedesubt vezi exact ce primești zi de zi.</p>
 </div>
 <div class="features-grid">
 <article class="card feature-card reveal">
 <div class="feature-top">
-<div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 8h10"/></svg></div>
-<h3>Bors Desktop, servit cald</h3>
+<div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+<h3>Gratuit, fără reclame și fără cont</h3>
 </div>
-<p>Un desktop curat, rapid și prietenos, construit pe GNOME, cu pictograme proprii și „temperatura ciorbei” în bara de sus, care transformă încărcarea procesorului într-o glumă cu explicație clară dedesubt.</p>
+<p>Îl pornești și îl folosești imediat: fără abonamente, fără reclame ascunse prin meniuri și fără să fii obligat să îți faci cont online.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-top">
+<div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></div>
+<h3>Nu se repornește peste treaba ta</h3>
+</div>
+<p>Actualizările de securitate se fac discret în fundal, dar calculatorul nu îți închide niciodată ferestrele și nu repornește fără voia ta.</p>
 </article>
 <article class="card feature-card reveal">
 <div class="feature-top">
 <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></div>
-<h3>Ciorba Store, aplicații la un clic</h3>
+<h3>Ciorba Store — aplicații la un clic</h3>
 </div>
-<p>Magazin propriu care adună aplicațiile din Ubuntu și tot catalogul Flathub într-un singur loc, cu căutare, categorii și instalare rapidă, fără snaps.</p>
+<p>Instalezi dintr-un singur loc browser, programe de birou, muzică, filme, poze, chat și jocuri — fără să cauți fișiere de instalare pe site-uri dubioase.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-top">
+<div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></div>
+<h3>Merge din prima — fără alergătură</h3>
+</div>
+<p>Filmele, muzica, Wi-Fi-ul, Bluetooth-ul, imprimantele, scanerele și plăcile video sunt pregătite de la început, fără ore pierdute căutând drivere.</p>
 </article>
 <article class="card feature-card reveal">
 <div class="feature-top">
 <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
 <h3>Îți alegi pachetul la instalare</h3>
 </div>
-<p>La instalare alegi direct varianta potrivită: <em>Ciorbă simplă</em>, <em>de birou</em>, <em>creativă</em>, <em>de programator</em>, <em>de gamer</em> sau <em>cu de toate</em>.</p>
+<p>Nu pierzi timp instalând programele pe rând: alegi direct varianta potrivită — <em>Ciorbă simplă</em>, <em>de birou</em>, <em>creativă</em>, <em>de programator</em>, <em>de gamer</em> sau <em>cu de toate</em>.</p>
 </article>
 <article class="card feature-card reveal">
 <div class="feature-top">
 <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-<h3>Totul în română, din primul ecran</h3>
+<h3>Rapid, curat și 100% în română</h3>
 </div>
-<p>De la meniul de pornire până la fereastra Bun venit, Ciorba Store, instalator și setări, totul este pregătit în limba română.</p>
+<p>Funcționează ușor chiar și pe calculatoare mai vechi (de la 4 GB RAM), tot sistemul e în română, iar „temperatura ciorbei” din bara de sus îți spune cu umor când calculatorul muncește din greu.</p>
 </article>
-<article class="card feature-card reveal">
-<div class="feature-top">
-<div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></div>
-<h3>Gata de folosit din prima zi</h3>
-</div>
-<p>Filmele, muzica, imprimantele, driverele, uneltele pentru mașini virtuale și actualizările automate de securitate merg din start — fără reporniri automate peste munca ta.</p>
-</article>
-<article class="card feature-card reveal">
+<article class="card feature-card is-wide reveal">
+<div class="wide-card-body">
+<div class="wide-card-copy">
 <div class="feature-top">
 <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4 4h-2a2 2 0 0 0-2 2v1a3 3 0 0 1-2 3z"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/></svg></div>
 <h3>Ciorbă caldă sau Smântână, după gust</h3>
 </div>
-<p>Comuți oricând între tema întunecată „Ciorbă caldă”, tema luminoasă „Smântână” și culori de accent.</p>
+<p>Schimbi instant între tema întunecată (odihnitoare seara), tema luminoasă și culori de accent. Apasă pe una dintre variante ca să vezi diferența chiar pe această pagină.</p>
+<div class="swatches" aria-hidden="true">
+<span class="swatch" style="background-color:#E2552B"></span>
+<span class="swatch" style="background-color:#5B9A3C"></span>
+<span class="swatch" style="background-color:#F2C14E"></span>
+<span class="swatch" style="background-color:#F08A24"></span>
+</div>
+</div>
 <div class="zeama-grid" role="group" aria-label="Alege tema paginii">
 <button type="button" class="zeama-btn" data-set-theme="dark" aria-pressed="true">
 <img src="img/wallpaper-dark.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="Fundal întunecat Ciorbă caldă">
@@ -327,11 +351,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <span>Luminoasă și cremoasă</span>
 </button>
 </div>
-<div class="swatches" aria-hidden="true">
-<span class="swatch" style="background-color:#E2552B"></span>
-<span class="swatch" style="background-color:#5B9A3C"></span>
-<span class="swatch" style="background-color:#F2C14E"></span>
-<span class="swatch" style="background-color:#F08A24"></span>
 </div>
 </article>
 </div>
@@ -366,19 +385,19 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <figure class="gallery-item reveal">
 <button type="button" class="gallery-btn" data-index="2" aria-label="Mărește captura: Ciorba Store">
 <span class="gallery-stage">
-<img src="img/store.webp" width="1000" height="720" loading="lazy" decoding="async" alt="Magazinul de aplicații Ciorba Store afișând categorii și aplicații din Ubuntu și Flathub">
+<img src="img/store.webp" width="1000" height="720" loading="lazy" decoding="async" alt="Magazinul de aplicații Ciorba Store cu categorii, căutare și instalare dintr-un singur clic">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Ciorba Store</strong> — aplicații din Ubuntu și Flathub</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Ciorba Store</strong> — mii de aplicații la un clic</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 <figure class="gallery-item reveal">
-<button type="button" class="gallery-btn" data-index="3" aria-label="Mărește captura: Meniul de pornire GRUB">
+<button type="button" class="gallery-btn" data-index="3" aria-label="Mărește captura: Ecranul de pornire">
 <span class="gallery-stage">
-<img src="img/grub.webp" width="800" height="600" loading="lazy" decoding="async" alt="Meniul de pornire GRUB în limba română pe fundalul întunecat CiorbaOS">
+<img src="img/grub.webp" width="800" height="600" loading="lazy" decoding="async" alt="Ecranul de pornire al CiorbaOS în limba română pe fundalul întunecat">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Meniul GRUB</strong> — intrări de pornire în română</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Ecranul de pornire</strong> — totul în română din prima secundă</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 <figure class="gallery-item reveal">
@@ -408,9 +427,9 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <article class="card arch-card reveal">
 <div class="arch-header">
 <h3>amd64</h3>
-<span class="arch-tag">BIOS / UEFI / Secure Boot</span>
+<span class="arch-tag">PC-uri și laptopuri</span>
 </div>
-<p class="arch-desc"><strong>PC-uri și mașini virtuale.</strong> Pentru procesoare x86-64 (Intel / AMD) și mașini virtuale obișnuite. Dimensiune: aproximativ 1,7 GB.</p>
+<p class="arch-desc"><strong>PC-uri, laptopuri și mașini virtuale.</strong> Pentru majoritatea calculatoarelor obișnuite (Intel sau AMD) și mașini virtuale. Dimensiune: aproximativ 1,7 GB.</p>
 <ul class="assets-list" id="assets-amd64" aria-label="Fișiere de descărcare pentru amd64"></ul>
 <div class="arch-actions">
 <a class="btn btn-primary" id="fallback-amd64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru amd64 (Releases)</a>
@@ -419,9 +438,9 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <article class="card arch-card reveal">
 <div class="arch-header">
 <h3>arm64</h3>
-<span class="arch-tag">Doar UEFI</span>
+<span class="arch-tag">ARM · Doar UEFI</span>
 </div>
-<p class="arch-desc"><strong>ARM, UEFI.</strong> Pentru calculatoare și mașini virtuale ARM pe 64 de biți care pornesc imagini ISO UEFI standard. Dimensiune: aproximativ 1,7 GB.</p>
+<p class="arch-desc"><strong>ARM, UEFI.</strong> Pentru calculatoare și mașini virtuale cu procesoare ARM pe 64 de biți (UEFI). Dimensiune: aproximativ 1,7 GB.</p>
 <ul class="assets-list" id="assets-arm64" aria-label="Fișiere de descărcare pentru arm64"></ul>
 <div class="arch-actions">
 <a class="btn btn-primary" id="fallback-arm64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru arm64 (Releases)</a>
@@ -483,8 +502,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 </div>
 <div class="footer-legal">
 <p>Licență: PolyForm Strict 1.0.0 (cod sursă disponibil, doar pentru uz personal și necomercial).</p>
-<p>Ubuntu, GNOME, Calamares și celelalte componente își păstrează licențele lor.</p>
-<p>CiorbaOS nu este un produs oficial Ubuntu sau Canonical.</p>
+<p>Componentele terțe incluse își păstrează propriile licențe.</p>
 </div>
 </div>
 </footer>
