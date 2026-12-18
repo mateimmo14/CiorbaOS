@@ -16,11 +16,11 @@ export const MESSAGES = {
     ],
 };
 
-// Plain-English subtitle, so the joke never hides what is actually going on.
+// Plain-language subtitle (Romanian, no jokes), so the joke never hides what is actually going on.
 export const MEANING = {
-    hot: 'Busy or hot: close heavy apps and let the fans catch up.',
-    cold: 'Idle: nothing is using the processor.',
-    perfect: 'Comfortably busy.',
+    hot: 'Procesor foarte încărcat sau încins: închide aplicațiile grele și lasă ventilatoarele să prindă din urmă.',
+    cold: 'Repaus: nimic nu folosește procesorul.',
+    perfect: 'Încărcare confortabilă.',
 };
 
 // Thresholds (percent CPU, degrees C). Enter/leave values differ (hysteresis)

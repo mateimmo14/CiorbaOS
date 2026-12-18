@@ -78,3 +78,9 @@ statuspage > scrolledwindow > viewport > box > clamp > box > .title { font-weigh
 .wallpaper-choice:checked { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
 .wallpaper-choice picture { border-radius: 12px; }
 .big-button { border-radius: 16px; padding: 14px 26px; font-weight: 800; font-size: 16px; }
+
+.hero-title-plain { font-size: 30px; font-weight: 800; letter-spacing: -0.4px; }
+
+/* primary button on the tomato hero card: cream with paprika text so it reads clearly */
+.hero button.install-main { background-image: none; background-color: #FFF4DE; color: #B8321E; }
+.hero button.install-main:hover { background-color: #FFFFFF; }

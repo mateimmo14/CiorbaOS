@@ -139,23 +139,23 @@ class GetButton(Gtk.Button):
         if st == "busy":
             box = Gtk.Box(spacing=8)
             box.append(Gtk.Spinner(spinning=True))
-            box.append(Gtk.Label(label="Working…"))
+            box.append(Gtk.Label(label="Se lucrează…"))
             self.set_child(box)
             self.set_sensitive(False)
             self.add_css_class("get-button")
         elif st == "installed":
-            self.set_label("Installed ✓")
+            self.set_label("Instalat ✓")
             self.add_css_class("installed-button")
-            self.set_tooltip_text("Click to remove")
+            self.set_tooltip_text("Apasă pentru a elimina")
         elif st == "unavailable":
-            self.set_label("Unavailable")
+            self.set_label("Indisponibil")
             self.set_sensitive(False)
-            self.set_tooltip_text("Flatpak is not installed on this system")
+            self.set_tooltip_text("Flatpak nu este instalat pe acest sistem")
         else:
-            self.set_label("Get")
+            self.set_label("Instalează")
             self.add_css_class("suggested-action")
             self.add_css_class("get-button")
-            self.set_tooltip_text("Install")
+            self.set_tooltip_text("Instalează")
 
     def _clicked(self, _b):
         if self.window.state(self.app) == "installed":
@@ -198,6 +198,14 @@ def app_card(window, app):
     btn.set_halign(Gtk.Align.END)
     card.append(btn)
     return card
+
+
+def update_count_title(n):
+    """Romanian plural: 1 actualizare, 2-19 actualizări, 20+ 'de actualizări' (also 100, 120, ...)."""
+    if n == 1:
+        return "O actualizare se pregătește"
+    de = " de" if (n % 100 == 0 or n % 100 >= 20) else ""
+    return f"{n}{de} actualizări se pregătesc"
 
 
 def status_page(icon, title, description, *buttons):
@@ -282,20 +290,20 @@ class StoreWindow(Adw.ApplicationWindow):
 
         # header
         header = Adw.HeaderBar()
-        self.search_btn = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text="Search (Ctrl+F)")
+        self.search_btn = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text="Caută (Ctrl+F)")
         header.pack_start(self.search_btn)
         self.stack = Adw.ViewStack()
         switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
         header.set_title_widget(switcher)
         menu = Gio.Menu()
-        menu.append("Refresh package lists", "win.refresh")
-        menu.append("Show activity log", "win.log")
-        menu.append("About Ciorba Store", "win.about")
+        menu.append("Reîmprospătează listele de pachete", "win.refresh")
+        menu.append("Arată jurnalul de activitate", "win.log")
+        menu.append("Despre Ciorba Store", "win.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True))
         view.add_top_bar(header)
 
         self.search_bar = Gtk.SearchBar()
-        self.search_entry = Gtk.SearchEntry(placeholder_text="Search apps, or any package in Ubuntu…", hexpand=True)
+        self.search_entry = Gtk.SearchEntry(placeholder_text="Caută aplicații sau orice pachet din Ubuntu…", hexpand=True)
         clamp = Adw.Clamp(maximum_size=600, child=self.search_entry)
         self.search_bar.set_child(clamp)
         self.search_bar.connect_entry(self.search_entry)
@@ -303,9 +311,9 @@ class StoreWindow(Adw.ApplicationWindow):
                                       GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         view.add_top_bar(self.search_bar)
 
-        self.banner = Adw.Banner(title="The pantry is empty: refresh the package lists to search all of Ubuntu.",
-                                 button_label="Refresh", revealed=False)
-        self.banner.connect("button-clicked", lambda *_: self.run_task("Refreshing the pantry…", [["apt-update"]]))
+        self.banner = Adw.Banner(title="Cămara e goală: reîmprospătează listele de pachete ca să cauți în tot Ubuntu.",
+                                 button_label="Reîmprospătează", revealed=False)
+        self.banner.connect("button-clicked", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]]))
         view.add_top_bar(self.banner)
 
         # pages
@@ -315,11 +323,11 @@ class StoreWindow(Adw.ApplicationWindow):
         self.outer.add_named(self.search_page, "search")
         view.set_content(self.outer)
 
-        self.stack.add_titled_with_icon(self._build_explore(), "explore", "Explore", "starred-symbolic")
+        self.stack.add_titled_with_icon(self._build_explore(), "explore", "Explorează", "starred-symbolic")
         self.installed_holder = Adw.Bin()
-        self.stack.add_titled_with_icon(self.installed_holder, "installed", "Installed", "emblem-ok-symbolic")
+        self.stack.add_titled_with_icon(self.installed_holder, "installed", "Instalate", "emblem-ok-symbolic")
         self.updates_holder = Adw.Bin()
-        self.updates_page = self.stack.add_titled_with_icon(self.updates_holder, "updates", "Updates",
+        self.updates_page = self.stack.add_titled_with_icon(self.updates_holder, "updates", "Actualizări",
                                                            "software-update-available-symbolic")
         self.rebuild_installed_page()
         self.rebuild_updates_page()
@@ -340,7 +348,7 @@ class StoreWindow(Adw.ApplicationWindow):
         view.add_bottom_bar(self.activity)
 
         # actions
-        for name, cb in (("refresh", lambda *_: self.run_task("Refreshing the pantry…", [["apt-update"]])),
+        for name, cb in (("refresh", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]])),
                          ("log", lambda *_: self.show_log()),
                          ("about", lambda *_: self.show_about())):
             act = Gio.SimpleAction.new(name, None)
@@ -371,7 +379,7 @@ class StoreWindow(Adw.ApplicationWindow):
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER, hexpand=True)
         t = Gtk.Label(label="Servește-te cu aplicații!", xalign=0, wrap=True)
         t.add_css_class("hero-title")
-        s = Gtk.Label(label="Thousands of apps from Ubuntu and Flathub. Zero snaps, extra sour cream.", xalign=0, wrap=True)
+        s = Gtk.Label(label="Mii de aplicații din Ubuntu și Flathub. Zero snap-uri, extra smântână.", xalign=0, wrap=True)
         s.add_css_class("hero-sub")
         text.append(t)
         text.append(s)
@@ -381,7 +389,7 @@ class StoreWindow(Adw.ApplicationWindow):
         # chips
         self.chips = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=12, min_children_per_line=2,
                                  row_spacing=2, column_spacing=2, homogeneous=False)
-        entries = [(None, "All", "view-grid-symbolic")] + [(c["id"], c["name"], c["icon"]) for c in self.categories]
+        entries = [(None, "Toate", "view-grid-symbolic")] + [(c["id"], c["name"], c["icon"]) for c in self.categories]
         self.chip_ids = []
         for cid, name, icon in entries:
             box = Gtk.Box(spacing=8)
@@ -397,9 +405,9 @@ class StoreWindow(Adw.ApplicationWindow):
 
         # featured
         self.featured_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        eyebrow = Gtk.Label(label="Served hot", xalign=0)
+        eyebrow = Gtk.Label(label="Servit fierbinte", xalign=0)
         eyebrow.add_css_class("eyebrow")
-        ft = Gtk.Label(label="Featured", xalign=0)
+        ft = Gtk.Label(label="Recomandate", xalign=0)
         ft.add_css_class("section-title")
         self.featured_box.append(eyebrow)
         self.featured_box.append(ft)
@@ -412,7 +420,7 @@ class StoreWindow(Adw.ApplicationWindow):
         col.append(self.featured_box)
 
         # list
-        self.list_title = Gtk.Label(label="All apps", xalign=0)
+        self.list_title = Gtk.Label(label="Toate aplicațiile", xalign=0)
         self.list_title.add_css_class("section-title")
         col.append(self.list_title)
         self.app_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -427,8 +435,8 @@ class StoreWindow(Adw.ApplicationWindow):
         apps = [a for a in self.catalog if cat is None or a["category"] == cat]
         for a in sorted(apps, key=lambda a: a["name"].lower()):
             self.app_list.append(app_row(self, a))
-        name = next((c["name"] for c in self.categories if c["id"] == cat), "All apps")
-        self.list_title.set_label(name if cat else "All apps")
+        name = next((c["name"] for c in self.categories if c["id"] == cat), "Toate aplicațiile")
+        self.list_title.set_label(name if cat else "Toate aplicațiile")
         self.featured_box.set_visible(cat is None)
 
     def on_chip(self, flow):
@@ -444,8 +452,8 @@ class StoreWindow(Adw.ApplicationWindow):
         apps = [a for a in self.catalog if self.state(a) == "installed"]
         if not apps:
             self.installed_holder.set_child(status_page(
-                "folder-symbolic", "Nothing from the pantry yet",
-                "Apps you install from Ciorba Store show up here. (System packages are kept up to date on the Updates page.)"))
+                "folder-symbolic", "Încă nimic din cămară",
+                "Aplicațiile instalate din Ciorba Store apar aici. (Pachetele sistemului se țin la zi din pagina Actualizări.)"))
             return
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         clamp = Adw.Clamp(maximum_size=860, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
@@ -458,23 +466,22 @@ class StoreWindow(Adw.ApplicationWindow):
         self.installed_holder.set_child(scroll)
 
     def rebuild_updates_page(self):
-        check = Gtk.Button(label="Check for updates")
+        check = Gtk.Button(label="Caută actualizări")
         check.add_css_class("pill")
-        check.connect("clicked", lambda *_: self.run_task("Refreshing the pantry…", [["apt-update"]], then=self.check_updates))
+        check.connect("clicked", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], then=self.check_updates))
         if self.updates is None:
-            page = status_page("software-update-available-symbolic", "Let's see what's simmering",
-                               "Check whether your system and apps have fresh updates.", check)
+            page = status_page("software-update-available-symbolic", "Să vedem ce fierbe la foc mic",
+                               "Verifică dacă sistemul și aplicațiile au actualizări noi.", check)
         elif self.updates == 0:
-            page = status_page("emblem-ok-symbolic", "Everything is piping hot",
-                               "Your system is up to date. Nothing to reheat.", check)
+            page = status_page("emblem-ok-symbolic", "Totul e la zi",
+                               "Sistemul tău este actualizat. Nu e nimic de reîncălzit.", check)
         else:
-            go = Gtk.Button(label="Reheat everything")
+            go = Gtk.Button(label="Reîncălzește tot")
             go.add_css_class("suggested-action")
             go.add_css_class("pill")
             go.connect("clicked", lambda *_: self.reheat())
-            word = "update is" if self.updates == 1 else "updates are"
-            page = status_page("software-update-available-symbolic", f"{self.updates} {word} simmering",
-                               "Reheating installs the latest security fixes and app versions.", go, check)
+            page = status_page("software-update-available-symbolic", update_count_title(self.updates),
+                               "Reîncălzirea instalează cele mai noi remedieri de securitate și versiuni de aplicații.", go, check)
         self.updates_holder.set_child(page)
         self.updates_page.set_needs_attention(bool(self.updates))
         self.updates_page.set_badge_number(self.updates or 0)
@@ -497,15 +504,15 @@ class StoreWindow(Adw.ApplicationWindow):
         jobs = [["apt-upgrade"]]
         if GLib.find_program_in_path("flatpak") and self.installed_fp:
             jobs.append(["flatpak-update"])
-        self.run_task("Reheating everything…", jobs, then=lambda: (self.refresh_installed(), self.check_updates()))
+        self.run_task("Se reîncălzește tot…", jobs, then=lambda: (self.refresh_installed(), self.check_updates()))
 
     # ---- search ---------------------------------------------------------------------------
     def _build_search_page(self):
         self.results_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=200)
-        hint = status_page("system-search-symbolic", "Search the pantry", "Type a name, or what you want to do.")
+        hint = status_page("system-search-symbolic", "Caută în cămară", "Scrie un nume sau ce vrei să faci.")
         self.results_stack.add_named(hint, "hint")
         self.results_stack.add_named(status_page("face-uncertain-symbolic", "Nu am găsit nimic în oală",
-                                                 "Nothing matched. Try another word, or refresh the package lists."), "none")
+                                                 "Nicio potrivire. Încearcă alt cuvânt sau reîmprospătează listele de pachete."), "none")
         spin = Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=48, height_request=48)
         self.results_stack.add_named(spin, "loading")
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -559,10 +566,10 @@ class StoreWindow(Adw.ApplicationWindow):
 
     # ---- running changes -------------------------------------------------------------------------
     def confirm_remove(self, app):
-        dlg = Adw.AlertDialog(heading=f"Remove {app['name']}?",
-                              body="The app is taken off the stove. Your documents are not touched.")
-        dlg.add_response("cancel", "Keep it")
-        dlg.add_response("remove", "Remove")
+        dlg = Adw.AlertDialog(heading=f"Elimini {app['name']}?",
+                              body="Aplicația va fi dezinstalată. Documentele tale nu sunt atinse.")
+        dlg.add_response("cancel", "Păstrează")
+        dlg.add_response("remove", "Elimină")
         dlg.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
         dlg.choose(self, None, lambda d, r: self._remove_answer(d, r, app))
@@ -573,11 +580,11 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def install(self, app):
         cmd = "apt-install" if app["source"] == "apt" else "flatpak-install"
-        self._change(app, [[cmd, app["ref"]]], f"Installing {app['name']}…", f"{app['name']} is on the table!")
+        self._change(app, [[cmd, app["ref"]]], f"Se instalează {app['name']}…", f"{app['name']} e pe masă!")
 
     def remove(self, app):
         cmd = "apt-remove" if app["source"] == "apt" else "flatpak-remove"
-        self._change(app, [[cmd, app["ref"]]], f"Removing {app['name']}…", f"{app['name']} was removed.")
+        self._change(app, [[cmd, app["ref"]]], f"Se elimină {app['name']}…", f"{app['name']} a fost eliminată.")
 
     def _change(self, app, jobs, title, ok_msg):
         self.busy.add(self.key(app))
@@ -586,7 +593,7 @@ class StoreWindow(Adw.ApplicationWindow):
         def finished(ok):
             self.busy.discard(self.key(app))
             self.refresh_installed()
-            self.toast(ok_msg if ok else f"That didn't work for {app['name']}.", None if ok else "Details")
+            self.toast(ok_msg if ok else f"Nu a mers pentru {app['name']}.", None if ok else "Detalii")
 
         self.run_task(title, jobs, done=finished, quiet_toast=True)
 
@@ -607,7 +614,7 @@ class StoreWindow(Adw.ApplicationWindow):
                 if done:
                     done(ok)
                 elif not quiet_toast:
-                    self.toast("Gata!" if ok else "Something went wrong.", None if ok else "Details")
+                    self.toast("Gata!" if ok else "Ceva nu a mers bine.", None if ok else "Detalii")
                 if ok and then:
                     then()
                 return
@@ -660,7 +667,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.toasts.add_toast(t)
 
     def show_log(self):
-        win = Adw.Window(title="Activity log", transient_for=self, modal=True, default_width=720, default_height=460)
+        win = Adw.Window(title="Jurnal de activitate", transient_for=self, modal=True, default_width=720, default_height=460)
         tv = Gtk.TextView(buffer=self.log, editable=False, monospace=True, left_margin=12, right_margin=12, top_margin=12)
         sc = Gtk.ScrolledWindow(child=tv)
         tb = Adw.ToolbarView()
@@ -671,9 +678,9 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def show_about(self):
         about = Adw.AboutDialog(application_name="Ciorba Store", application_icon="os.ciorba.Store",
-                                developer_name="The CiorbaOS cooks", version=VERSION,
+                                developer_name="Bucătarii CiorbaOS", version=VERSION,
                                 website="https://github.com/mateimmo14/CiorbaOS", license_type=Gtk.License.MIT_X11,
-                                comments="Apps from Ubuntu and Flathub, no snaps. Served hot.")
+                                comments="Aplicații din Ubuntu și Flathub, fără snap-uri. Servit fierbinte.")
         about.present(self)
 
 

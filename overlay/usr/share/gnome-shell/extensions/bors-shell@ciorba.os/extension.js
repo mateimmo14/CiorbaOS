@@ -42,14 +42,14 @@ function launchDesktopApp(id) {
     if (app) {
         app.launch([], null);
     } else {
-        Main.notify('Bors Desktop', `Nu găsesc ${id} în cămară (app not installed).`);
+        Main.notify('Bors Desktop', `Nu găsesc ${id} în cămară (aplicația nu este instalată).`);
     }
 }
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
     _init(extension) {
-        super._init(0.0, 'Bors Menu');
+        super._init(0.0, 'Meniul Bors');
 
         const gicon = Gio.icon_new_for_string(`${extension.path}/icons/bors-symbolic.svg`);
         this.add_child(new St.Icon({gicon, style_class: 'system-status-icon bors-icon'}));
@@ -62,7 +62,7 @@ class BorsButton extends PanelMenu.Button {
         const entries = [
             ['Ciorba Store', 'os.ciorba.Store.desktop'],
             ['Ciorba Welcome', 'os.ciorba.Welcome.desktop'],
-            ['Condimente (Settings)', 'org.gnome.Settings.desktop'],
+            ['Condimente (Setări)', 'org.gnome.Settings.desktop'],
             ['Oala (Terminal)', 'org.gnome.Terminal.desktop'],
         ];
         for (const [label, id] of entries) {
@@ -80,7 +80,7 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(wisdom);
 
-        const lock = new PopupMenu.PopupMenuItem('Lock screen');
+        const lock = new PopupMenu.PopupMenuItem('Blochează ecranul');
         lock.connect('activate', () => {
             try {
                 GLib.spawn_command_line_async('loginctl lock-session');
@@ -124,13 +124,13 @@ function readTemperature() {
 const CiorbaGauge = GObject.registerClass(
 class CiorbaGauge extends PanelMenu.Button {
     _init() {
-        super._init(0.0, 'Ciorba temperature');
+        super._init(0.0, 'Temperatura ciorbei');
         this._label = new St.Label({text: 'Ciorbă …', y_align: Clutter.ActorAlign.CENTER, style_class: 'bors-gauge'});
         this.add_child(this._label);
 
         this._headline = new PopupMenu.PopupMenuItem('Se încălzește ciorba…', {reactive: false});
         this._headline.add_style_class_name('bors-title');
-        this._meaning = new PopupMenu.PopupMenuItem('Measuring…', {reactive: false});
+        this._meaning = new PopupMenu.PopupMenuItem('Se măsoară…', {reactive: false});
         this._details = new PopupMenu.PopupMenuItem('', {reactive: false});
         this.menu.addMenuItem(this._headline);
         this.menu.addMenuItem(this._meaning);
@@ -175,7 +175,7 @@ class CiorbaGauge extends PanelMenu.Button {
             }
         }
         this._label.text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
-        this._details.label.text = `CPU ${Math.round(cpu)}%` + (temp === null ? '' : ` · ${Math.round(temp)}°C`);
+        this._details.label.text = `Procesor ${Math.round(cpu)}%` + (temp === null ? '' : ` · ${Math.round(temp)}°C`);
     }
 
     destroy() {

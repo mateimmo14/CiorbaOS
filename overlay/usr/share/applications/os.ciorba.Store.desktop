@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Ciorba Store
-GenericName=Software
-Comment=Find, install and update apps. Served hot, zero snaps.
-Keywords=software;apps;store;install;packages;apt;flatpak;flathub;updates;ciorba;
+GenericName=Aplicații
+Comment=Caută, instalează și actualizează aplicații. Servite fierbinți, zero snap-uri.
+Keywords=software;apps;store;install;packages;apt;flatpak;flathub;updates;ciorba;aplicații;magazin;instalare;programe;actualizări;
 Exec=ciorba-store
 Icon=os.ciorba.Store
 Terminal=false

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Instalează CiorbaOS
+GenericName=Instalator de sistem
+Comment=Instalează CiorbaOS pe acest calculator
+Keywords=install;installer;calamares;setup;disk;ciorba;instalare;instalator;disc;
+Exec=ciorba-installer
+Icon=ciorba-installer
+Terminal=false
+Categories=System;
+StartupNotify=true

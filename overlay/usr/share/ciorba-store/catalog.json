@@ -1,77 +1,565 @@
 {
   "categories": [
-    {"id": "internet",  "name": "Internet",       "icon": "network-workgroup-symbolic",   "blurb": "Browse, chat, mail"},
-    {"id": "office",    "name": "Office",         "icon": "x-office-document-symbolic",   "blurb": "Documents, notes, accounts"},
-    {"id": "graphics",  "name": "Graphics",       "icon": "applications-graphics-symbolic","blurb": "Paint, photo, 3D"},
-    {"id": "media",     "name": "Audio & Video",  "icon": "applications-multimedia-symbolic","blurb": "Watch, listen, record"},
-    {"id": "games",     "name": "Games",          "icon": "applications-games-symbolic",  "blurb": "Dessert, basically"},
-    {"id": "dev",       "name": "Development",    "icon": "applications-engineering-symbolic","blurb": "Cook your own software"},
-    {"id": "system",    "name": "System",         "icon": "applications-system-symbolic", "blurb": "Kitchen maintenance"},
-    {"id": "utilities", "name": "Utilities",      "icon": "applications-utilities-symbolic","blurb": "Handy little spoons"}
+    {
+      "id": "internet",
+      "name": "Internet",
+      "icon": "network-workgroup-symbolic",
+      "blurb": "Navigare, discuții, e-mail"
+    },
+    {
+      "id": "office",
+      "name": "Birou",
+      "icon": "x-office-document-symbolic",
+      "blurb": "Documente, notițe, conturi"
+    },
+    {
+      "id": "graphics",
+      "name": "Grafică",
+      "icon": "applications-graphics-symbolic",
+      "blurb": "Desen, foto, 3D"
+    },
+    {
+      "id": "media",
+      "name": "Audio și video",
+      "icon": "applications-multimedia-symbolic",
+      "blurb": "Privește, ascultă, înregistrează"
+    },
+    {
+      "id": "games",
+      "name": "Jocuri",
+      "icon": "applications-games-symbolic",
+      "blurb": "Desertul, practic"
+    },
+    {
+      "id": "dev",
+      "name": "Dezvoltare",
+      "icon": "applications-engineering-symbolic",
+      "blurb": "Gătește-ți propriul software"
+    },
+    {
+      "id": "system",
+      "name": "Sistem",
+      "icon": "applications-system-symbolic",
+      "blurb": "Întreținerea bucătăriei"
+    },
+    {
+      "id": "utilities",
+      "name": "Utilitare",
+      "icon": "applications-utilities-symbolic",
+      "blurb": "Linguri mici și utile"
+    }
   ],
   "apps": [
-    {"id": "firefox",      "name": "Firefox",         "category": "internet", "source": "flatpak", "ref": "org.mozilla.firefox",        "icon": "firefox",        "summary": "The fast, private web browser from Mozilla.", "featured": true},
-    {"id": "chromium",     "name": "Chromium",        "category": "internet", "source": "flatpak", "ref": "org.chromium.Chromium",       "icon": "chromium",       "summary": "The open-source core of Chrome."},
-    {"id": "brave",        "name": "Brave",           "category": "internet", "source": "flatpak", "ref": "com.brave.Browser",           "icon": "brave-browser",  "summary": "A privacy-focused Chromium browser with a built-in ad blocker."},
-    {"id": "thunderbird",  "name": "Thunderbird",     "category": "internet", "source": "flatpak", "ref": "org.mozilla.Thunderbird",     "icon": "thunderbird",    "summary": "Email, calendar and contacts from Mozilla.", "featured": true},
-    {"id": "evolution",    "name": "Evolution",       "category": "internet", "source": "apt",     "ref": "evolution",                   "icon": "evolution",      "summary": "GNOME's mail, calendar and contacts suite."},
-    {"id": "telegram",     "name": "Telegram",        "category": "internet", "source": "flatpak", "ref": "org.telegram.desktop",        "icon": "telegram",       "summary": "Fast, secure messaging."},
-    {"id": "signal",       "name": "Signal",          "category": "internet", "source": "flatpak", "ref": "org.signal.Signal",           "icon": "signal-desktop", "summary": "Private messaging with end-to-end encryption."},
-    {"id": "discord",      "name": "Discord",         "category": "internet", "source": "flatpak", "ref": "com.discordapp.Discord",      "icon": "discord",        "summary": "Voice, video and text chat for communities."},
-    {"id": "transmission", "name": "Transmission",    "category": "internet", "source": "apt",     "ref": "transmission-gtk",            "icon": "transmission",   "summary": "A light BitTorrent client."},
-    {"id": "filezilla",    "name": "FileZilla",       "category": "internet", "source": "apt",     "ref": "filezilla",                   "icon": "filezilla",      "summary": "FTP and SFTP file transfers."},
-    {"id": "remmina",      "name": "Remmina",         "category": "internet", "source": "apt",     "ref": "remmina",                     "icon": "org.remmina.Remmina", "summary": "Remote desktop client (RDP, VNC, SSH)."},
-
-    {"id": "libreoffice",  "name": "LibreOffice",     "category": "office",   "source": "apt",     "ref": "libreoffice",                 "icon": "libreoffice-startcenter", "summary": "A complete office suite: writer, calc, impress and more.", "featured": true},
-    {"id": "onlyoffice",   "name": "ONLYOFFICE",      "category": "office",   "source": "flatpak", "ref": "org.onlyoffice.desktopeditors","icon": "onlyoffice-desktopeditors", "summary": "Office suite with great Microsoft Office file compatibility."},
-    {"id": "obsidian",     "name": "Obsidian",        "category": "office",   "source": "flatpak", "ref": "md.obsidian.Obsidian",        "icon": "obsidian",       "summary": "A knowledge base that works on local Markdown files."},
-    {"id": "keepassxc",    "name": "KeePassXC",       "category": "office",   "source": "apt",     "ref": "keepassxc",                   "icon": "keepassxc",      "summary": "A password manager that keeps your secrets in a local, encrypted vault."},
-    {"id": "gnucash",      "name": "GnuCash",         "category": "office",   "source": "apt",     "ref": "gnucash",                     "icon": "gnucash-icon",   "summary": "Personal and small business accounting."},
-
-    {"id": "gimp",         "name": "GIMP",            "category": "graphics", "source": "apt",     "ref": "gimp",                        "icon": "gimp",           "summary": "The classic image editor for photo retouching and composing.", "featured": true},
-    {"id": "inkscape",     "name": "Inkscape",        "category": "graphics", "source": "apt",     "ref": "inkscape",                    "icon": "org.inkscape.Inkscape", "summary": "Professional vector graphics."},
-    {"id": "krita",        "name": "Krita",           "category": "graphics", "source": "apt",     "ref": "krita",                       "icon": "krita",          "summary": "Digital painting built for artists."},
-    {"id": "blender",      "name": "Blender",         "category": "graphics", "source": "apt",     "ref": "blender",                     "icon": "blender",        "summary": "3D modelling, animation and rendering."},
-    {"id": "darktable",    "name": "darktable",       "category": "graphics", "source": "apt",     "ref": "darktable",                   "icon": "darktable",      "summary": "Develop and manage RAW photos."},
-
-    {"id": "vlc",          "name": "VLC",             "category": "media",    "source": "apt",     "ref": "vlc",                         "icon": "vlc",            "summary": "Plays absolutely everything.", "featured": true},
-    {"id": "obs",          "name": "OBS Studio",      "category": "media",    "source": "apt",     "ref": "obs-studio",                  "icon": "com.obsproject.Studio", "summary": "Record and live-stream your screen."},
-    {"id": "audacity",     "name": "Audacity",        "category": "media",    "source": "apt",     "ref": "audacity",                    "icon": "audacity",       "summary": "Record and edit audio."},
-    {"id": "kdenlive",     "name": "Kdenlive",        "category": "media",    "source": "flatpak", "ref": "org.kde.kdenlive",            "icon": "kdenlive",       "summary": "A powerful non-linear video editor."},
-    {"id": "handbrake",    "name": "HandBrake",       "category": "media",    "source": "apt",     "ref": "handbrake",                   "icon": "fr.handbrake.ghb","summary": "Convert video from nearly any format."},
-    {"id": "spotify",      "name": "Spotify",         "category": "media",    "source": "flatpak", "ref": "com.spotify.Client",          "icon": "spotify-client", "summary": "Music streaming."},
-    {"id": "rhythmbox",    "name": "Rhythmbox",       "category": "media",    "source": "apt",     "ref": "rhythmbox",                   "icon": "org.gnome.Rhythmbox3", "summary": "Play and organise your music library."},
-
-    {"id": "steam",        "name": "Steam",           "category": "games",    "source": "flatpak", "ref": "com.valvesoftware.Steam",     "icon": "steam",          "summary": "Valve's game store and launcher.", "featured": true},
-    {"id": "lutris",       "name": "Lutris",          "category": "games",    "source": "flatpak", "ref": "net.lutris.Lutris",           "icon": "net.lutris.Lutris","summary": "One launcher for all your games, native and Windows."},
-    {"id": "prism",        "name": "Prism Launcher",  "category": "games",    "source": "flatpak", "ref": "org.prismlauncher.PrismLauncher","icon": "org.prismlauncher.PrismLauncher","summary": "Manage many Minecraft instances."},
-    {"id": "supertuxkart", "name": "SuperTuxKart",    "category": "games",    "source": "apt",     "ref": "supertuxkart",                "icon": "supertuxkart",   "summary": "A free 3D kart racing game."},
-    {"id": "0ad",          "name": "0 A.D.",          "category": "games",    "source": "apt",     "ref": "0ad",                         "icon": "0ad",            "summary": "Historical real-time strategy."},
-    {"id": "wesnoth",      "name": "Battle for Wesnoth","category": "games",  "source": "apt",     "ref": "wesnoth",                     "icon": "wesnoth-icon",   "summary": "Turn-based fantasy strategy."},
-    {"id": "gnome-chess",  "name": "Chess",           "category": "games",    "source": "apt",     "ref": "gnome-chess",                 "icon": "org.gnome.Chess","summary": "Play against the computer or a friend."},
-
-    {"id": "vscode",       "name": "Visual Studio Code","category": "dev",    "source": "flatpak", "ref": "com.visualstudio.code",       "icon": "com.visualstudio.code","summary": "The popular code editor from Microsoft.", "featured": true},
-    {"id": "builder",      "name": "GNOME Builder",   "category": "dev",      "source": "flatpak", "ref": "org.gnome.Builder",           "icon": "org.gnome.Builder","summary": "An IDE made for GNOME."},
-    {"id": "build-essential","name": "Build tools",   "category": "dev",      "source": "apt",     "ref": "build-essential",             "icon": "applications-engineering","summary": "gcc, g++, make and friends: the basic cookware for C/C++."},
-    {"id": "docker",       "name": "Docker",          "category": "dev",      "source": "apt",     "ref": "docker.io",                   "icon": "docker",         "summary": "Containers, as many as you like."},
-    {"id": "nodejs",       "name": "Node.js + npm",   "category": "dev",      "source": "apt",     "ref": "nodejs",                      "icon": "nodejs",         "summary": "JavaScript runtime."},
-    {"id": "jdk",          "name": "Java (OpenJDK)",  "category": "dev",      "source": "apt",     "ref": "default-jdk",                 "icon": "java",           "summary": "Java development kit."},
-    {"id": "golang",       "name": "Go",              "category": "dev",      "source": "apt",     "ref": "golang-go",                   "icon": "go",             "summary": "The Go programming language."},
-    {"id": "neovim",       "name": "Neovim",          "category": "dev",      "source": "apt",     "ref": "neovim",                      "icon": "nvim",           "summary": "Hyperextensible Vim-based editor."},
-
-    {"id": "gparted",      "name": "GParted",         "category": "system",   "source": "apt",     "ref": "gparted",                     "icon": "gparted",        "summary": "Resize, move and format disk partitions."},
-    {"id": "timeshift",    "name": "Timeshift",       "category": "system",   "source": "apt",     "ref": "timeshift",                   "icon": "timeshift",      "summary": "System restore points: undo a bad update."},
-    {"id": "bleachbit",    "name": "BleachBit",       "category": "system",   "source": "apt",     "ref": "bleachbit",                   "icon": "bleachbit",      "summary": "Free up disk space and clean caches."},
-    {"id": "gufw",         "name": "Firewall (Gufw)", "category": "system",   "source": "apt",     "ref": "gufw",                        "icon": "gufw",           "summary": "A friendly firewall front-end."},
-    {"id": "cups",         "name": "Printing support","category": "system",   "source": "apt",     "ref": "cups",                        "icon": "printer",        "summary": "Printer drivers and the print system (not preinstalled to keep the image light)."},
-    {"id": "synaptic",     "name": "Synaptic",        "category": "system",   "source": "apt",     "ref": "synaptic",                    "icon": "synaptic",       "summary": "The classic apt package manager, for tinkerers."},
-    {"id": "btop",         "name": "btop",            "category": "system",   "source": "apt",     "ref": "btop",                        "icon": "utilities-system-monitor","summary": "A beautiful resource monitor for the terminal."},
-
-    {"id": "flatseal",     "name": "Flatseal",        "category": "utilities","source": "flatpak", "ref": "com.github.tchx84.Flatseal",  "icon": "com.github.tchx84.Flatseal","summary": "Review and change Flatpak app permissions."},
-    {"id": "bottles",      "name": "Bottles",         "category": "utilities","source": "flatpak", "ref": "com.usebottles.bottles",      "icon": "com.usebottles.bottles","summary": "Run Windows software in tidy little bottles."},
-    {"id": "gnome-calendar","name": "Calendar",       "category": "utilities","source": "apt",     "ref": "gnome-calendar",              "icon": "org.gnome.Calendar","summary": "A simple calendar for GNOME."},
-    {"id": "gnome-weather","name": "Weather",         "category": "utilities","source": "apt",     "ref": "gnome-weather",               "icon": "org.gnome.Weather","summary": "Check if soup weather is coming."},
-    {"id": "gnome-sound-recorder","name": "Sound Recorder","category": "utilities","source": "apt","ref": "gnome-sound-recorder",       "icon": "org.gnome.SoundRecorder","summary": "A simple voice recorder."},
-    {"id": "simple-scan",  "name": "Document Scanner","category": "utilities","source": "apt",     "ref": "simple-scan",                 "icon": "org.gnome.SimpleScan","summary": "Scan documents and photos."}
+    {
+      "id": "firefox",
+      "name": "Firefox",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "org.mozilla.firefox",
+      "icon": "firefox",
+      "summary": "Browserul rapid și privat de la Mozilla.",
+      "featured": true
+    },
+    {
+      "id": "chromium",
+      "name": "Chromium",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "org.chromium.Chromium",
+      "icon": "chromium",
+      "summary": "Nucleul open-source al Chrome."
+    },
+    {
+      "id": "brave",
+      "name": "Brave",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "com.brave.Browser",
+      "icon": "brave-browser",
+      "summary": "Browser Chromium axat pe confidențialitate, cu blocare de reclame."
+    },
+    {
+      "id": "thunderbird",
+      "name": "Thunderbird",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "org.mozilla.Thunderbird",
+      "icon": "thunderbird",
+      "summary": "E-mail, calendar și contacte de la Mozilla.",
+      "featured": true
+    },
+    {
+      "id": "evolution",
+      "name": "Evolution",
+      "category": "internet",
+      "source": "apt",
+      "ref": "evolution",
+      "icon": "evolution",
+      "summary": "Suita GNOME pentru e-mail, calendar și contacte."
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "org.telegram.desktop",
+      "icon": "telegram",
+      "summary": "Mesagerie rapidă și sigură."
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "org.signal.Signal",
+      "icon": "signal-desktop",
+      "summary": "Mesagerie privată, cu criptare integrală."
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "category": "internet",
+      "source": "flatpak",
+      "ref": "com.discordapp.Discord",
+      "icon": "discord",
+      "summary": "Chat vocal, video și text pentru comunități."
+    },
+    {
+      "id": "transmission",
+      "name": "Transmission",
+      "category": "internet",
+      "source": "apt",
+      "ref": "transmission-gtk",
+      "icon": "transmission",
+      "summary": "Un client BitTorrent ușor."
+    },
+    {
+      "id": "filezilla",
+      "name": "FileZilla",
+      "category": "internet",
+      "source": "apt",
+      "ref": "filezilla",
+      "icon": "filezilla",
+      "summary": "Transferuri de fișiere prin FTP și SFTP."
+    },
+    {
+      "id": "remmina",
+      "name": "Remmina",
+      "category": "internet",
+      "source": "apt",
+      "ref": "remmina",
+      "icon": "org.remmina.Remmina",
+      "summary": "Client pentru desktop la distanță (RDP, VNC, SSH)."
+    },
+    {
+      "id": "libreoffice",
+      "name": "LibreOffice",
+      "category": "office",
+      "source": "apt",
+      "ref": "libreoffice",
+      "icon": "libreoffice-startcenter",
+      "summary": "O suită de birou completă: text, calcul tabelar, prezentări și multe altele.",
+      "featured": true
+    },
+    {
+      "id": "onlyoffice",
+      "name": "ONLYOFFICE",
+      "category": "office",
+      "source": "flatpak",
+      "ref": "org.onlyoffice.desktopeditors",
+      "icon": "onlyoffice-desktopeditors",
+      "summary": "Suită de birou cu compatibilitate foarte bună cu fișierele Microsoft Office."
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "office",
+      "source": "flatpak",
+      "ref": "md.obsidian.Obsidian",
+      "icon": "obsidian",
+      "summary": "O bază de cunoștințe construită pe fișiere Markdown locale."
+    },
+    {
+      "id": "keepassxc",
+      "name": "KeePassXC",
+      "category": "office",
+      "source": "apt",
+      "ref": "keepassxc",
+      "icon": "keepassxc",
+      "summary": "Manager de parole care îți păstrează secretele într-un seif local, criptat."
+    },
+    {
+      "id": "gnucash",
+      "name": "GnuCash",
+      "category": "office",
+      "source": "apt",
+      "ref": "gnucash",
+      "icon": "gnucash-icon",
+      "summary": "Contabilitate personală și pentru firme mici."
+    },
+    {
+      "id": "gimp",
+      "name": "GIMP",
+      "category": "graphics",
+      "source": "apt",
+      "ref": "gimp",
+      "icon": "gimp",
+      "summary": "Editorul de imagini clasic pentru retușare și compoziții foto.",
+      "featured": true
+    },
+    {
+      "id": "inkscape",
+      "name": "Inkscape",
+      "category": "graphics",
+      "source": "apt",
+      "ref": "inkscape",
+      "icon": "org.inkscape.Inkscape",
+      "summary": "Grafică vectorială profesională."
+    },
+    {
+      "id": "krita",
+      "name": "Krita",
+      "category": "graphics",
+      "source": "apt",
+      "ref": "krita",
+      "icon": "krita",
+      "summary": "Pictură digitală făcută pentru artiști."
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "category": "graphics",
+      "source": "apt",
+      "ref": "blender",
+      "icon": "blender",
+      "summary": "Modelare 3D, animație și randare."
+    },
+    {
+      "id": "darktable",
+      "name": "darktable",
+      "category": "graphics",
+      "source": "apt",
+      "ref": "darktable",
+      "icon": "darktable",
+      "summary": "Developează și gestionează fotografii RAW."
+    },
+    {
+      "id": "vlc",
+      "name": "VLC",
+      "category": "media",
+      "source": "apt",
+      "ref": "vlc",
+      "icon": "vlc",
+      "summary": "Redă absolut orice.",
+      "featured": true
+    },
+    {
+      "id": "obs",
+      "name": "OBS Studio",
+      "category": "media",
+      "source": "apt",
+      "ref": "obs-studio",
+      "icon": "com.obsproject.Studio",
+      "summary": "Înregistrează și transmite live ecranul."
+    },
+    {
+      "id": "audacity",
+      "name": "Audacity",
+      "category": "media",
+      "source": "apt",
+      "ref": "audacity",
+      "icon": "audacity",
+      "summary": "Înregistrează și editează sunet."
+    },
+    {
+      "id": "kdenlive",
+      "name": "Kdenlive",
+      "category": "media",
+      "source": "flatpak",
+      "ref": "org.kde.kdenlive",
+      "icon": "kdenlive",
+      "summary": "Un editor video non-liniar puternic."
+    },
+    {
+      "id": "handbrake",
+      "name": "HandBrake",
+      "category": "media",
+      "source": "apt",
+      "ref": "handbrake",
+      "icon": "fr.handbrake.ghb",
+      "summary": "Convertește video din aproape orice format."
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "category": "media",
+      "source": "flatpak",
+      "ref": "com.spotify.Client",
+      "icon": "spotify-client",
+      "summary": "Muzică în flux continuu."
+    },
+    {
+      "id": "rhythmbox",
+      "name": "Rhythmbox",
+      "category": "media",
+      "source": "apt",
+      "ref": "rhythmbox",
+      "icon": "org.gnome.Rhythmbox3",
+      "summary": "Redă și organizează-ți colecția de muzică."
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "category": "games",
+      "source": "flatpak",
+      "ref": "com.valvesoftware.Steam",
+      "icon": "steam",
+      "summary": "Magazinul și lansatorul de jocuri de la Valve.",
+      "featured": true
+    },
+    {
+      "id": "lutris",
+      "name": "Lutris",
+      "category": "games",
+      "source": "flatpak",
+      "ref": "net.lutris.Lutris",
+      "icon": "net.lutris.Lutris",
+      "summary": "Un singur lansator pentru toate jocurile, native și Windows."
+    },
+    {
+      "id": "prism",
+      "name": "Prism Launcher",
+      "category": "games",
+      "source": "flatpak",
+      "ref": "org.prismlauncher.PrismLauncher",
+      "icon": "org.prismlauncher.PrismLauncher",
+      "summary": "Gestionează mai multe instanțe de Minecraft."
+    },
+    {
+      "id": "supertuxkart",
+      "name": "SuperTuxKart",
+      "category": "games",
+      "source": "apt",
+      "ref": "supertuxkart",
+      "icon": "supertuxkart",
+      "summary": "Un joc 3D gratuit de curse cu karturi."
+    },
+    {
+      "id": "0ad",
+      "name": "0 A.D.",
+      "category": "games",
+      "source": "apt",
+      "ref": "0ad",
+      "icon": "0ad",
+      "summary": "Strategie istorică în timp real."
+    },
+    {
+      "id": "wesnoth",
+      "name": "Battle for Wesnoth",
+      "category": "games",
+      "source": "apt",
+      "ref": "wesnoth",
+      "icon": "wesnoth-icon",
+      "summary": "Strategie fantasy pe ture."
+    },
+    {
+      "id": "gnome-chess",
+      "name": "Șah",
+      "category": "games",
+      "source": "apt",
+      "ref": "gnome-chess",
+      "icon": "org.gnome.Chess",
+      "summary": "Joacă șah împotriva calculatorului sau a unui prieten."
+    },
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "category": "dev",
+      "source": "flatpak",
+      "ref": "com.visualstudio.code",
+      "icon": "com.visualstudio.code",
+      "summary": "Popularul editor de cod de la Microsoft.",
+      "featured": true
+    },
+    {
+      "id": "builder",
+      "name": "GNOME Builder",
+      "category": "dev",
+      "source": "flatpak",
+      "ref": "org.gnome.Builder",
+      "icon": "org.gnome.Builder",
+      "summary": "Un mediu de dezvoltare (IDE) făcut pentru GNOME."
+    },
+    {
+      "id": "build-essential",
+      "name": "Instrumente de compilare",
+      "category": "dev",
+      "source": "apt",
+      "ref": "build-essential",
+      "icon": "applications-engineering",
+      "summary": "gcc, g++, make și restul: ustensilele de bază pentru C/C++."
+    },
+    {
+      "id": "docker",
+      "name": "Docker",
+      "category": "dev",
+      "source": "apt",
+      "ref": "docker.io",
+      "icon": "docker",
+      "summary": "Containere, câte vrei."
+    },
+    {
+      "id": "nodejs",
+      "name": "Node.js + npm",
+      "category": "dev",
+      "source": "apt",
+      "ref": "nodejs",
+      "icon": "nodejs",
+      "summary": "Mediu de execuție JavaScript."
+    },
+    {
+      "id": "jdk",
+      "name": "Java (OpenJDK)",
+      "category": "dev",
+      "source": "apt",
+      "ref": "default-jdk",
+      "icon": "java",
+      "summary": "Kitul de dezvoltare Java."
+    },
+    {
+      "id": "golang",
+      "name": "Go",
+      "category": "dev",
+      "source": "apt",
+      "ref": "golang-go",
+      "icon": "go",
+      "summary": "Limbajul de programare Go."
+    },
+    {
+      "id": "neovim",
+      "name": "Neovim",
+      "category": "dev",
+      "source": "apt",
+      "ref": "neovim",
+      "icon": "nvim",
+      "summary": "Editor extensibil, bazat pe Vim."
+    },
+    {
+      "id": "gparted",
+      "name": "GParted",
+      "category": "system",
+      "source": "apt",
+      "ref": "gparted",
+      "icon": "gparted",
+      "summary": "Redimensionează, mută și formatează partiții de disc."
+    },
+    {
+      "id": "timeshift",
+      "name": "Timeshift",
+      "category": "system",
+      "source": "apt",
+      "ref": "timeshift",
+      "icon": "timeshift",
+      "summary": "Puncte de restaurare a sistemului: anulează o actualizare stricată."
+    },
+    {
+      "id": "bleachbit",
+      "name": "BleachBit",
+      "category": "system",
+      "source": "apt",
+      "ref": "bleachbit",
+      "icon": "bleachbit",
+      "summary": "Eliberează spațiu pe disc și curăță cache-ul."
+    },
+    {
+      "id": "gufw",
+      "name": "Paravan de protecție (Gufw)",
+      "category": "system",
+      "source": "apt",
+      "ref": "gufw",
+      "icon": "gufw",
+      "summary": "O interfață prietenoasă pentru paravanul de protecție (firewall)."
+    },
+    {
+      "id": "cups",
+      "name": "Suport pentru imprimare",
+      "category": "system",
+      "source": "apt",
+      "ref": "cups",
+      "icon": "printer",
+      "summary": "Drivere de imprimantă și sistemul de imprimare (nu e preinstalat, ca să păstrăm imaginea ușoară)."
+    },
+    {
+      "id": "synaptic",
+      "name": "Synaptic",
+      "category": "system",
+      "source": "apt",
+      "ref": "synaptic",
+      "icon": "synaptic",
+      "summary": "Managerul clasic de pachete apt, pentru pasionați."
+    },
+    {
+      "id": "btop",
+      "name": "btop",
+      "category": "system",
+      "source": "apt",
+      "ref": "btop",
+      "icon": "utilities-system-monitor",
+      "summary": "Un monitor de resurse frumos, pentru terminal."
+    },
+    {
+      "id": "flatseal",
+      "name": "Flatseal",
+      "category": "utilities",
+      "source": "flatpak",
+      "ref": "com.github.tchx84.Flatseal",
+      "icon": "com.github.tchx84.Flatseal",
+      "summary": "Verifică și modifică permisiunile aplicațiilor Flatpak."
+    },
+    {
+      "id": "bottles",
+      "name": "Bottles",
+      "category": "utilities",
+      "source": "flatpak",
+      "ref": "com.usebottles.bottles",
+      "icon": "com.usebottles.bottles",
+      "summary": "Rulează programe Windows în sticluțe ordonate."
+    },
+    {
+      "id": "gnome-calendar",
+      "name": "Calendar",
+      "category": "utilities",
+      "source": "apt",
+      "ref": "gnome-calendar",
+      "icon": "org.gnome.Calendar",
+      "summary": "Un calendar simplu pentru GNOME."
+    },
+    {
+      "id": "gnome-weather",
+      "name": "Meteo",
+      "category": "utilities",
+      "source": "apt",
+      "ref": "gnome-weather",
+      "icon": "org.gnome.Weather",
+      "summary": "Vezi dacă vine vreme de ciorbă."
+    },
+    {
+      "id": "gnome-sound-recorder",
+      "name": "Reportofon",
+      "category": "utilities",
+      "source": "apt",
+      "ref": "gnome-sound-recorder",
+      "icon": "org.gnome.SoundRecorder",
+      "summary": "Un reportofon simplu."
+    },
+    {
+      "id": "simple-scan",
+      "name": "Scaner de documente",
+      "category": "utilities",
+      "source": "apt",
+      "ref": "simple-scan",
+      "icon": "org.gnome.SimpleScan",
+      "summary": "Scanează documente și fotografii."
+    }
   ]
 }

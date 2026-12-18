@@ -5,8 +5,8 @@
   <vendor>CiorbaOS</vendor>
   <vendor_url>https://github.com/mateimmo14/CiorbaOS</vendor_url>
   <action id="os.ciorba.store.manage">
-    <description>Install, remove and update software</description>
-    <message>Authentication is required to change the software on this computer</message>
+    <description>Instalează, elimină și actualizează aplicații</description>
+    <message>Este nevoie de autentificare pentru a schimba aplicațiile de pe acest calculator</message>
     <icon_name>os.ciorba.Store</icon_name>
     <defaults>
       <allow_any>no</allow_any>

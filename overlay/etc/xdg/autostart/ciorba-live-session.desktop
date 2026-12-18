@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=CiorbaOS live session setup
+Exec=/usr/lib/ciorba/live-session.sh
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

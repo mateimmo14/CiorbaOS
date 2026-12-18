@@ -53,13 +53,13 @@ def ensure_flathub():
                              capture_output=True, text=True).stdout.split()
         if "flathub" in out:
             return 0
-    say("Adding the Flathub shelf to the pantry...")
+    say("Adaug raftul Flathub în cămară...")
     return run(["flatpak", "remote-add", "--if-not-exists", "--system", "flathub", FLATHUB_URL])
 
 
 def main(argv):
     if os.geteuid() != 0:
-        say("This helper must run as root (it is started by pkexec).")
+        say("Acest ajutor trebuie rulat ca root (este pornit prin pkexec).")
         return 126
     if not argv:
         say(__doc__)
@@ -69,14 +69,14 @@ def main(argv):
     needs_arg = {"apt-install", "apt-remove", "flatpak-install", "flatpak-remove"}
     if cmd in needs_arg:
         if len(args) != 1:
-            say(f"{cmd} needs exactly one argument")
+            say(f"{cmd} are nevoie de exact un argument")
             return 2
         pattern = APT_NAME if cmd.startswith("apt") else FLATPAK_ID
         if not pattern.match(args[0]):
-            say(f"Refusing suspicious name: {args[0]!r}")
+            say(f"Refuz un nume suspect: {args[0]!r}")
             return 2
     elif args:
-        say(f"{cmd} takes no arguments")
+        say(f"{cmd} nu primește argumente")
         return 2
 
     if cmd == "apt-update":

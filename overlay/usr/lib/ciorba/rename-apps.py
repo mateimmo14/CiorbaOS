@@ -18,21 +18,21 @@ DST = "/usr/local/share/applications"
 
 # desktop file : (Name, GenericName, extra keywords)
 RENAMES = {
-    "org.gnome.Nautilus.desktop":      ("Cămara", "Files", "files;folders;file manager;nautilus;pantry"),
-    "org.gnome.Terminal.desktop":      ("Oala", "Terminal", "terminal;shell;console;command line;pot"),
-    "org.gnome.TextEditor.desktop":    ("Lingura", "Text Editor", "text;editor;notepad;spoon"),
-    "org.gnome.Settings.desktop":      ("Condimente", "Settings", "settings;preferences;control center;config;seasoning"),
-    "org.gnome.SystemMonitor.desktop": ("Cuptor", "System Monitor", "task manager;processes;cpu;memory;oven"),
-    "org.gnome.Epiphany.desktop":      ("Gustă", "Web Browser", "web;browser;internet;epiphany;taste"),
-    "org.gnome.Calculator.desktop":    ("Abac", "Calculator", "calculator;math;abacus"),
-    "org.gnome.Evince.desktop":        ("Rețetar", "Document Viewer", "pdf;documents;reader;evince;recipe book"),
-    "org.gnome.eog.desktop":           ("Vitrina", "Image Viewer", "images;photos;pictures;viewer;eog;display cabinet"),
-    "org.gnome.DiskUtility.desktop":   ("Frigider", "Disks", "disks;partitions;drives;usb;format;fridge"),
-    "org.gnome.FileRoller.desktop":    ("Borcan", "Archive Manager", "zip;tar;archive;compress;extract;jar"),
-    "org.gnome.Totem.desktop":         ("Televizorul", "Videos", "video;movies;player;media;totem;television"),
-    "org.gnome.tweaks.desktop":        ("Mirodenii", "Tweaks", "tweaks;customize;appearance;fonts;spices"),
-    "kitty.desktop":                   ("Oala Deluxe", "Terminal (shows images)", "terminal;kitty;images;gpu;shell;pot"),
-    "org.gnome.Logs.desktop":          ("Caiet de Bucătărie", "Logs", "logs;journal;system log;diagnostics"),
+    "org.gnome.Nautilus.desktop":      ("Cămara", "Fișiere", "files;folders;file manager;nautilus;pantry;fișiere;foldere;dosare;manager de fișiere"),
+    "org.gnome.Terminal.desktop":      ("Oala", "Terminal", "terminal;shell;console;command line;pot;consolă;linie de comandă"),
+    "org.gnome.TextEditor.desktop":    ("Lingura", "Editor de text", "text;editor;notepad;spoon;notițe;scris"),
+    "org.gnome.Settings.desktop":      ("Condimente", "Setări", "settings;preferences;control center;config;seasoning;setări;preferințe;configurare"),
+    "org.gnome.SystemMonitor.desktop": ("Cuptor", "Monitor de sistem", "task manager;processes;cpu;memory;oven;procese;procesor;memorie;temperatură"),
+    "org.gnome.Epiphany.desktop":      ("Gustă", "Browser web", "web;browser;internet;epiphany;taste;navigator;navigare"),
+    "org.gnome.Calculator.desktop":    ("Abac", "Calculator", "calculator;math;abacus;calcule;matematică"),
+    "org.gnome.Evince.desktop":        ("Rețetar", "Vizualizator de documente", "pdf;documents;reader;evince;recipe book;documente;citire"),
+    "org.gnome.eog.desktop":           ("Vitrina", "Vizualizator de imagini", "images;photos;pictures;viewer;eog;display cabinet;imagini;fotografii;poze"),
+    "org.gnome.DiskUtility.desktop":   ("Frigider", "Discuri", "disks;partitions;drives;usb;format;fridge;discuri;partiții;formatare"),
+    "org.gnome.FileRoller.desktop":    ("Borcan", "Manager de arhive", "zip;tar;archive;compress;extract;jar;arhive;comprimare;extragere"),
+    "org.gnome.Totem.desktop":         ("Televizorul", "Videoclipuri", "video;movies;player;media;totem;television;filme;redare"),
+    "org.gnome.tweaks.desktop":        ("Mirodenii", "Ajustări", "tweaks;customize;appearance;fonts;spices;ajustări;personalizare;aspect;fonturi"),
+    "kitty.desktop":                   ("Oala Deluxe", "Terminal (afișează imagini)", "terminal;kitty;images;gpu;shell;pot;imagini"),
+    "org.gnome.Logs.desktop":          ("Caiet de Bucătărie", "Jurnale", "logs;journal;system log;diagnostics;jurnale;diagnosticare"),
 }
 
 GROUP = re.compile(r"^\[(.+)\]\s*$")

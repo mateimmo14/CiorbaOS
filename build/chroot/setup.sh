@@ -50,7 +50,8 @@ ls /usr/local/share/applications/   # renamed apps (Cămara, Oala, ...)
 say "locales"
 sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ro_RO.UTF-8 UTF-8\)/\1/' /etc/locale.gen
 locale-gen
-update-locale LANG=en_US.UTF-8
+# Romanian by default (the whole GUI is Romanian); en_US stays generated for people who switch.
+update-locale LANG=ro_RO.UTF-8 LANGUAGE=ro:en
 echo "Etc/UTC" > /etc/timezone
 ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
 
