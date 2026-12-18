@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CiorbaOS — Sistem de operare cu gust de acasă</title>
+<meta name="description" content="CiorbaOS 0.4 „Cimbru” este un sistem de operare românesc bazat pe Ubuntu 24.04 LTS, cu Bors Desktop, Ciorba Store (apt + Flathub, fără snaps) și totul pregătit din prima. Disponibil pentru amd64 și arm64.">
+<meta name="theme-color" content="#2B1810" id="meta-theme-color">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="CiorbaOS — Sistem de operare cu gust de acasă">
+<meta property="og:description" content="Îți face atât de poftă, încât te oprești din muncă. Ubuntu 24.04 LTS cu Bors Desktop, Ciorba Store și totul în română.">
+<meta property="og:image" content="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/desktop.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232B1810'/%3E%3Cpath d='M23 19c-2-3 2-5 0-8M32 17c-2-3 2-5 0-8M41 19c-2-3 2-5 0-8' fill='none' stroke='%23F2C14E' stroke-width='2.6' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M10 28c0 15 9 24 22 24s22-9 22-24z' fill='%23FFF4DE'/%3E%3Cpath d='M13.5 34h37v6h-37z' fill='%23E2552B'/%3E%3Cpath d='M22 37l3-3 3 3-3 3zm10 0l3-3 3 3-3 3zm10 0l3-3 3 3-3 3z' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='22' ry='6.5' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='18.5' ry='4.3' fill='%23E2552B'/%3E%3Cellipse cx='35' cy='27.5' rx='3.4' ry='1.5' fill='%235B9A3C'/%3E%3Ccircle cx='25' cy='28' r='1.8' fill='%23F2C14E'/%3E%3Crect x='22' y='51' width='20' height='4' rx='2' fill='%23E6CFA3'/%3E%3C/svg%3E">
+<script>
+(function () {
+var theme = 'dark';
+try {
+var saved = localStorage.getItem('ciorbaos-theme');
+if (saved === 'light' || saved === 'dark') {
+theme = saved;
+} else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+theme = 'light';
+}
+} catch (e) {}
+document.documentElement.dataset.theme = theme;
+var meta = document.getElementById('meta-theme-color');
+if (meta) meta.setAttribute('content', theme === 'light' ? '#FFF4DE' : '#2B1810');
+})();
+</script>
+<style>
+:root{--tomato:#E2552B;--paprika:#B8321E;--paprika-deep:#9C2615;--btn-primary-bg:#C43A1B;--broth:#2B1810;--broth-2:#4A2418;--smantana:#FFF4DE;--smantana-soft:#F6E6C6;--parsley:#5B9A3C;--lemon:#F2C14E;--carrot:#F08A24;--hero-gradient:linear-gradient(120deg,#F0703F,#E2552B,#B8321E);--font-sans:"Ubuntu Sans","Ubuntu","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,"Cascadia Mono","Ubuntu Mono","SFMono-Regular",Menlo,Consolas,monospace;--radius-ctrl:10px;--radius-card:20px;--radius-hero:26px;--max-w:1120px;color-scheme:dark;--bg:#2B1810;--bg-elev:#391E14;--header-bg:rgba(43,24,16,0.92);--card:#4A2418;--card-hover:#562A1C;--code-bg:#1F110B;--stage-bg:#23130C;--text:#FFF4DE;--text-muted:#E4CEB0;--accent-text:#FF8A65;--success-text:#86CC63;--success-bg:rgba(91,154,60,0.22);--highlight-text:#F2C14E;--border:rgba(255,244,222,0.14);--border-strong:rgba(255,244,222,0.30);--shadow:rgba(24,11,6,0.48);--focus-ring:#F2C14E;--folk-bg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%232B1810'/%3E%3Crect y='0' width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E")}
+html[data-theme="light"]{color-scheme:light;--bg:#FFF4DE;--bg-elev:#F8EBD0;--header-bg:rgba(255,244,222,0.94);--card:#F6E6C6;--card-hover:#EFE0BE;--code-bg:#EFE0C0;--stage-bg:#E9D7B2;--text:#2B1810;--text-muted:#5C3323;--accent-text:#B8321E;--success-text:#2E5F19;--success-bg:rgba(91,154,60,0.18);--highlight-text:#964B08;--border:rgba(74,36,24,0.16);--border-strong:rgba(74,36,24,0.34);--shadow:rgba(74,36,24,0.14);--focus-ring:#B8321E;--folk-bg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%23F3E2BF'/%3E%3Crect y='0' width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E")}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font-sans);font-size:1rem;line-height:1.6;background-color:var(--bg);color:var(--text);overflow-x:hidden;transition:background-color 150ms ease,color 150ms ease}
+img,svg{max-width:100%}
+a{color:var(--accent-text);text-decoration-thickness:1.5px;text-underline-offset:3px}
+a:hover{color:var(--highlight-text)}
+:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip-link{position:fixed;top:12px;left:12px;z-index:100;padding:10px 16px;border-radius:var(--radius-ctrl);background:var(--btn-primary-bg);color:var(--smantana);font-weight:700;text-decoration:none;transform:translateY(-160%);transition:transform 150ms ease}
+.skip-link:focus{transform:translateY(0)}
+.container{width:100%;max-width:var(--max-w);margin:0 auto;padding-inline:16px}
+.site-header{position:sticky;top:0;z-index:40;background-color:var(--header-bg);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:62px;padding-block:8px}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;white-space:nowrap;flex-shrink:0}
+.brand:hover{color:var(--accent-text)}
+.brand svg{width:28px;height:28px;flex-shrink:0}
+.site-nav{display:none;align-items:center;gap:6px}
+.site-nav a{color:var(--text-muted);text-decoration:none;font-weight:600;font-size:0.9375rem;padding:8px 12px;border-radius:var(--radius-ctrl);transition:background-color 150ms ease,color 150ms ease}
+.site-nav a:hover{background-color:var(--card);color:var(--text)}
+.header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:var(--radius-ctrl);border:1px solid transparent;font-family:inherit;font-size:0.95rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,transform 150ms ease}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background-color:var(--btn-primary-bg);border-color:var(--tomato);color:var(--smantana)}
+.btn-primary:hover{background-color:var(--paprika);color:var(--smantana)}
+.btn-primary:active{background-color:var(--paprika-deep)}
+.btn-secondary{background-color:var(--bg-elev);border-color:var(--border-strong);color:var(--text)}
+.btn-secondary:hover{background-color:var(--card-hover);border-color:var(--tomato);color:var(--text)}
+.btn-compact{min-height:38px;padding:7px 12px;font-size:0.85rem;white-space:nowrap}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:38px;padding:7px 9px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--card);color:var(--text);font-family:inherit;font-size:0.83rem;font-weight:700;line-height:1.1;white-space:nowrap;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}
+.theme-toggle:hover{background-color:var(--card-hover);border-color:var(--tomato)}
+.theme-toggle svg{width:16px;height:16px;flex-shrink:0}
+.theme-label-short{display:none}
+.theme-label-full{display:none}
+main{padding-bottom:12px}
+.section{padding-block:44px;scroll-margin-top:74px}
+.section-head{margin-bottom:24px;max-width:70ch}
+.section-head h2{margin:0 0 8px;font-size:clamp(1.6rem,3.2vw,2.2rem);font-weight:800;line-height:1.2;letter-spacing:-0.02em;color:var(--text)}
+.section-head p{margin:0;color:var(--text-muted);font-size:1.02rem}
+.folk-divider{width:100%;height:18px;background-image:var(--folk-bg);background-repeat:repeat-x;background-position:center;opacity:0.94}
+.hero-section{padding-top:20px;padding-bottom:36px}
+.hero-banner{position:relative;overflow:hidden;border-radius:var(--radius-card);background-color:var(--broth);background-image:linear-gradient(125deg,rgba(43,24,16,0.90) 0%,rgba(43,24,16,0.78) 54%,rgba(184,50,30,0.42) 100%),url("https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/assets/wallpaper-dark.png");background-size:cover;background-position:center;border:1px solid rgba(255,244,222,0.16);box-shadow:0 18px 42px -18px var(--shadow);padding:36px 22px 32px;color:var(--smantana)}
+.hero-banner::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background-image:var(--hero-gradient)}
+.hero-content{position:relative;z-index:1;max-width:680px}
+.hero-top{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.hero-logo{width:64px;height:64px;flex-shrink:0;filter:drop-shadow(0 8px 16px rgba(24,11,6,0.55))}
+.hero-meta{margin:0 0 14px;font-size:0.9rem;font-weight:700;color:var(--lemon)}
+.hero-title{margin:0;font-size:clamp(2.25rem,6.2vw,3.65rem);font-weight:800;line-height:1.04;letter-spacing:-0.03em;color:var(--smantana)}
+.hero-tagline{margin:0 0 12px;font-size:clamp(1.22rem,2.8vw,1.65rem);font-weight:700;line-height:1.3;color:var(--smantana);max-width:30ch}
+.hero-lead{margin:0 0 26px;font-size:1.02rem;line-height:1.55;color:#F3E2BF;max-width:58ch}
+.hero-actions{display:flex;flex-direction:column;gap:12px}
+.btn-hero-primary{background-color:var(--smantana);border-color:var(--smantana);color:var(--paprika);min-height:48px;padding:12px 24px;font-size:1rem;font-weight:800}
+.btn-hero-primary:hover{background-color:var(--smantana-soft);border-color:var(--smantana-soft);color:var(--paprika-deep)}
+.btn-hero-secondary{background-color:rgba(43,24,16,0.78);border-color:rgba(255,244,222,0.56);color:var(--smantana);min-height:48px;padding:12px 24px;font-size:1rem;font-weight:700}
+.btn-hero-secondary:hover{background-color:rgba(74,36,24,0.92);border-color:var(--lemon);color:var(--smantana)}
+.features-grid{display:grid;grid-template-columns:1fr;gap:16px}
+.card{background-color:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);padding:22px;box-shadow:0 10px 26px -18px var(--shadow);transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease}
+.feature-card:hover{background-color:var(--card-hover);border-color:var(--border-strong);transform:translateY(-2px)}
+.feature-icon{width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-ctrl);background-color:var(--bg-elev);border:1px solid var(--border);color:var(--accent-text);margin-bottom:14px}
+.feature-icon svg{width:22px;height:22px}
+.feature-card h3{margin:0 0 8px;font-size:1.15rem;font-weight:800;line-height:1.3;color:var(--text)}
+.feature-card p{margin:0;color:var(--text-muted);font-size:0.96rem}
+.feature-card p + p{margin-top:8px}
+.swatches{display:inline-flex;align-items:center;gap:7px;margin-top:12px}
+.swatch{width:18px;height:18px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--border-strong)}
+.gallery-grid{display:grid;grid-template-columns:1fr;gap:18px}
+.gallery-item{margin:0;background-color:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;box-shadow:0 10px 26px -18px var(--shadow);transition:border-color 150ms ease,transform 150ms ease}
+.gallery-item:hover{border-color:var(--tomato);transform:translateY(-2px)}
+.gallery-btn{display:block;width:100%;padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:zoom-in}
+.gallery-stage{position:relative;width:100%;aspect-ratio:16 / 10;background-color:var(--stage-bg);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.gallery-stage img{width:100%;height:100%;object-fit:contain;display:block;border-radius:0}
+.gallery-fallback{display:none;padding:20px;text-align:center;color:var(--text-muted);font-size:0.9rem;font-weight:600}
+.gallery-stage.img-error img{display:none}
+.gallery-stage.img-error .gallery-fallback{display:block}
+.gallery-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;font-size:0.92rem;color:var(--text-muted);border-top:1px solid var(--border)}
+.gallery-caption strong{color:var(--text);font-weight:700}
+.gallery-zoom-hint{font-size:0.82rem;font-weight:700;color:var(--accent-text);white-space:nowrap;flex-shrink:0}
+dialog.lightbox{padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-card);background-color:var(--broth);color:var(--smantana);width:min(94vw,1080px);max-height:92vh;overflow:hidden;box-shadow:0 28px 70px -16px rgba(24,11,6,0.78)}
+dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.86);backdrop-filter:blur(4px)}
+.lightbox-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,244,222,0.14);background-color:var(--broth-2)}
+.lightbox-counter{font-size:0.88rem;font-weight:700;color:var(--lemon);margin:0}
+.lightbox-controls{display:flex;align-items:center;gap:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0;border-radius:var(--radius-ctrl);border:1px solid rgba(255,244,222,0.28);background-color:var(--broth);color:var(--smantana);cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}
+.icon-btn:hover{background-color:var(--btn-primary-bg);border-color:var(--tomato)}
+.icon-btn svg{width:20px;height:20px}
+.lightbox-body{display:flex;align-items:center;justify-content:center;background-color:#1F110B;padding:12px;min-height:220px}
+.lightbox-body img{max-width:100%;max-height:calc(92vh - 150px);width:auto;height:auto;border-radius:10px;display:block}
+.lightbox-body.img-error img{display:none}
+.lightbox-body .gallery-fallback{color:#E4CEB0}
+.lightbox-body.img-error .gallery-fallback{display:block}
+.lightbox-caption{margin:0;padding:12px 16px;font-size:0.94rem;color:var(--smantana);background-color:var(--broth-2);border-top:1px solid rgba(255,244,222,0.14)}
+.release-meta{margin:0 0 22px;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;border-radius:var(--radius-ctrl);background-color:var(--card);border:1px solid var(--border);font-size:0.94rem;font-weight:600;color:var(--text)}
+.release-meta .dot{width:9px;height:9px;border-radius:50%;background-color:var(--parsley);flex-shrink:0}
+.download-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:18px}
+.arch-card{display:flex;flex-direction:column;gap:14px}
+.arch-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.arch-header h3{margin:0;font-size:1.4rem;font-weight:800;letter-spacing:-0.02em;color:var(--text)}
+.arch-tag{font-size:0.82rem;font-weight:700;padding:4px 10px;border-radius:var(--radius-ctrl);background-color:var(--bg-elev);border:1px solid var(--border-strong);color:var(--text-muted)}
+.arch-desc{margin:0;color:var(--text-muted);font-size:0.96rem}
+.assets-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.assets-list:empty{display:none}
+.asset-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--bg-elev);color:var(--text);text-decoration:none;transition:background-color 150ms ease,border-color 150ms ease}
+.asset-link:hover{background-color:var(--card-hover);border-color:var(--tomato);color:var(--text)}
+.asset-link.is-primary{background-color:var(--btn-primary-bg);border-color:var(--tomato);color:var(--smantana)}
+.asset-link.is-primary:hover{background-color:var(--paprika);color:var(--smantana)}
+.asset-name{font-family:var(--font-mono);font-size:0.84rem;font-weight:700;overflow-wrap:anywhere;min-width:0}
+.asset-size{font-size:0.84rem;font-weight:700;white-space:nowrap;flex-shrink:0;opacity:0.92}
+.arch-actions{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px}
+.arch-actions .btn{width:100%}
+.verify-card h3{margin:0 0 6px;font-size:1.2rem;font-weight:800;color:var(--text)}
+.verify-intro{margin:0 0 16px;color:var(--text-muted);font-size:0.95rem}
+.cmd-list{display:flex;flex-direction:column;gap:14px}
+.cmd-item{min-width:0}
+.cmd-label{margin:0 0 6px;font-size:0.9rem;font-weight:700;color:var(--text)}
+.cmd-row{display:flex;align-items:stretch;gap:8px;min-width:0}
+.cmd-pre{margin:0;flex:1 1 auto;min-width:0;padding:12px 14px;border-radius:var(--radius-ctrl);background-color:var(--code-bg);border:1px solid var(--border);overflow-x:auto;font-family:var(--font-mono);font-size:0.86rem;line-height:1.45;color:var(--text);white-space:nowrap}
+.copy-btn{flex:0 0 auto;min-height:44px;padding:8px 14px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--bg-elev);color:var(--text);font-family:inherit;font-size:0.86rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease}
+.copy-btn:hover{border-color:var(--tomato);background-color:var(--card-hover)}
+.copy-btn.copied{background-color:var(--success-bg);border-color:var(--parsley);color:var(--success-text)}
+.steps-grid{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:1fr;gap:16px}
+.step-card{display:flex;flex-direction:column;gap:10px}
+.step-num{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-ctrl);background-color:var(--btn-primary-bg);color:var(--smantana);font-weight:800;font-size:1rem}
+.step-card h3{margin:0;font-size:1.12rem;font-weight:800;color:var(--text)}
+.step-card p{margin:0;color:var(--text-muted);font-size:0.95rem}
+.req-box{padding:14px 18px;border-radius:var(--radius-ctrl);background-color:var(--card);border:1px solid var(--border);font-size:0.96rem;color:var(--text)}
+.req-box strong{color:var(--highlight-text)}
+.honest-box{background-color:var(--card);border:1px solid var(--border-strong);border-left:6px solid var(--carrot);border-radius:var(--radius-card);padding:24px 22px;box-shadow:0 10px 26px -18px var(--shadow)}
+.honest-box h2{margin:0 0 12px;font-size:clamp(1.45rem,2.8vw,1.9rem);font-weight:800;color:var(--text)}
+.honest-box p{margin:0 0 12px;color:var(--text);font-size:0.99rem;max-width:72ch}
+.honest-box p:last-child{margin-bottom:0}
+.site-footer{padding-block:36px 44px;background-color:var(--bg-elev)}
+.footer-grid{display:flex;flex-direction:column;gap:18px}
+.footer-links{display:flex;flex-wrap:wrap;gap:12px 22px;font-weight:700}
+.footer-links a{color:var(--accent-text);text-decoration:none}
+.footer-links a:hover{text-decoration:underline}
+.footer-legal{display:flex;flex-direction:column;gap:6px;font-size:0.92rem;color:var(--text-muted)}
+.footer-legal p{margin:0}
+.has-reveal .reveal{opacity:0;transform:translateY(12px);transition:opacity 320ms ease-out,transform 320ms ease-out}
+.has-reveal .reveal.is-visible{opacity:1;transform:translateY(0)}
+@media (min-width:430px){.theme-toggle{padding:7px 11px}
+.theme-label-short{display:inline}
+}
+@media (min-width:560px){.container{padding-inline:24px}
+.hero-banner{border-radius:var(--radius-hero);padding:48px 40px 44px}
+.hero-logo{width:76px;height:76px}
+.hero-actions{flex-direction:row;flex-wrap:wrap}
+.arch-actions .btn{width:auto}
+.theme-label-short{display:none}
+.theme-label-full{display:inline}
+}
+@media (min-width:700px){.section{padding-block:56px}
+.features-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.gallery-item.is-lead{grid-column:1 / -1}
+.gallery-item.is-lead .gallery-stage{aspect-ratio:16 / 9}
+.download-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+}
+@media (min-width:820px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card{padding:24px}
+.honest-box{padding:28px 30px}
+}
+@media (min-width:900px){.site-nav{display:flex}
+.header-download-mobile{display:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}
+*,*::before,*::after{transition:none !important;animation:none !important}
+.has-reveal .reveal{opacity:1 !important;transform:none !important}
+.feature-card:hover,.gallery-item:hover,.btn:active{transform:none !important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#continut">Sari la conținut</a>
+<header class="site-header">
+<div class="container header-inner">
+<a class="brand" href="#sus" aria-label="CiorbaOS — Înapoi sus">
+<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">
+<path d="M23 19c-2-3 2-5 0-8M32 17c-2-3 2-5 0-8M41 19c-2-3 2-5 0-8" fill="none" stroke="#F08A24" stroke-width="3" stroke-linecap="round"/>
+<path d="M9 28c0 15 9.5 25 23 25s23-10 23-25z" fill="#FFF4DE" stroke="#B8321E" stroke-width="2"/>
+<path d="M12.5 34.5h39v6h-39z" fill="#E2552B"/>
+<path d="M22 37.5l3-3 3 3-3 3zm10 0l3-3 3 3-3 3zm10 0l3-3 3 3-3 3z" fill="#FFF4DE"/>
+<ellipse cx="32" cy="28" rx="23" ry="6.5" fill="#FFF4DE" stroke="#B8321E" stroke-width="2"/>
+<ellipse cx="32" cy="28" rx="18.5" ry="4" fill="#E2552B"/>
+<ellipse cx="35.5" cy="27.5" rx="3.4" ry="1.4" fill="#5B9A3C"/>
+<circle cx="25" cy="28" r="1.8" fill="#F2C14E"/>
+</svg>
+<span>CiorbaOS</span>
+</a>
+<nav class="site-nav" aria-label="Navigare principală">
+<a href="#ce-primesti">Ce primești</a>
+<a href="#imagini">Imagini</a>
+<a href="#descarca">Descarcă</a>
+<a href="#cum-o-incerci">Cum o încerci</a>
+<a href="#sinceritate">Sinceritate</a>
+</nav>
+<div class="header-actions">
+<a class="btn btn-primary btn-compact header-download-mobile" href="#descarca">Descarcă</a>
+<button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Comută aspectul culorilor">
+<svg id="theme-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<circle cx="12" cy="12" r="4"/>
+<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+</svg>
+<span class="theme-label-short" id="theme-label-short">Smântână</span>
+<span class="theme-label-full" id="theme-label-full">Smântână</span>
+</button>
+</div>
+</div>
+</header>
+<main id="continut">
+<section id="sus" class="hero-section" aria-labelledby="hero-heading">
+<div class="container">
+<div class="hero-banner">
+<div class="hero-content">
+<div class="hero-top">
+<svg class="hero-logo" viewBox="0 0 96 96" width="76" height="76" aria-hidden="true">
+<path d="M35 28c-3-4.5 3-7.5 0-12M48 25c-3-4.5 3-7.5 0-12M61 28c-3-4.5 3-7.5 0-12" fill="none" stroke="#F2C14E" stroke-width="3.6" stroke-linecap="round" opacity="0.9"/>
+<ellipse cx="48" cy="80" rx="22" ry="5" fill="#1F110B" opacity="0.5"/>
+<rect x="31" y="73" width="34" height="7" rx="3.5" fill="#E6CFA3"/>
+<path d="M14 40c0 22 14 36 34 36s34-14 34-36z" fill="#FFF4DE"/>
+<path d="M18.5 50h59v9.5h-59z" fill="#E2552B"/>
+<path d="M19.5 62.5h57v3h-57z" fill="#B8321E"/>
+<path d="M26 54.75l4-4 4 4-4 4zm14 0l4-4 4 4-4 4zm14 0l4-4 4 4-4 4zm14 0l4-4 4 4-4 4z" fill="#FFF4DE"/>
+<path d="M30 54.75l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6z" fill="#5B9A3C"/>
+<ellipse cx="48" cy="40" rx="34" ry="10" fill="#FFF4DE"/>
+<ellipse cx="48" cy="40" rx="28.5" ry="6.8" fill="#E2552B"/>
+<ellipse cx="48" cy="39.6" rx="20" ry="3.8" fill="#F08A24" opacity="0.55"/>
+<ellipse cx="53" cy="39.5" rx="5" ry="2.2" fill="#5B9A3C"/>
+<circle cx="38" cy="40" r="2.7" fill="#F2C14E"/>
+<circle cx="46" cy="42" r="1.8" fill="#FFF4DE" opacity="0.8"/>
+</svg>
+<h1 id="hero-heading" class="hero-title">CiorbaOS</h1>
+</div>
+<p class="hero-meta">Versiunea 0.4 „Cimbru” · Ubuntu 24.04 LTS · amd64 și arm64</p>
+<p class="hero-tagline">Îți face atât de poftă, încât te oprești din muncă.</p>
+<p class="hero-lead">Un sistem de operare românesc construit pe Ubuntu 24.04 LTS, cu desktopul Bors Desktop, Ciorba Store, aplicația Bun venit și instalator propriu.</p>
+<div class="hero-actions">
+<a class="btn btn-hero-primary" href="#descarca">Descarcă CiorbaOS</a>
+<a class="btn btn-hero-secondary" href="#imagini">Vezi cum arată</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<section id="ce-primesti" class="section" aria-labelledby="ce-primesti-heading">
+<div class="container">
+<div class="section-head">
+<h2 id="ce-primesti-heading">Ce primești</h2>
+<p>Gluma rămâne în titluri; sub fiecare scrie exact ce este și cum îți folosește.</p>
+</div>
+<div class="features-grid">
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="4" width="18" height="13" rx="2"/>
+<path d="M8 21h8M12 17v4M7 8h10"/>
+</svg>
+</div>
+<h3>Bors Desktop, servit cald</h3>
+<p>Mediu de lucru construit pe GNOME, cu bară superioară proprie, meniu Bors, dock aranjat și pictograme desenate pentru CiorbaOS.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+<path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>
+</svg>
+</div>
+<h3>Ciorba Store, fără snaps</h3>
+<p>Magazin propriu de aplicații care caută în pachetele Ubuntu (apt) și în întregul catalog Flathub, fără niciun pachet snap.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="3" width="7" height="7" rx="1.5"/>
+<rect x="14" y="3" width="7" height="7" rx="1.5"/>
+<rect x="3" y="14" width="7" height="7" rx="1.5"/>
+<rect x="14" y="14" width="7" height="7" rx="1.5"/>
+</svg>
+</div>
+<h3>Alegi rețeta la instalare</h3>
+<p>Instalatorul include șase pachete predefinite de aplicații: <em>Ciorbă simplă</em>, <em>de birou</em>, <em>creativă</em>, <em>de programator</em>, <em>de gamer</em> și <em>cu de toate</em>.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<rect x="3" y="4" width="18" height="16" rx="2"/>
+<path d="m7 9 3 3-3 3M13 15h4"/>
+</svg>
+</div>
+<h3>Oala, terminalul cu poze</h3>
+<p>Un terminal capabil să afișeze imagini direct în fereastră, potrivit atât pentru comenzi zilnice, cât și pentru detalii despre sistem.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="9"/>
+<path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+</svg>
+</div>
+<h3>Pe limba ta, fără dicționar</h3>
+<p>Totul este în română: meniul de pornire, aplicația Bun venit, Ciorba Store, instalatorul și interfața sistemului.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+</svg>
+</div>
+<h3>Temperatura ciorbei</h3>
+<p>Un indicator din bara de sus transformă încărcarea procesorului într-o glumă despre cât de fierbinte e ciorba, cu explicație simplă dedesubt.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+<path d="m9 11 3 3L22 4"/>
+</svg>
+</div>
+<h3>Gata de pus pe masă</h3>
+<p>Vine din prima cu codecuri media, suport pentru imprimante, drivere, unelte pentru mașini virtuale și actualizări automate de securitate — niciodată repornire automată.</p>
+</article>
+<article class="card feature-card reveal">
+<div class="feature-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4 4h-2a2 2 0 0 0-2 2v1a3 3 0 0 1-2 3z"/>
+<circle cx="8" cy="10" r="1" fill="currentColor"/>
+<circle cx="12" cy="7.5" r="1" fill="currentColor"/>
+<circle cx="16" cy="10" r="1" fill="currentColor"/>
+</svg>
+</div>
+<h3>Ciorbă caldă sau Smântână</h3>
+<p>Poți alege între aspectul întunecat („Ciorbă caldă”), cel luminos („Smântână”) și culori de accent pentru interfață.</p>
+<div class="swatches" aria-hidden="true">
+<span class="swatch" style="background-color:#E2552B"></span>
+<span class="swatch" style="background-color:#5B9A3C"></span>
+<span class="swatch" style="background-color:#F2C14E"></span>
+<span class="swatch" style="background-color:#F08A24"></span>
+</div>
+</article>
+</div>
+</div>
+</section>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<section id="imagini" class="section" aria-labelledby="imagini-heading">
+<div class="container">
+<div class="section-head">
+<h2 id="imagini-heading">Imagini</h2>
+<p>Capturi din desktop, aplicații și meniul de pornire. Apasă pe orice imagine ca să o vezi mai mare.</p>
+</div>
+<div class="gallery-grid">
+<figure class="gallery-item is-lead reveal">
+<button type="button" class="gallery-btn" data-index="0" aria-label="Mărește captura: Desktopul Bors Desktop">
+<span class="gallery-stage">
+<img src="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/desktop.png" width="1280" height="800" loading="lazy" decoding="async" alt="Desktopul CiorbaOS cu Bors Desktop, bara superioară și dock-ul pe fundal întunecat">
+<span class="gallery-fallback">Captura desktop.png nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption">
+<span><strong>Bors Desktop</strong> — ecranul principal al sesiunii</span>
+<span class="gallery-zoom-hint">Mărește</span>
+</span>
+</button>
+</figure>
+<figure class="gallery-item reveal">
+<button type="button" class="gallery-btn" data-index="1" aria-label="Mărește captura: Aplicația Bun venit">
+<span class="gallery-stage">
+<img src="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/welcome.png" width="720" height="800" loading="lazy" decoding="async" alt="Fereastra aplicației Bun venit din CiorbaOS cu opțiunile de instalare și alegerea temei">
+<span class="gallery-fallback">Captura welcome.png nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption">
+<span><strong>Bun venit</strong> — alegerea aspectului și pornirea instalării</span>
+<span class="gallery-zoom-hint">Mărește</span>
+</span>
+</button>
+</figure>
+<figure class="gallery-item reveal">
+<button type="button" class="gallery-btn" data-index="2" aria-label="Mărește captura: Ciorba Store">
+<span class="gallery-stage">
+<img src="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/store.png" width="1000" height="720" loading="lazy" decoding="async" alt="Magazinul de aplicații Ciorba Store afișând aplicații din Ubuntu și Flathub">
+<span class="gallery-fallback">Captura store.png nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption">
+<span><strong>Ciorba Store</strong> — aplicații din apt și Flathub</span>
+<span class="gallery-zoom-hint">Mărește</span>
+</span>
+</button>
+</figure>
+<figure class="gallery-item reveal">
+<button type="button" class="gallery-btn" data-index="3" aria-label="Mărește captura: Meniul de pornire GRUB">
+<span class="gallery-stage">
+<img src="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/grub.png" width="800" height="600" loading="lazy" decoding="async" alt="Meniul de pornire GRUB în limba română pe fundalul întunecat CiorbaOS">
+<span class="gallery-fallback">Captura grub.png nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption">
+<span><strong>Meniul GRUB</strong> — intrări de pornire în română</span>
+<span class="gallery-zoom-hint">Mărește</span>
+</span>
+</button>
+</figure>
+<figure class="gallery-item reveal">
+<button type="button" class="gallery-btn" data-index="4" aria-label="Mărește captura: Pictogramele aplicațiilor">
+<span class="gallery-stage">
+<img src="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/docs/img/icons.png" width="1200" height="732" loading="lazy" decoding="async" alt="Setul de pictograme desenate pentru aplicațiile implicite din CiorbaOS">
+<span class="gallery-fallback">Captura icons.png nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption">
+<span><strong>Pictograme</strong> — desenate pentru aplicațiile implicite</span>
+<span class="gallery-zoom-hint">Mărește</span>
+</span>
+</button>
+</figure>
+</div>
+</div>
+</section>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<section id="descarca" class="section" aria-labelledby="descarca-heading">
+<div class="container">
+<div class="section-head">
+<h2 id="descarca-heading">Descarcă</h2>
+<p>Alege imaginea ISO potrivită pentru calculatorul sau mașina ta virtuală. Descărcările sunt găzduite pe pagina GitHub Releases.</p>
+</div>
+<p class="release-meta" id="release-meta" aria-live="polite">
+<span class="dot" aria-hidden="true"></span>
+<span id="release-meta-text">Versiune curentă: 0.4 „Cimbru” · Imagine ISO: aproximativ 1,7 GB</span>
+</p>
+<div class="download-grid">
+<article class="card arch-card reveal">
+<div class="arch-header">
+<h3>amd64</h3>
+<span class="arch-tag">BIOS / UEFI / Secure Boot</span>
+</div>
+<p class="arch-desc"><strong>PC-uri și mașini virtuale.</strong> Pentru procesoare x86-64 (Intel / AMD) și mașini virtuale obișnuite. Dimensiune: aproximativ 1,7 GB.</p>
+<ul class="assets-list" id="assets-amd64" aria-label="Fișiere de descărcare pentru amd64"></ul>
+<div class="arch-actions">
+<a class="btn btn-primary" id="fallback-amd64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru amd64 (Releases)</a>
+</div>
+</article>
+<article class="card arch-card reveal">
+<div class="arch-header">
+<h3>arm64</h3>
+<span class="arch-tag">Doar UEFI</span>
+</div>
+<p class="arch-desc"><strong>ARM, UEFI.</strong> Pentru calculatoare și mașini virtuale ARM pe 64 de biți care pornesc imagini ISO UEFI standard. Dimensiune: aproximativ 1,7 GB.</p>
+<ul class="assets-list" id="assets-arm64" aria-label="Fișiere de descărcare pentru arm64"></ul>
+<div class="arch-actions">
+<a class="btn btn-primary" id="fallback-arm64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru arm64 (Releases)</a>
+</div>
+</article>
+</div>
+<div class="card verify-card reveal">
+<h3>Verifică descărcarea</h3>
+<p class="verify-intro">Imaginea ISO are aproximativ 1,7 GB. După descărcare, verifică integritatea fișierului cu suma SHA-256. Dacă versiunea este împărțită în fișiere <code>.partNN</code>, lipește-le înainte de verificare.</p>
+<div class="cmd-list">
+<div class="cmd-item">
+<p class="cmd-label">Verificare SHA-256</p>
+<div class="cmd-row">
+<pre class="cmd-pre"><code id="cmd-sha">sha256sum -c ciorbaos-&lt;versiune&gt;-amd64.iso.sha256</code></pre>
+<button type="button" class="copy-btn" data-copy-target="cmd-sha" aria-label="Copiază comanda sha256sum">Copiază</button>
+</div>
+</div>
+<div class="cmd-item">
+<p class="cmd-label">Pentru fișiere împărțite (.partNN)</p>
+<div class="cmd-row">
+<pre class="cmd-pre"><code id="cmd-cat">cat ciorbaos-&lt;versiune&gt;-amd64.iso.part* &gt; ciorbaos-&lt;versiune&gt;-amd64.iso</code></pre>
+<button type="button" class="copy-btn" data-copy-target="cmd-cat" aria-label="Copiază comanda de lipire a fișierelor part">Copiază</button>
+</div>
+</div>
+<div class="cmd-item">
+<p class="cmd-label">Descărcare cu reluare (în caz de întrerupere)</p>
+<div class="cmd-row">
+<pre class="cmd-pre"><code id="cmd-curl">curl -L -C - -O &lt;link&gt;</code></pre>
+<button type="button" class="copy-btn" data-copy-target="cmd-curl" aria-label="Copiază comanda curl pentru descărcare cu reluare">Copiază</button>
+</div>
+</div>
+</div>
+<span id="copy-status" class="sr-only" aria-live="polite"></span>
+</div>
+</div>
+</section>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<section id="cum-o-incerci" class="section" aria-labelledby="incerci-heading">
+<div class="container">
+<div class="section-head">
+<h2 id="incerci-heading">Cum o încerci</h2>
+<p>Trei pași simpli ca să guști din sesiunea live fără să atingi discul principal.</p>
+</div>
+<ol class="steps-grid">
+<li class="card step-card reveal">
+<span class="step-num" aria-hidden="true">1</span>
+<h3>Descarcă ISO</h3>
+<p>Ia fișierul <code>.iso</code> pentru arhitectura ta (amd64 sau arm64) din secțiunea de mai sus și verifică suma SHA-256.</p>
+</li>
+<li class="card step-card reveal">
+<span class="step-num" aria-hidden="true">2</span>
+<h3>Pornește în VM sau de pe USB</h3>
+<p>Montează imaginea într-o mașină virtuală (VMware, VirtualBox sau QEMU) ori scrie-o pe un stick USB.</p>
+</li>
+<li class="card step-card reveal">
+<span class="step-num" aria-hidden="true">3</span>
+<h3>Intră în Bun venit</h3>
+<p>Alege „Încearcă sau instalează CiorbaOS”. În fereastra Bun venit apasă „Continuă să o încerc” sau „Instalează CiorbaOS”.</p>
+</li>
+</ol>
+<p class="req-box reveal"><strong>Cerințe minime:</strong> 4 GB RAM, ~25 GB spațiu pe disc.</p>
+</div>
+</section>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<section id="sinceritate" class="section" aria-labelledby="sinceritate-heading">
+<div class="container">
+<div class="honest-box reveal">
+<h2 id="sinceritate-heading">Sinceritate</h2>
+<p>Imaginea ISO este construită și testată la pornire în mod automat prin GitHub Actions: BIOS, UEFI și Secure Boot pe amd64; UEFI pe arm64.</p>
+<p>O instalare completă pe disc și rularea pe hardware real nu au fost testate încă. Folosește mai întâi o mașină virtuală sau un calculator la care nu ții.</p>
+</div>
+</div>
+</section>
+</main>
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<footer class="site-footer">
+<div class="container footer-grid">
+<div class="footer-links">
+<a href="https://github.com/mateimmo14/CiorbaOS">Cod sursă pe GitHub</a>
+<a href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Pagina Releases</a>
+</div>
+<div class="footer-legal">
+<p>Licență: PolyForm Strict 1.0.0 (cod sursă disponibil, doar pentru uz personal și necomercial).</p>
+<p>Ubuntu, GNOME, Calamares și celelalte componente își păstrează licențele lor.</p>
+<p>CiorbaOS nu este un produs oficial Ubuntu sau Canonical.</p>
+</div>
+</div>
+</footer>
+<dialog id="lightbox" class="lightbox" aria-label="Vizualizator imagine mărită">
+<div class="lightbox-top">
+<p class="lightbox-counter" id="lightbox-counter">1 / 5</p>
+<div class="lightbox-controls">
+<button type="button" class="icon-btn" id="lightbox-prev" aria-label="Imaginea anterioară">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m15 18-6-6 6-6"/>
+</svg>
+</button>
+<button type="button" class="icon-btn" id="lightbox-next" aria-label="Imaginea următoare">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</button>
+<button type="button" class="icon-btn" id="lightbox-close" aria-label="Închide vizualizatorul">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M18 6 6 18M6 6l12 12"/>
+</svg>
+</button>
+</div>
+</div>
+<div class="lightbox-body" id="lightbox-body">
+<img id="lightbox-img" src="" alt="">
+<span class="gallery-fallback" id="lightbox-fallback">Această captură nu este disponibilă momentan.</span>
+</div>
+<p class="lightbox-caption" id="lightbox-caption"></p>
+</dialog>
+<script>
+(function () {
+'use strict';
+var root = document.documentElement;
+var metaTheme = document.getElementById('meta-theme-color');
+var toggleBtn = document.getElementById('theme-toggle');
+var labelShort = document.getElementById('theme-label-short');
+var labelFull = document.getElementById('theme-label-full');
+var themeIcon = document.getElementById('theme-icon');
+function applyTheme(theme, persist) {
+var isLight = theme === 'light';
+root.dataset.theme = isLight ? 'light' : 'dark';
+if (metaTheme) {
+metaTheme.setAttribute('content', isLight ? '#FFF4DE' : '#2B1810');
+}
+if (toggleBtn) {
+var toggleLabel = isLight
+? 'Comută la tema întunecată Ciorbă caldă'
+: 'Comută la tema luminoasă Smântână';
+toggleBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+toggleBtn.setAttribute('aria-label', toggleLabel);
+toggleBtn.setAttribute('title', toggleLabel);
+}
+if (labelShort && labelFull) {
+labelShort.textContent = isLight ? 'Ciorbă' : 'Smântână';
+labelFull.textContent = isLight ? 'Ciorbă caldă' : 'Smântână';
+}
+if (themeIcon) {
+themeIcon.innerHTML = isLight
+? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+}
+if (persist) {
+try { localStorage.setItem('ciorbaos-theme', isLight ? 'light' : 'dark'); } catch (e) {}
+}
+}
+applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark', false);
+if (toggleBtn) {
+toggleBtn.addEventListener('click', function () {
+applyTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
+});
+}
+if (window.matchMedia) {
+var mq = window.matchMedia('(prefers-color-scheme: light)');
+var onSchemeChange = function (e) {
+try {
+var saved = localStorage.getItem('ciorbaos-theme');
+if (saved === 'light' || saved === 'dark') return;
+} catch (err) {}
+applyTheme(e.matches ? 'light' : 'dark', false);
+};
+if (mq.addEventListener) mq.addEventListener('change', onSchemeChange);
+}
+var galleryButtons = Array.prototype.slice.call(document.querySelectorAll('.gallery-btn'));
+var slides = galleryButtons.map(function (btn) {
+var img = btn.querySelector('img');
+var stage = btn.querySelector('.gallery-stage');
+if (img && stage) {
+img.addEventListener('error', function () {
+stage.classList.add('img-error');
+});
+if (img.complete && img.naturalWidth === 0) {
+stage.classList.add('img-error');
+}
+}
+return {
+src: img ? img.getAttribute('src') : '',
+alt: img ? img.getAttribute('alt') : '',
+btn: btn
+};
+});
+var lightbox = document.getElementById('lightbox');
+var lbImg = document.getElementById('lightbox-img');
+var lbBody = document.getElementById('lightbox-body');
+var lbCaption = document.getElementById('lightbox-caption');
+var lbCounter = document.getElementById('lightbox-counter');
+var lbPrev = document.getElementById('lightbox-prev');
+var lbNext = document.getElementById('lightbox-next');
+var lbClose = document.getElementById('lightbox-close');
+var currentIdx = 0;
+var lastTrigger = null;
+function showSlide(index) {
+if (!slides.length || !lbImg) return;
+currentIdx = (index + slides.length) % slides.length;
+var item = slides[currentIdx];
+lbBody.classList.remove('img-error');
+lbImg.setAttribute('alt', item.alt);
+lbImg.setAttribute('src', item.src);
+lbCaption.textContent = item.alt;
+lbCounter.textContent = (currentIdx + 1) + ' / ' + slides.length;
+}
+if (lbImg) {
+lbImg.addEventListener('error', function () {
+lbBody.classList.add('img-error');
+});
+}
+function openLightbox(index, trigger) {
+if (!lightbox || typeof lightbox.showModal !== 'function') return;
+lastTrigger = trigger || null;
+showSlide(index);
+lightbox.showModal();
+if (lbClose) lbClose.focus();
+}
+function closeLightbox() {
+if (lightbox && lightbox.open) lightbox.close();
+}
+galleryButtons.forEach(function (btn) {
+btn.addEventListener('click', function () {
+openLightbox(parseInt(btn.getAttribute('data-index') || '0', 10), btn);
+});
+});
+if (lbPrev) lbPrev.addEventListener('click', function () { showSlide(currentIdx - 1); });
+if (lbNext) lbNext.addEventListener('click', function () { showSlide(currentIdx + 1); });
+if (lbClose) lbClose.addEventListener('click', closeLightbox);
+if (lightbox) {
+lightbox.addEventListener('click', function (e) {
+if (e.target === lightbox) closeLightbox();
+});
+lightbox.addEventListener('keydown', function (e) {
+if (e.key === 'ArrowLeft') { e.preventDefault(); showSlide(currentIdx - 1); }
+if (e.key === 'ArrowRight') { e.preventDefault(); showSlide(currentIdx + 1); }
+});
+lightbox.addEventListener('close', function () {
+if (lastTrigger && typeof lastTrigger.focus === 'function') {
+lastTrigger.focus();
+}
+});
+}
+var copyStatus = document.getElementById('copy-status');
+function fallbackCopy(text) {
+var ta = document.createElement('textarea');
+ta.value = text;
+ta.setAttribute('readonly', '');
+ta.style.position = 'fixed';
+ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.select();
+try { document.execCommand('copy'); } catch (e) {}
+document.body.removeChild(ta);
+}
+document.querySelectorAll('.copy-btn').forEach(function (btn) {
+var timer = null;
+btn.addEventListener('click', function () {
+var targetId = btn.getAttribute('data-copy-target');
+var el = targetId ? document.getElementById(targetId) : null;
+if (!el) return;
+var text = el.textContent || '';
+var finish = function () {
+btn.classList.add('copied');
+btn.textContent = 'Copiat!';
+if (copyStatus) copyStatus.textContent = 'Comanda a fost copiată în clipboard.';
+clearTimeout(timer);
+timer = setTimeout(function () {
+btn.classList.remove('copied');
+btn.textContent = 'Copiază';
+}, 2000);
+};
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(finish, function () {
+fallbackCopy(text);
+finish();
+});
+} else {
+fallbackCopy(text);
+finish();
+}
+});
+});
+function formatSize(bytes) {
+if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '';
+if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+if (bytes >= 1048576) return (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
+if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
+return bytes + ' B';
+}
+function isDownloadAsset(name) {
+return /\.iso$/i.test(name) || /\.part\d+$/i.test(name) || /\.sha256$/i.test(name);
+}
+function assetOrder(name) {
+if (/\.iso$/i.test(name)) return 0;
+if (/\.part\d+$/i.test(name)) return 1;
+return 2;
+}
+function renderAssets(listEl, fallbackEl, assets) {
+if (!listEl || !assets.length) return;
+listEl.textContent = '';
+assets.sort(function (a, b) {
+var oa = assetOrder(a.name);
+var ob = assetOrder(b.name);
+if (oa !== ob) return oa - ob;
+return a.name.localeCompare(b.name);
+});
+assets.forEach(function (asset) {
+var url = asset.browser_download_url || '';
+if (!/^https:\/\/github\.com\//i.test(url)) return;
+var li = document.createElement('li');
+var a = document.createElement('a');
+a.className = 'asset-link' + (assetOrder(asset.name) === 0 ? ' is-primary' : '');
+a.href = url;
+var nameSpan = document.createElement('span');
+nameSpan.className = 'asset-name';
+nameSpan.textContent = asset.name;
+var sizeSpan = document.createElement('span');
+sizeSpan.className = 'asset-size';
+sizeSpan.textContent = formatSize(asset.size);
+a.appendChild(nameSpan);
+a.appendChild(sizeSpan);
+li.appendChild(a);
+listEl.appendChild(li);
+});
+if (fallbackEl && listEl.children.length > 0) {
+fallbackEl.classList.remove('btn-primary');
+fallbackEl.classList.add('btn-secondary');
+fallbackEl.textContent = 'Toate versiunile pe GitHub';
+}
+}
+function loadLatestRelease() {
+if (typeof fetch !== 'function') return;
+var controller = typeof AbortController === 'function' ? new AbortController() : null;
+var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+var opts = { headers: { Accept: 'application/vnd.github+json' } };
+if (controller) opts.signal = controller.signal;
+fetch('https://api.github.com/repos/mateimmo14/CiorbaOS/releases/latest', opts)
+.then(function (res) {
+if (!res.ok) throw new Error('HTTP ' + res.status);
+return res.json();
+})
+.then(function (data) {
+if (!data || !Array.isArray(data.assets)) return;
+var metaText = document.getElementById('release-meta-text');
+var label = data.name || data.tag_name || '';
+var dateStr = '';
+if (data.published_at) {
+var dt = new Date(data.published_at);
+if (!isNaN(dt.getTime()) && typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+dateStr = new Intl.DateTimeFormat('ro-RO', {
+day: 'numeric',
+month: 'long',
+year: 'numeric'
+}).format(dt);
+}
+}
+if (metaText && label) {
+metaText.textContent = 'Ultima versiune publicată: ' + label + (dateStr ? ' · ' + dateStr : '');
+}
+var amd64Assets = data.assets.filter(function (a) {
+return a && typeof a.name === 'string' && /amd64/i.test(a.name) && isDownloadAsset(a.name);
+});
+var arm64Assets = data.assets.filter(function (a) {
+return a && typeof a.name === 'string' && /arm64/i.test(a.name) && isDownloadAsset(a.name);
+});
+renderAssets(document.getElementById('assets-amd64'), document.getElementById('fallback-amd64'), amd64Assets);
+renderAssets(document.getElementById('assets-arm64'), document.getElementById('fallback-arm64'), arm64Assets);
+var version = '';
+var isoMatch = amd64Assets.find(function (a) { return /^ciorbaos-([0-9][0-9A-Za-z._-]*)-amd64\.iso/i.test(a.name); });
+if (isoMatch) {
+var m = isoMatch.name.match(/^ciorbaos-([0-9][0-9A-Za-z._-]*)-amd64\.iso/i);
+if (m) version = m[1];
+} else if (typeof data.tag_name === 'string') {
+var tv = data.tag_name.replace(/^v/, '');
+if (/^[0-9][0-9A-Za-z._-]*$/.test(tv)) version = tv;
+}
+if (version) {
+var cmdSha = document.getElementById('cmd-sha');
+var cmdCat = document.getElementById('cmd-cat');
+if (cmdSha) cmdSha.textContent = 'sha256sum -c ciorbaos-' + version + '-amd64.iso.sha256';
+if (cmdCat) cmdCat.textContent = 'cat ciorbaos-' + version + '-amd64.iso.part* > ciorbaos-' + version + '-amd64.iso';
+}
+var mainIso = amd64Assets.find(function (a) { return /\.iso$/i.test(a.name) && /^https:\/\/github\.com\//i.test(a.browser_download_url || ''); });
+if (mainIso) {
+var cmdCurl = document.getElementById('cmd-curl');
+if (cmdCurl) cmdCurl.textContent = 'curl -L -C - -O ' + mainIso.browser_download_url;
+}
+})
+.catch(function () {})
+.then(function () {
+if (timeoutId) clearTimeout(timeoutId);
+});
+}
+loadLatestRelease();
+var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!prefersReduced && 'IntersectionObserver' in window) {
+var revealItems = document.querySelectorAll('.reveal');
+root.classList.add('has-reveal');
+var io = new IntersectionObserver(function (entries) {
+entries.forEach(function (entry) {
+if (entry.isIntersecting) {
+entry.target.classList.add('is-visible');
+io.unobserve(entry.target);
+}
+});
+}, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+revealItems.forEach(function (el) { io.observe(el); });
+}
+})();
+</script>
+</body>
+</html>
