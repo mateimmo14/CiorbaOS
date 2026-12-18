@@ -43,7 +43,7 @@ Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-
 * **Bun venit**: „Condimentul tău" accent picker (Roșie, Pătrunjel, Lămâie, Sfeclă) writes a managed marker block into `~/.config/gtk-4.0/gtk.css` + `gtk-dark.css` (honest note: top bar, dock and GTK3 stay tomato); „Mai multă ciorbă" switches bound to the extension schema (hidden if absent; `CIORBA_BORS_SCHEMA_DIR` override); „Murături" shortcut row (hidden without Déjà Dup); `launch_desktop` crash on a missing .desktop fixed. `ciorba-ui.css` + `gtk-extra-4.0.css` now derive from `@accent_*`. `overlay/etc/xdg/kitty/ciorba-light.conf` is an opt-in light Oala palette (kitty 0.32 has no auto switching). Test: `tests/welcome-accent-test.py`.
 * **Store/packages**: per-user Flatpaks are removed/updated as the user (no pkexec), system ones through the helper; catalog `extras` expand into one `apt-install` (`store-helper apt-install` takes up to 8 extra validated names, skips ones without a candidate; LibreOffice → `libreoffice-l10n-ro`; `libreoffice-help-ro` does not exist on noble); `hyphen-ro`, `mythes-ro`, `deja-dup` added to `packages.list` (+8 MB), Déjà Dup renamed **Murături** (GenericName „Copii de rezervă") with a pickle-jar icon for `org.gnome.DejaDup`. Test: `tests/store-extras-test.py`.
 * Version strings bumped to 0.4 / „Cimbru" everywhere (checklist above); workflows also run on `pull_request` into the dev branch (for `ai-work` PRs).
-* Wallpapers: the owner is upscaling their Gemini images and will upload them on `ai-work` (`assets/wallpaper-*.png`); when told, check, run `artwork/generate.py`, look, merge.
+* Wallpapers: the owner's AI-upscaled versions (originals 8000×4500 dark / 5332×3000 light, WEBP, sent in chat) are now `assets/wallpaper-{dark,light}.png` at 3840×2160 (Lanczos, PNG, 6.4 + 4.0 MB; the full-size originals were NOT committed on purpose, too big). `artwork/generate.py` outputs, GRUB background and borders looked at: fine.
 
 **Final bug round before 0.3 (two review agents + me, all STATIC checks only, nothing ran on a booted image):**
 * Calamares `shellprocess_cleanup` purged the nonexistent `lupin-casper`, so apt aborted and installed systems kept calamares + casper; now `apt-get purge -y calamares casper` (no `--autoremove` on purpose, untested mass removal). **Never ran: watch the first real install.**
@@ -117,7 +117,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 ### Decisions the user should know about
 * Third wallpaper "Borș Verde" **dropped** (two supplied photo wallpapers only); the green scene survives only as installer slide 3.
 * The supplied "SVG" logo was really a 512x512 JPEG on white; it is masked and wrapped as `assets/logo.svg`. A true vector would help.
-* Wallpapers are upscaled about 1.9x to 3840x2160; real 4K sources would be sharper.
+* Wallpapers (since 0.4) are the owner's real upscaled sources, stored at 3840x2160.
 
 ## 2. UI style guide (CiorbaOS look & feel)
 
@@ -227,7 +227,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 
 **Supplied by the user (source of truth, in `assets/`):**
 - `logo.svg`: the brand logo. NOTE: the user's file was a 512×512 **JPEG** on white, so `prepare_assets.py` cut the disc out with a circular mask and wrapped the pixels in an SVG. If a true vector arrives, just replace `assets/logo.svg`; `generate.py` nests whatever viewBox it has. `logo-original.jpg` is the untouched upload.
-- `wallpaper-dark.png` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.png` (desktop `picture-uri`), 2000×1125 originals; `generate.py` resizes to 3840×2160 JPEG q90. They are upscaled ~1.9×; real 4K sources would be sharper.
+- `wallpaper-dark.png` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.png` (desktop `picture-uri`), 3840×2160 PNGs (owner-upscaled since 0.4); `generate.py` writes 3840×2160 JPEG q90.
 - `ciorbafetch-source.png` (full photo) → `overlay/usr/share/ciorba/ciorbafetch.png` (600×600 centre crop, 256-colour PNG, ~160 KiB because `ciorbafetch` sends the whole file to the terminal).
 - `avatar.png`: the smiling-bowl default profile picture (supplied as a disc on a white 2000x2000 square; cut out with the same circular mask as the logo by `prepare_assets.py --avatar`). Copied to `overlay/etc/skel/.face` and `overlay/usr/share/pixmaps/faces/ciorba-bowl.png`.
 - The third generated wallpaper ("Borș Verde") was **dropped**; the two photo wallpapers are the only choices.
@@ -281,7 +281,7 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 **Standing decisions (all given by the owner, still in force)**
 * ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
 * Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
-* Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The owner may replace the wallpapers with upscaled versions (same file names, PNG, ~4000×2250); `generate.py` resizes to 3840×2160.
+* Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The wallpapers are the owner's upscaled 3840×2160 versions (same file names, PNG); `generate.py` resizes to 3840×2160 (no-op).
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others). New files get the SPDX header.
 * Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
@@ -328,7 +328,7 @@ CiorbaOS has no database. State is plain files and settings:
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.
-* Real 4K wallpapers (the owner is upscaling their Gemini images: replace `assets/wallpaper-*.png`) and a true vector logo.
+* A true vector logo (real 4K wallpapers landed in 0.4).
 * Confirm with the owner that the supplied images are theirs to license (NOTICE.md).
 * Light-theme polish for Oala (kitty), GDM/shell recolouring for accents (not possible without per-accent shell themes), more soup events (RAM, temperature spikes), sound theme (bubbling pot), gettext if a second language ever appears.
 * CI idea: install the ISO into a virtual disk and boot it (hard to script with Calamares); until then the install path stays hand-tested.
