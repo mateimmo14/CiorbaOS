@@ -9,7 +9,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > and what you verified vs. could NOT verify. Keep it short and honest. Date it.
 
 **Last updated:** 2026-12-18. Everything below is committed and pushed to `claude/laughing-dirac-r8hv8g`
-(the last commit may lag by the final doc edits; check `git status`). **The ISO has never been built and nothing has booted.**
+(the last commit may lag by the final doc edits; check `git status`). **CI run 2 (2026-12-18) built a 1.7 GB ISO (squashfs 1.5 GB); BIOS and UEFI boot tests passed; the Secure Boot test only "failed" because the test's GRUB-menu detector was fooled by the Plymouth logo, and its screenshots show the full Bors desktop up under Secure Boot.** Never installed to disk yet.
 
 **Goal:** first fully usable CiorbaOS release: Ubuntu 24.04 base, "Bors Desktop" (GNOME), Ciorba theme,
 Ciorba Store, Calamares installer, release ISO built **only by GitHub Actions** (the user asked for this;
@@ -30,8 +30,14 @@ never build the ISO by hand in the dev container).
 | Animations | slow-down 0.8 + CSS 150 ms transitions + dock timings + Plymouth fade/breathing + Store/Welcome transitions (all in place, none seen running) |
 | Romanian GUI | see section 2 "Language" |
 
+### Seen in the CI boot screenshots (fixes pushed after run 2, unverified until the next run)
+* Session started in the Activities overview and the Bun venit window froze half transparent -> extension hides the startup overview; Welcome forces opacity 1 after 700 ms.
+* "Too hot" popup at login (boot is busy) -> 3 min warm-up before any notification.
+* Dock apps button showed the Ubuntu logo (`view-app-grid-ubuntu-symbolic`) -> overridden in the Ciorba icon theme with the bowl.
+* boot-test.py menu detection now looks for a long straight light-red run (GRUB highlight), not just red pixels.
+
 ### Next steps, in order
-1. **Dispatch "Build CiorbaOS ISO"** (`gh api -X POST repos/mateimmo14/ciorbaos/actions/workflows/build-iso.yml/dispatches -f ref=claude/laughing-dirac-r8hv8g -F 'inputs[release]=false'`). If GitHub says the workflow is unknown, it must first exist on the default branch; ask the user. Read the job logs, fix the first failure, repeat. Expect several rounds: this pipeline has never run.
+1. **Every push to the dev branch builds** (dispatch returns 404 until the workflow is on `main`; the `push` trigger is a temporary workaround). Read the run, fix the first failure. Artifacts: `ciorbaos-iso`, `boot-*`.
 2. Read the boot-test screenshots/serial logs (artifacts `boot-bios`, `boot-uefi`, `boot-uefi-secureboot`). Trust them over assumptions. Check the Bors session actually starts, the shell extension loads (gauge in the top bar), the Plymouth theme shows.
 3. Try the installer path in a VM by hand if possible (the user can); CI does not install.
 4. Verify the 18 Flathub ids in the store catalog (written from memory).

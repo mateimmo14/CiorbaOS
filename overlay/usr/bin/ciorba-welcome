@@ -190,6 +190,13 @@ class WelcomeWindow(Adw.ApplicationWindow):
         self._fade = Adw.TimedAnimation.new(self, 0.0, 1.0, 350, target)
         self._fade.set_easing(Adw.Easing.EASE_OUT_CUBIC)
         self.connect("map", lambda *_: self._fade.play())
+        # Safety net: if the compositor stalls frame callbacks (window behind the overview, VM, ...) the
+        # animation can freeze half way. After 700 ms the window is fully visible no matter what.
+        self.connect("map", lambda *_: GLib.timeout_add(700, self._ensure_visible))
+
+    def _ensure_visible(self):
+        self.set_opacity(1.0)
+        return GLib.SOURCE_REMOVE
 
     @staticmethod
     def _section(title, sub):

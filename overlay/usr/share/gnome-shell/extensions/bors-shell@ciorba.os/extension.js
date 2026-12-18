@@ -96,6 +96,7 @@ class BorsButton extends PanelMenu.Button {
 // ---- Ciorba temperature ---------------------------------------------------------------
 const GAUGE_INTERVAL_S = 5;
 const HOT_NOTIFY_COOLDOWN_US = 10 * 60 * 1000 * 1000;   // at most one "too hot" popup per 10 min
+const WARMUP_US = 3 * 60 * 1000 * 1000;                  // login/boot is always busy: no popups for 3 min
 const STATE_LABEL = {hot: 'Fierbinte', cold: 'Rece', perfect: 'Perfectă'};
 
 function readText(path) {
@@ -140,6 +141,7 @@ class CiorbaGauge extends PanelMenu.Button {
         this._samples = [];
         this._state = 'perfect';
         this._lastHotNotify = -Infinity;
+        this._startedAt = GLib.get_monotonic_time();
         this._tick();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, GAUGE_INTERVAL_S, () => {
             this._tick();
@@ -169,7 +171,8 @@ class CiorbaGauge extends PanelMenu.Button {
             this._label.add_style_class_name(`bors-gauge-${next}`);
             this._headline.label.text = this._message;
             this._meaning.label.text = Gauge.MEANING[next];
-            if (next === 'hot' && GLib.get_monotonic_time() - this._lastHotNotify > HOT_NOTIFY_COOLDOWN_US) {
+            if (next === 'hot' && GLib.get_monotonic_time() - this._startedAt > WARMUP_US
+                && GLib.get_monotonic_time() - this._lastHotNotify > HOT_NOTIFY_COOLDOWN_US) {
                 this._lastHotNotify = GLib.get_monotonic_time();
                 Main.notify('Ciorba', `${this._message}\n${Gauge.MEANING.hot}`);
             }
@@ -202,6 +205,13 @@ export default class BorsShellExtension extends Extension {
         }
         this._button = new BorsButton(this);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
+        // GNOME opens the Activities overview right after login. We want the desktop instead.
+        if (Main.layoutManager._startingUp) {
+            this._startupId = Main.layoutManager.connect('startup-complete', () => {
+                if (Main.overview.visible)
+                    Main.overview.hide();
+            });
+        }
         this._gauge = new CiorbaGauge();
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
     }
@@ -214,6 +224,10 @@ export default class BorsShellExtension extends Extension {
             logError(e, 'bors-shell: could not restore animation speed');
         }
         this._oldSlowDown = undefined;
+        if (this._startupId) {
+            Main.layoutManager.disconnect(this._startupId);
+            this._startupId = 0;
+        }
         this._gauge?.destroy();
         this._gauge = null;
         this._button?.destroy();

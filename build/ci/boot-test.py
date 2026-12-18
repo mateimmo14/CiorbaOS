@@ -60,12 +60,23 @@ def write_png(path, w, h, rgb):
 
 
 def grub_menu_visible(w, h, rgb):
-    """GRUB's highlighted entry is light-red (255,85,85). Count such pixels."""
-    n = 0
-    for i in range(0, len(rgb) - 2, 3 * 4):          # every 4th pixel is plenty
-        if rgb[i] >= 200 and rgb[i + 1] <= 140 and rgb[i + 2] <= 140:
-            n += 1
-    return n >= 400
+    """GRUB's highlighted entry is a long light-red (255,85,85) bar. Look for >= 300 px in one row.
+
+    A plain pixel count is not enough: the red Plymouth logo has plenty of similar pixels but is round,
+    so it never forms a straight run that long."""
+    need = 300
+    for y in range(0, h, 2):
+        run = 0
+        base = y * w * 3
+        for x in range(w):
+            i = base + x * 3
+            if rgb[i] >= 220 and 55 <= rgb[i + 1] <= 125 and 55 <= rgb[i + 2] <= 125:
+                run += 1
+                if run >= need:
+                    return True
+            else:
+                run = 0
+    return False
 
 
 class Monitor:
