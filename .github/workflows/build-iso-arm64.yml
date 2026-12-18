@@ -22,6 +22,11 @@ on:
     # "Run workflow" it, so pushes to the dev branch build + boot-test. Remove after merging to main.
     branches: ["deploy", "claude/laughing-dirac-r8hv8g"]
     paths-ignore: ["**.md", "tests/**"]
+  pull_request:
+    # PRs from the shared `ai-work` branch (see AGENTS.md section 4, item 10) get the same build + boot test
+    # before anyone merges. Releases are still only made for pushes to `deploy`.
+    branches: ["claude/laughing-dirac-r8hv8g"]
+    paths-ignore: ["**.md", "tests/**"]
 
 permissions:
   contents: read

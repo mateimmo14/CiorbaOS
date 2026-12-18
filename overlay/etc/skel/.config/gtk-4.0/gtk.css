@@ -1,4 +1,9 @@
-/* CiorbaOS: libadwaita apps ignore GTK theme names, so the tomato accent is set here. */
-@define-color accent_color #E2552B;
+/* CiorbaOS: libadwaita apps ignore GTK theme names, so the accent colour is set here.
+ * Bun venit ("Condimentul tău") rewrites only the block between the marker lines; the default is tomato. */
+
+/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */
+/* ciorba-accent: tomato */
+@define-color accent_color #C8431B;
 @define-color accent_bg_color #E2552B;
 @define-color accent_fg_color #FFFFFF;
+/* <<< CiorbaOS accent */

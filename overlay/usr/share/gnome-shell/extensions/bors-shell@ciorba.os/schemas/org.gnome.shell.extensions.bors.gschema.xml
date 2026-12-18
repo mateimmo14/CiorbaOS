@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: PolyForm-Strict-1.0.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mateimmo14 -->
+<!-- Settings of the Bors Desktop shell extension. Other CiorbaOS apps may use the same key names.
+     setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.bors" path="/org/gnome/shell/extensions/bors/">
+    <key name="soup-events-enabled" type="b">
+      <default>true</default>
+      <summary>Soup events</summary>
+      <description>Tell the user (in Romanian) when the disk is nearly full or the battery is nearly empty.</description>
+    </key>
+    <key name="break-reminder-enabled" type="b">
+      <default>false</default>
+      <summary>Break reminder ("Pauza de ciorbă")</summary>
+      <description>Remind the user to take a break after break-minutes of active work.</description>
+    </key>
+    <key name="break-minutes" type="u">
+      <range min="10" max="180"/>
+      <default>50</default>
+      <summary>Minutes of work between breaks</summary>
+      <description>Active (not idle) minutes before the break reminder appears.</description>
+    </key>
+    <key name="auto-theme-enabled" type="b">
+      <default>false</default>
+      <summary>Automatic day/night look</summary>
+      <description>Switch between the light (Ciorba) and dark (Ciorba-dark) look when the day starts and ends.</description>
+    </key>
+    <key name="day-starts-hour" type="u">
+      <range min="0" max="23"/>
+      <default>7</default>
+      <summary>Hour when the day look starts</summary>
+      <description>Local hour (0-23) at which the light look is applied.</description>
+    </key>
+    <key name="night-starts-hour" type="u">
+      <range min="0" max="23"/>
+      <default>19</default>
+      <summary>Hour when the night look starts</summary>
+      <description>Local hour (0-23) at which the dark look is applied.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -202,6 +202,39 @@ def logs():
         + rows + rings), "lo")
 
 
+def backups():
+    """Murături: a pickle jar (pickled preserves = backups) with a "restore" clock-arrow on the label."""
+    cx, cy, r = 256, 330, 56
+    # counter-clockwise "restore" arrow: a polyline arc (no SVG arc-flag ambiguity) with a triangular head
+    start, sweep, rad = -45.0, 275.0, 30
+    pts = []
+    for i in range(0, 56):
+        a = math.radians(start - sweep * i / 55)
+        pts.append(f"{cx + rad * math.cos(a):.1f},{cy + rad * math.sin(a):.1f}")
+    arc = "M" + " L".join(pts)
+    ae = math.radians(start - sweep)
+    ex, ey = cx + rad * math.cos(ae), cy + rad * math.sin(ae)
+    tx, ty = math.sin(ae), -math.cos(ae)          # direction of travel at the end of the arc
+    nx, ny = -ty, tx
+    head = (f"M{ex + tx * 17:.1f},{ey + ty * 17:.1f} L{ex + nx * 14:.1f},{ey + ny * 14:.1f} "
+            f"L{ex - nx * 14:.1f},{ey - ny * 14:.1f}Z")
+    return tile("#9AB23C", "#51701B", (
+        f'<rect x="164" y="98" width="184" height="52" rx="16" fill="{TOMATO}"/>'
+        f'<rect x="164" y="98" width="184" height="18" rx="9" fill="#fff" opacity=".25"/>'
+        f'<path d="M178 150H334V178c40 20 48 46 48 78V352a50 50 0 0 1-50 50H180a50 50 0 0 1-50-50V256c0-32 8-58 48-78Z" fill="{CREAM}"/>'
+        # the brine, with two gherkins floating in it
+        f'<path d="M152 214H360c14 12 22 28 22 42V352a50 50 0 0 1-50 50H180a50 50 0 0 1-50-50V256c0-14 8-30 22-42Z" fill="#CFE6A8" opacity=".85"/>'
+        f'<g stroke="#3E7229" stroke-width="5"><rect x="150" y="196" width="104" height="40" rx="20" fill="{PARSLEY}" transform="rotate(-12 202 216)"/>'
+        f'<rect x="260" y="212" width="98" height="38" rx="19" fill="#6FAE48" transform="rotate(10 309 231)"/></g>'
+        f'<g fill="#3E7229" opacity=".7"><circle cx="180" cy="208" r="4"/><circle cx="214" cy="214" r="4"/><circle cx="292" cy="228" r="4"/><circle cx="326" cy="236" r="4"/></g>'
+        # label with the restore arrow
+        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{TOMATO}" stroke="{CREAM}" stroke-width="8"/>'
+        f'<path d="{arc}" fill="none" stroke="{CREAM}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="{head}" fill="{CREAM}" stroke="{CREAM}" stroke-width="4" stroke-linejoin="round"/>'
+        f'<path d="M{cx} {cy - 15}V{cy}L{cx + 11} {cy + 7}" fill="none" stroke="{CREAM}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M158 262c-14 16-18 34-18 56" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".6"/>'), "bk")
+
+
 def drivers():
     pins = "".join(f'<rect x="{x}" y="96" width="22" height="48" rx="8" fill="{CREAM_2}"/><rect x="{x}" y="368" width="22" height="48" rx="8" fill="{CREAM_2}"/>'
                    f'<rect x="96" y="{x}" width="48" height="22" rx="8" fill="{CREAM_2}"/><rect x="368" y="{x}" width="48" height="22" rx="8" fill="{CREAM_2}"/>'
@@ -262,6 +295,7 @@ APP_ICONS = {
     "org.gnome.tweaks": tweaks,
     "org.gnome.Logs": logs,
     "jockey": drivers,      # "Drivere" (Additional Drivers)
+    "org.gnome.DejaDup": backups,   # "Murături" (Déjà Dup backups)
 }
 
 

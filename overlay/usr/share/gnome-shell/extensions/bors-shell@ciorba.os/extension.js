@@ -9,6 +9,9 @@
 //     whether the soup is too hot, frozen or perfect (see gauge-logic.js),
 //   * tells the user once a day (in Romanian) that updates are waiting, with a button that opens
 //     Ciorba Store (count from /var/lib/ciorba/updates-count, see update-logic.js),
+//   * "soup events" (disk nearly full, battery nearly empty), the opt-in break reminder "Pauza de ciorbă" and an
+//     opt-in automatic day/night look; all three are switched in the Bors menu and stored in the
+//     org.gnome.shell.extensions.bors schema (soup-logic.js, break-logic.js, theme-logic.js hold the decisions),
 //   * makes shell animations ~20% faster (St slow-down-factor 0.8; windows,
 //     overview and menus are all eased in shell JS, so they follow it),
 //   * ships stylesheet.css, which gnome-shell loads automatically and which gives
@@ -19,6 +22,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -29,6 +33,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as Gauge from './gauge-logic.js';
 import * as Updates from './update-logic.js';
+import * as Soup from './soup-logic.js';
+import * as Break from './break-logic.js';
+import * as Theme from './theme-logic.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -59,10 +66,18 @@ function launchDesktopApp(id) {
     }
 }
 
+// Menu section with the switches for the settings schema (see settings keys in schemas/).
+// Labels that mention hours/minutes follow the settings, so the menu never lies.
+function pad2(n) {
+    return String(n).padStart(2, '0');
+}
+
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension) {
+    _init(extension, settings) {
         super._init(0.0, 'Meniul Bors');
+        this._settings = settings;
+        this._settingsIds = [];
 
         const gicon = Gio.icon_new_for_string(`${extension.path}/icons/bors-symbolic.svg`);
         this.add_child(new St.Icon({gicon, style_class: 'system-status-icon bors-icon'}));
@@ -85,6 +100,8 @@ class BorsButton extends PanelMenu.Button {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        if (settings)
+            this._addHabitSwitches(settings);
 
         const wisdom = new PopupMenu.PopupMenuItem('O lingură de înțelepciune');
         wisdom.connect('activate', () => {
@@ -102,6 +119,43 @@ class BorsButton extends PanelMenu.Button {
             }
         });
         this.menu.addMenuItem(lock);
+        this.connect('destroy', () => {
+            for (const id of this._settingsIds)
+                this._settings.disconnect(id);
+            this._settingsIds = [];
+        });
+    }
+
+    _addHabitSwitches(settings) {
+        const heading = new PopupMenu.PopupMenuItem('Obiceiuri de bucătar', {reactive: false});
+        heading.add_style_class_name('bors-title');
+        this.menu.addMenuItem(heading);
+
+        // [settings key, function that builds the label]
+        const switches = [
+            ['soup-events-enabled', () => 'Avertismente: disc plin, baterie slabă'],
+            ['break-reminder-enabled', () => `Pauza de ciorbă, la ${Break.minutesPhrase(Break.clampBreakMinutes(settings.get_uint('break-minutes')))}`],
+            ['auto-theme-enabled', () => `Zi și noapte automat (${pad2(settings.get_uint('day-starts-hour'))}:00–${pad2(settings.get_uint('night-starts-hour'))}:00)`],
+        ];
+        for (const [key, labelFor] of switches) {
+            const item = new PopupMenu.PopupSwitchMenuItem(labelFor(), settings.get_boolean(key));
+            item.connect('toggled', (_item, state) => {
+                if (settings.get_boolean(key) !== state)
+                    settings.set_boolean(key, state);
+            });
+            this._settingsIds.push(settings.connect(`changed::${key}`, () => {
+                if (item.state !== settings.get_boolean(key))
+                    item.setToggleState(settings.get_boolean(key));
+            }));
+            // the labels show the interval/hours, so refresh them when those change
+            for (const k of ['break-minutes', 'day-starts-hour', 'night-starts-hour']) {
+                this._settingsIds.push(settings.connect(`changed::${k}`, () => {
+                    item.label.text = labelFor();
+                }));
+            }
+            this.menu.addMenuItem(item);
+        }
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
     }
 });
 
@@ -146,6 +200,16 @@ class CiorbaGauge extends PanelMenu.Button {
         this._headline.add_style_class_name('bors-title');
         this._meaning = new PopupMenu.PopupMenuItem('Se măsoară…', {reactive: false});
         this._details = new PopupMenu.PopupMenuItem('', {reactive: false});
+        // The plain-language lines are long: let them wrap inside a fixed menu width instead of
+        // stretching the menu (the width itself comes from .bors-wrap in stylesheet.css).
+        for (const item of [this._headline, this._meaning]) {
+            item.label.add_style_class_name('bors-wrap');
+            item.label.clutter_text.set({
+                line_wrap: true,
+                line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+                ellipsize: Pango.EllipsizeMode.NONE,
+            });
+        }
         this.menu.addMenuItem(this._headline);
         this.menu.addMenuItem(this._meaning);
         this.menu.addMenuItem(this._details);
@@ -273,6 +337,248 @@ class UpdateNotifier {
     }
 }
 
+// ---- shared: our own notification source ------------------------------------------------
+// One MessageTray source per feature; a newer notification of the same feature replaces an unread old one.
+class NoticeBoard {
+    constructor() {
+        this._sources = new Map();
+    }
+
+    post(key, sourceTitle, iconName, title, body) {
+        this._sources.get(key)?.destroy();
+        const source = new MessageTray.Source({title: sourceTitle, iconName});
+        source.connect('destroy', () => {
+            if (this._sources.get(key) === source)
+                this._sources.delete(key);
+        });
+        this._sources.set(key, source);
+        Main.messageTray.add(source);
+        source.addNotification(new MessageTray.Notification({source, title, body}));
+    }
+
+    destroy() {
+        for (const source of [...this._sources.values()])
+            source.destroy();
+        this._sources.clear();
+    }
+}
+
+// ---- soup events: disk nearly full, battery nearly empty ---------------------------------------
+// Decisions (thresholds, hysteresis, cooldown, warm-up) live in soup-logic.js. Last notification times are
+// remembered in $XDG_STATE_HOME/ciorba/soup-events.json, so a re-login does not repeat a popup within its cooldown.
+const SOUP_INTERVAL_S = 60;
+const UPOWER_DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
+
+class SoupEvents {
+    constructor(settings, board) {
+        this._settings = settings;
+        this._board = board;
+        this._stateFile = GLib.build_filenamev([GLib.get_user_state_dir(), 'ciorba', 'soup-events.json']);
+        this._state = Soup.parseState(readText(this._stateFile) ?? '');
+        this._startedAt = GLib.get_monotonic_time();
+        this._diskHigh = false;
+        this._batteryLow = false;
+        this._upower = null;
+        this._cancellable = new Gio.Cancellable();
+        // UPower's display device = the combined battery state the shell's own power indicator uses.
+        // On a desktop PC (no battery) or without UPower this simply stays null.
+        Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null,
+            'org.freedesktop.UPower', UPOWER_DISPLAY_DEVICE, 'org.freedesktop.UPower.Device',
+            this._cancellable, (_obj, res) => {
+                try {
+                    this._upower = Gio.DBusProxy.new_for_bus_finish(res);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        log(`bors-shell: UPower not available (${e.message})`);
+                }
+            });
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, SOUP_INTERVAL_S, () => {
+            try {
+                this._tick();
+            } catch (e) {
+                logError(e, 'bors-shell: soup events check failed');
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _tick() {
+        if (!this._settings.get_boolean('soup-events-enabled'))
+            return;
+        const sinceStartMs = (GLib.get_monotonic_time() - this._startedAt) / 1000;
+        const nowMs = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
+
+        const usedPct = this._readDiskPercent();
+        const disk = Soup.diskDecision({
+            wasHigh: this._diskHigh, usedPct, lastMs: this._state.disk, nowMs, sinceStartMs,
+        });
+        this._diskHigh = disk.high;
+        if (disk.notify) {
+            const {title, body} = Soup.diskText(usedPct);
+            this._board.post('disk', 'Cămara', 'drive-harddisk-symbolic', title, body);
+            this._remember('disk', nowMs);
+        }
+
+        const battery = this._readBattery();
+        const bat = Soup.batteryDecision({
+            wasLow: this._batteryLow, battery, lastMs: this._state.battery, nowMs, sinceStartMs,
+        });
+        this._batteryLow = bat.low;
+        if (bat.notify) {
+            const {title, body} = Soup.batteryText(battery.percent);
+            this._board.post('battery', 'Focul', 'battery-level-10-symbolic', title, body);
+            this._remember('battery', nowMs);
+        }
+    }
+
+    _readDiskPercent() {
+        try {
+            const info = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
+            return Soup.diskUsedPercent(
+                info.get_attribute_uint64('filesystem::size'), info.get_attribute_uint64('filesystem::free'));
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    _readBattery() {
+        if (!this._upower)
+            return null;
+        const get = name => this._upower.get_cached_property(name)?.unpack();
+        return Soup.parseBattery(get('IsPresent'), get('Percentage'), get('State'));
+    }
+
+    _remember(key, nowMs) {
+        this._state[key] = nowMs;
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(this._stateFile), 0o755);
+            GLib.file_set_contents(this._stateFile, Soup.serializeState(this._state));
+        } catch (e) {
+            logError(e, 'bors-shell: could not remember the soup event time');
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._cancellable.cancel();
+        this._upower = null;
+    }
+}
+
+// ---- "Pauza de ciorbă": opt-in break reminder ----------------------------------------------------
+class BreakReminder {
+    constructor(settings, board) {
+        this._settings = settings;
+        this._board = board;
+        this._state = {workedMs: 0};
+        this._last = GLib.get_monotonic_time();
+        this._wasEnabled = false;
+        this._idle = global.backend.get_core_idle_monitor();
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Break.TICK_MS, () => {
+            try {
+                this._tick();
+            } catch (e) {
+                logError(e, 'bors-shell: break reminder failed');
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _tick() {
+        const now = GLib.get_monotonic_time();
+        const elapsedMs = (now - this._last) / 1000;
+        this._last = now;
+        const enabled = this._settings.get_boolean('break-reminder-enabled');
+        if (!enabled) {
+            this._wasEnabled = false;
+            return;
+        }
+        if (!this._wasEnabled) {                       // just switched on: start counting from now
+            this._wasEnabled = true;
+            this._state = {workedMs: 0};
+            return;
+        }
+        const result = Break.breakTick(this._state, {
+            idleMs: this._idle.get_idletime(),
+            elapsedMs,
+            breakMinutes: this._settings.get_uint('break-minutes'),
+        });
+        this._state = result.state;
+        if (result.remind) {
+            const {title, body} = Break.breakText(result.minutes);
+            this._board.post('break', 'Pauza de ciorbă', 'alarm-symbolic', title, body);
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._idle = null;
+    }
+}
+
+// ---- automatic day/night look ---------------------------------------------------------------
+// Writes org.gnome.desktop.interface only at the moment the period flips (and once after enable / after the
+// settings changed), so a look picked by hand stays until the next flip. Values: see theme-logic.js.
+const THEME_INTERVAL_S = 60;
+
+class AutoTheme {
+    constructor(settings) {
+        this._settings = settings;
+        this._lastPeriod = null;
+        this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._ids = [];
+        for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour']) {
+            this._ids.push(settings.connect(`changed::${key}`, () => {
+                this._lastPeriod = null;                  // settings changed: apply the right look once
+                this._check();
+            }));
+        }
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, THEME_INTERVAL_S, () => {
+            this._check();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._check();
+    }
+
+    _check() {
+        try {
+            if (!this._settings.get_boolean('auto-theme-enabled')) {
+                this._lastPeriod = null;
+                return;
+            }
+            const hour = GLib.DateTime.new_now_local().get_hour();
+            const period = Theme.periodFor(hour,
+                this._settings.get_uint('day-starts-hour'), this._settings.get_uint('night-starts-hour'));
+            const step = Theme.themeStep(this._lastPeriod, period, {
+                scheme: this._interface.get_string('color-scheme'),
+                theme: this._interface.get_string('gtk-theme'),
+            });
+            this._lastPeriod = step.period;
+            for (const [key, value] of Object.entries(step.writes))
+                this._interface.set_string(key, value);
+        } catch (e) {
+            logError(e, 'bors-shell: automatic day/night look failed');
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
+        this._interface = null;
+    }
+}
+
 // 1.0 = GNOME default, below 1.0 = faster. Anything near 0 feels broken, so stay mild.
 const SLOW_DOWN_FACTOR = 0.8;
 
@@ -286,7 +592,14 @@ export default class BorsShellExtension extends Extension {
         } catch (e) {
             logError(e, 'bors-shell: could not tune animation speed');
         }
-        this._button = new BorsButton(this);
+        // Without the compiled schema (build step missing) the three habit features just stay off.
+        try {
+            this._settings = this.getSettings();
+        } catch (e) {
+            logError(e, 'bors-shell: settings schema not available');
+            this._settings = null;
+        }
+        this._button = new BorsButton(this, this._settings);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {
@@ -298,6 +611,12 @@ export default class BorsShellExtension extends Extension {
         this._gauge = new CiorbaGauge();
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
         this._updates = new UpdateNotifier();
+        if (this._settings) {
+            this._board = new NoticeBoard();
+            this._soup = new SoupEvents(this._settings, this._board);
+            this._break = new BreakReminder(this._settings, this._board);
+            this._autoTheme = new AutoTheme(this._settings);
+        }
     }
 
     disable() {
@@ -312,6 +631,15 @@ export default class BorsShellExtension extends Extension {
             Main.layoutManager.disconnect(this._startupId);
             this._startupId = 0;
         }
+        this._autoTheme?.destroy();
+        this._autoTheme = null;
+        this._break?.destroy();
+        this._break = null;
+        this._soup?.destroy();
+        this._soup = null;
+        this._board?.destroy();
+        this._board = null;
+        this._settings = null;
         this._updates?.destroy();
         this._updates = null;
         this._gauge?.destroy();

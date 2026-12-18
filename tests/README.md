@@ -5,7 +5,11 @@ Nothing here boots the OS (only CI can). These are the quick checks that catch m
 ```sh
 node tests/gauge-logic.test.mjs                       # panel gauge thresholds/messages
 /usr/bin/python3.12 -I tests/store-protected-test.py   # Store never removes system packages (helper + GUI lock)
+/usr/bin/python3.12 -I tests/store-extras-test.py       # per-user Flatpak scope/jobs + Romanian apt extras (Store + helper)
 node tests/update-logic.test.mjs                      # "updates are ready" notification text + 24 h rule
+/usr/bin/python3.12 -I tests/welcome-accent-test.py # Bun venit: accent block in gtk.css/gtk-dark.css, contrast, light Oala palette, extension switches loader
+for t in soup break theme; do node tests/$t-logic.test.mjs; done   # Bors extension: soup events, Pauza de ciorbă, day/night look
+glib-compile-schemas --strict --dry-run overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas   # extension settings schema
 python3 -I -m py_compile overlay/usr/bin/ciorba-store overlay/usr/bin/ciorba-welcome \
         overlay/usr/lib/ciorba/*.py artwork/*.py build/ci/boot-test.py
 for f in build/*.sh build/stages/*.sh build/chroot/setup.sh; do bash -n "$f"; done

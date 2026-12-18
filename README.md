@@ -17,7 +17,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: release 0.3 "Zarzavat".** Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: release 0.4 "Cimbru"** (0.3 "Zarzavat" is the last published one until 0.4 is shipped). Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
@@ -63,7 +63,7 @@ line underneath explaining what it means.
 **Look & motion.** Dark "Ciorbă caldă" by default, light "Smântână" one click away in *Bun venit*. Animations
 are tuned a little faster than stock GNOME (details below) and always honour the system "reduce animations" setting.
 
-## Works out of the box (0.3)
+## Works out of the box (0.4)
 
 * **Apps:** Ciorba Store browses Ubuntu's archive and *all* of Flathub (categories, search, real logos, detail pages).
   The installer lets you pick a preset (*Ciorbă simplă, de birou, creativă, de programator, de gamer, cu de toate*) and
@@ -74,6 +74,10 @@ are tuned a little faster than stock GNOME (details below) and always honour the
 * **Graphics and Wi-Fi drivers:** the **Drivere** launcher (Additional Drivers) and an installer option that runs
   `ubuntu-drivers install` for NVIDIA and proprietary Wi-Fi chips.
 * **VMs:** open-vm-tools (plus the `/mnt/hgfs` shared-folders mount), VirtualBox guest tools, QEMU/SPICE agents.
+* **New in 0.4:** pick your own accent colour in Bun venit (the top bar and dock stay tomato, and the app says so),
+  Romanian spell-check, hyphenation and thesaurus, LibreOffice's Romanian pack, **Murături** (Déjà Dup backups),
+  per-user Flatpaks removable without a password prompt, and optional panel habits: soup events ("Cămara e plină",
+  "Focul se stinge"), a "Pauza de ciorbă" break reminder and an automatic day/night look.
 * **Updates:** security updates install themselves (never an automatic reboot); everything else shows up in
   Ciorba Store, and the top bar tells you once a day when updates are "ready to cook".
 
@@ -85,8 +89,8 @@ Grab the ISO from the **[Releases page](../../releases)**: `ciorbaos-<version>-a
 GitHub's 2 GiB file limit it comes in `.partNN` pieces:
 
 ```sh
-cat ciorbaos-0.3.0-amd64.iso.part* > ciorbaos-0.3.0-amd64.iso
-sha256sum -c ciorbaos-0.3.0-amd64.iso.sha256
+cat ciorbaos-0.4.0-amd64.iso.part* > ciorbaos-0.4.0-amd64.iso
+sha256sum -c ciorbaos-0.4.0-amd64.iso.sha256
 ```
 
 Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtual machine works too
@@ -105,7 +109,7 @@ shim and GRUB.
 ## arm64 (ARM computers and VMs)
 
 There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS ISO (arm64)" → Run workflow**
-(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.3.0-arm64.iso`). It uses the same scripts
+(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.4.0-arm64.iso`). It uses the same scripts
 (`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
 Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
 UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that

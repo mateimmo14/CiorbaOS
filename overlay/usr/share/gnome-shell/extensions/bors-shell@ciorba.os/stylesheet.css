@@ -64,3 +64,6 @@
 .bors-gauge-hot     { color: #FF8A5C; }   /* tomato, bright enough for the dark panel */
 .bors-gauge-cold    { color: #9CC9F0; }   /* icy */
 .bors-gauge-perfect { color: #8FD16A; }   /* parsley */
+
+/* ---- long plain-language lines in the panel menus wrap instead of stretching the menu ---- */
+.bors-wrap { max-width: 22em; }

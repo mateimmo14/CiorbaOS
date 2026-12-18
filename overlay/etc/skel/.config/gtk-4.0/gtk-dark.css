@@ -1,5 +1,4 @@
-/* CiorbaOS: warm "broth" surfaces for libadwaita apps in dark mode. */
-@define-color accent_color #FF7A52;
+/* CiorbaOS: warm "broth" surfaces for libadwaita apps in dark mode (the accent block at the end is managed by Bun venit). */
 @define-color window_bg_color #231510;
 @define-color window_fg_color #FFF4DE;
 @define-color view_bg_color #1B100C;
@@ -13,3 +12,10 @@
 @define-color popover_fg_color #FFF4DE;
 @define-color sidebar_bg_color #2B1913;
 @define-color sidebar_fg_color #FFF4DE;
+
+/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */
+/* ciorba-accent: tomato */
+@define-color accent_color #FF7A52;
+@define-color accent_bg_color #E2552B;
+@define-color accent_fg_color #FFFFFF;
+/* <<< CiorbaOS accent */

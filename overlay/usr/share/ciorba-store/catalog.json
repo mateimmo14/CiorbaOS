@@ -163,6 +163,7 @@
       "category": "office",
       "source": "apt",
       "ref": "libreoffice",
+      "extras": ["libreoffice-l10n-ro"],
       "icon": "libreoffice-startcenter",
       "summary": "O suită de birou completă: text, calcul tabelar, prezentări și multe altele.",
       "featured": true

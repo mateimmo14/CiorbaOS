@@ -1,13 +1,15 @@
 
 /* ===== CiorbaOS additions (appended to the copied Yaru-red theme, GTK4) ====== */
+/* The accent is a named colour so the user's choice ("Condimentul tău" in Bun venit, written to
+ * ~/.config/gtk-4.0/gtk.css at USER priority) also recolours plain GTK4 apps that use this theme. */
 @define-color accent_color #E2552B;
 @define-color accent_bg_color #E2552B;
 @define-color accent_fg_color #FFFFFF;
 
-selection { background-color: #E2552B; color: #FFFFFF; }
+selection { background-color: @accent_bg_color; color: @accent_fg_color; }
 window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
 button, entry, spinbutton { border-radius: 10px; }
-button.suggested-action { background-image: none; background-color: #E2552B; color: #FFFFFF; }
-progressbar progress, scale highlight, levelbar block.filled { background-color: #E2552B; background-image: none; }
-switch:checked { background-color: #E2552B; background-image: none; }
-check:checked, radio:checked { background-color: #E2552B; background-image: none; color: #FFFFFF; }
+button.suggested-action { background-image: none; background-color: @accent_bg_color; color: @accent_fg_color; }
+progressbar progress, scale highlight, levelbar block.filled { background-color: @accent_bg_color; background-image: none; }
+switch:checked { background-color: @accent_bg_color; background-image: none; }
+check:checked, radio:checked { background-color: @accent_bg_color; background-image: none; color: @accent_fg_color; }

@@ -2,6 +2,31 @@
 
 Instructions for any AI model (or human) working in this repo. Read this first.
 
+## 0. Read this first (60 seconds)
+
+**What this is.** CiorbaOS = Ubuntu 24.04 LTS + a custom GNOME session (**Bors Desktop**) + its own app store, welcome app and installer, all dressed as a warm bowl of Romanian soup. Owner: `mateimmo14`. Repo: `mateimmo14/CiorbaOS`. The OS is Romanian-first and a little silly on purpose, but never unusable.
+
+**Seven things that must never be forgotten**
+1. **Everything a normal user sees is Romanian** (comma-below ș ț, Romanian plural rules). Terminal output, logs and repo docs stay English; Flathub app descriptions stay English.
+2. **The ISO is built only by GitHub Actions.** Never build it by hand in a dev container. Local work = unit tests, `bash -n`/shellcheck, running GTK apps under `xvfb-run`, looking at rendered artwork.
+3. **Releases happen only when the owner asks**, by pushing to branch `deploy` (the workflows publish the release; the commit message is the release note). Never push to `deploy` on your own.
+4. **Never claim something works when only CI or real hardware can prove it.** Say "untested until CI runs". The honest list of what was never run on a booted system is in §1.
+5. **Models other than Claude work on branch `ai-work` and open PRs** into `claude/laughing-dirac-r8hv8g` (§4 item 10).
+6. **Keep this file current.** Before you stop (or when the owner says "stop"), rewrite §1. Push everything before usage runs out.
+7. **The joke lives in the name, the plain line says what happens.** Never joke in errors that need action or around destructive things (§2 "Tone").
+
+**Where to find what**
+| You want | Read |
+|---|---|
+| What was done, what is untested, what is next | §1 |
+| Look, voice, mottos, microcopy, UX patterns, themes, icons | §2 |
+| Which images are supplied vs drawn | §3 |
+| How to work in the repo, branch/PR flow | §4 |
+| Repo map | §5 |
+| The owner's standing decisions, do/don't, how to talk to them | §6 |
+| Where state lives (there is **no database**), file/gsettings/global-storage keys | §7 |
+| Roadmap, release naming, ideas not done yet | §8 |
+
 ## 1. Continue here (handoff log)
 
 > **Rule for Claude:** whenever the user says "stop" (or the session ends), rewrite
@@ -10,8 +35,15 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow for models other than Claude:** work only on branch `ai-work`, open PRs into `claude/laughing-dirac-r8hv8g`, never push to `main`/`deploy` (details: §4 item 10).
 
-**Last updated:** 2026-12-18 (0.3 released). The user wants this file kept current and everything pushed before usage runs out; the work is handed to another model (Codex) next.
+**Last updated:** 2026-12-18 (0.3 released; 0.4 "Cimbru" built on the dev branch, not released). The user wants this file kept current and everything pushed before usage runs out; the work is handed to another model (Codex) next.
 Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-12-18 13:33, before the 0.2/0.3 work: `main` still has only the OLD amd64 workflow, so "Run workflow" exists for amd64 only and not for arm64 until dev is merged again) and `deploy` (every push there publishes a release, see below). Pushing to `deploy` is outward-facing (public release): only do it when the user asks. The user asked for it for 0.2 and for 0.3 ("Put on deploy"), so 0.3 went out as **v0.3.0 "CiorbaOS 0.3 „Zarzavat”"** (commit 56da168, 2026-12-18): both deploy workflows green (amd64: build + BIOS/UEFI/Secure Boot boot tests; arm64: build + `uefi-arm64` boot test), release has `ciorbaos-0.3.0-{amd64,arm64}.iso` + `.sha256` + `.manifest`, release notes = the commit body (trailers stripped, no session link). Boot screenshots of that build: the BIOS one shows Bun venit fully opaque, tomato buttons, "versiunea 0.3 „Zarzavat”"; the Secure Boot and UEFI finals were caught while the session was still starting (bare desktop / bare grey top bar with a truncated gauge label), not a regression: the UEFI serial log shows the user session scope starting at the very end. No dock appears in any CI frame (dock is `BOTTOM` + `intellihide`; hidden behind the Welcome window or not drawn yet), unverified either way. Commit 4247e49 (system packages unremovable in the Store, per-commit deploy concurrency) is on the dev branch only.
+
+**0.4 "Cimbru" work (2026-12-18, on the dev branch, NOT released; built by three subagents, reviewed by me; only pure logic, py/node tests and xvfb runs, nothing in a real shell or image):**
+* **Bors extension** (`bors-shell@ciorba.os`): gauge text now wraps; settings schema `org.gnome.shell.extensions.bors` (`schemas/`, compiled in `setup.sh`; keys `soup-events-enabled` true, `break-reminder-enabled` false, `break-minutes` 50 (10..180), `auto-theme-enabled` false, `day-starts-hour` 7, `night-starts-hour` 19); panel-menu section „Obiceiuri de bucătar" with switches; soup events „Cămara e plină" (disk ≥90 %, 6 h cooldown) and „Focul se stinge" (battery ≤15 % discharging, 15 min); „Pauza de ciorbă" idle-aware break reminder; auto day/night look (day = `prefer-light` + `Ciorba`, night = `prefer-dark` + `Ciorba-dark`, same values Bun venit writes). Pure logic in `soup-logic.js`, `break-logic.js`, `theme-logic.js` with `tests/*.test.mjs`. If the compiled schema is missing the features stay off. NEVER loaded in a real GNOME Shell (UPower proxy, idle monitor, MessageTray.Source, signals unverified).
+* **Bun venit**: „Condimentul tău" accent picker (Roșie, Pătrunjel, Lămâie, Sfeclă) writes a managed marker block into `~/.config/gtk-4.0/gtk.css` + `gtk-dark.css` (honest note: top bar, dock and GTK3 stay tomato); „Mai multă ciorbă" switches bound to the extension schema (hidden if absent; `CIORBA_BORS_SCHEMA_DIR` override); „Murături" shortcut row (hidden without Déjà Dup); `launch_desktop` crash on a missing .desktop fixed. `ciorba-ui.css` + `gtk-extra-4.0.css` now derive from `@accent_*`. `overlay/etc/xdg/kitty/ciorba-light.conf` is an opt-in light Oala palette (kitty 0.32 has no auto switching). Test: `tests/welcome-accent-test.py`.
+* **Store/packages**: per-user Flatpaks are removed/updated as the user (no pkexec), system ones through the helper; catalog `extras` expand into one `apt-install` (`store-helper apt-install` takes up to 8 extra validated names, skips ones without a candidate; LibreOffice → `libreoffice-l10n-ro`; `libreoffice-help-ro` does not exist on noble); `hyphen-ro`, `mythes-ro`, `deja-dup` added to `packages.list` (+8 MB), Déjà Dup renamed **Murături** (GenericName „Copii de rezervă") with a pickle-jar icon for `org.gnome.DejaDup`. Test: `tests/store-extras-test.py`.
+* Version strings bumped to 0.4 / „Cimbru" everywhere (checklist above); workflows also run on `pull_request` into the dev branch (for `ai-work` PRs).
+* Wallpapers: the owner is upscaling their Gemini images and will upload them on `ai-work` (`assets/wallpaper-*.png`); when told, check, run `artwork/generate.py`, look, merge.
 
 **Final bug round before 0.3 (two review agents + me, all STATIC checks only, nothing ran on a booted image):**
 * Calamares `shellprocess_cleanup` purged the nonexistent `lupin-casper`, so apt aborted and installed systems kept calamares + casper; now `apt-get purge -y calamares casper` (no `--autoremove` on purpose, untested mass removal). **Never ran: watch the first real install.**
@@ -29,7 +61,7 @@ Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-
 **0.3 "Zarzavat" (chosen by me as default, the user has not picked a codename; change = the version bump checklist below), released as v0.3.0 from `deploy`:** (1) Ciorba Store browses all of Flathub with real logos (details in the Store paragraph below); (2) out-of-the-box: ffmpegthumbnailer, cups + printer drivers (gutenprint, brlaser, hplip, cups-pdf), sane-airscan, avahi, bluetooth extras, alsa-ucm-conf, VirtualBox guest tools (amd64 only), VMware shared folders mount (`mnt-hgfs.mount`), unattended security updates (`52ciorba-unattended`), an update counter (`update-check` timer -> `/var/lib/ciorba/updates-count`) and a Romanian "actualizări gata de gătit" notification in the Bors extension (`update-logic.js`), "Drivere" launcher (Additional Drivers, drawn icon `jockey`) and an opt-in installer item `drivers` that runs `ubuntu-drivers install`; (3) the old `systemctl mask apt-daily*` in setup.sh was REMOVED (it would have disabled all automatic updates on installed systems; the live session is silenced with `ConditionKernelCommandLine=!boot=casper` drop-ins instead). Everything is statically checked only (node/python/shell tests, apt simulation on amd64 + arm64, desktop-file-validate, systemd-analyze verify); nothing ran on a booted image yet. Check the next CI run.
 
 **Releases (user decision, 2026-12-18):** done by workflows only. Every push to branch `deploy` builds, boot-tests and publishes a GitHub release named after the commit message (title = subject, description = body) with tags `v<minor>.N` (`v0.2.0`, `v0.2.1`, ...). Logic: `build/ci/release.sh`, shared by `build-iso.yml` (amd64) and `build-iso-arm64.yml`; whichever finishes first creates the release, the other attaches. The Claude session type cannot create releases itself (HTTP 403) and must not work around that.
-**Version bump checklist** (0.2 "Perișoare" is current): `build/config.env` (`OS_VERSION`, `OS_CODENAME`, `ISO_LABEL`), `overlay/usr/share/calamares/branding/ciorba/branding.desc`, `VERSION` in `overlay/usr/bin/{ciorba-store,ciorba-welcome,ciorbafetch}` (+ `USER_AGENT` in ciorba-store) and the label in ciorba-welcome, README status line. Codenames are soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat (other candidates the user saw: Rădăuțeană, Burtă, Zarzavat, Găluște).
+**Version bump checklist** (0.4 "Cimbru" is current): `build/config.env` (`OS_VERSION`, `OS_CODENAME`, `ISO_LABEL`), `overlay/usr/share/calamares/branding/ciorba/branding.desc`, `VERSION` in `overlay/usr/bin/{ciorba-store,ciorba-welcome,ciorbafetch}` (+ `USER_AGENT` in ciorba-store) and the label in ciorba-welcome, README status line. Codenames: soups up to 0.3 (0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat), **ingredients from 0.4 on** (user decision 2026-12-18: 0.4 **Cimbru**; the other four options offered were Leuștean, Pătrunjel, Mărar, Tarhon). The owner always picks the name: offer five, then use their choice.
 
 **State of CI (2026-12-18, commit 1c2365f, pushed to both the dev branch and `deploy`):** amd64: build OK, BIOS + UEFI + Secure Boot boot tests all PASS, release published. arm64 (`build-iso-arm64.yml`): build OK on the `ubuntu-24.04-arm` runner, QEMU UEFI boot test PASS, release job OK. First release **v0.2.0 "CiorbaOS 0.2 „Perișoare”"** carries `ciorbaos-0.2.0-amd64.iso` and `ciorbaos-0.2.0-arm64.iso` (+ .sha256/.manifest). Boot screenshots show the Bors desktop, the new "Instalează CiorbaOS" tile icon and version text 0.2 „Perișoare”. One thing to watch: the very last boot-test screenshot (taken right when GDM starts + 25 s) catches the Bun venit window half transparent; earlier screenshots in the same run show it opaque, so it is probably the 350 ms fade-in meeting a busy boot, but re-check if it keeps showing up. The off-centre Plymouth logo on VMware cannot be seen in QEMU; only the user's VMware VM can confirm the fix.
 
@@ -76,7 +108,7 @@ never build the ISO by hand in the dev container).
 3. Try the installer path in a VM by hand if possible (the user can); CI does not install.
 4. ~~Verify the 18 Flathub ids in the store catalog~~ done 2026-12-18 against `GET /api/v2/appstream` (one was wrong: `org.mozilla.Thunderbird` -> `org.mozilla.thunderbird`, fixed).
 4b. **Ciorba Store shows all of Flathub (2026-12-18, subagent work, uses the live API, never run on a real image):** `ciorba-store` browses `collection/popular` and `collection/category/<id>` (30 per page, "Arată mai multe", 11 category chips incl. Educație/Știință/Sănătate which are Flathub-only), merges Flathub `POST /search` with the curated catalog and apt (debounce 350 ms, filtered by `platform.machine()` against `arches`), real logos downloaded to `~/.cache/ciorba-store/icons/` (6-thread pool, dedup, letter avatar until loaded), API answers cached 1 h in `~/.cache/ciorba-store/api/` (stale answer used when offline), detail dialog per app, Installed page lists any installed Flatpak. Verified: `tests/store-flathub-test.py` (pure parts) and screenshots under xvfb with the real network (Explore shelf, category + 2 pages, search, detail, offline via `CIORBA_FLATHUB_API=http://127.0.0.1:9/api/v2`, installed with a fake `flatpak`). NOT verified: install/remove through pkexec/flatpak, arm64, the flathub remote on a real image (`store-helper` adds it lazily on first install, so the first Flatpak install needs internet), API shape changes (documented at https://flathub.org/api/v2/openapi.json).
-5. Nice to have: Romanian README, gettext if a second language is ever wanted, a LICENSE (the user has not chosen one).
+5. Nice to have: gettext if a second language is ever wanted. (README is English on purpose; LICENSE is chosen: PolyForm Strict.)
 6. Releases/PRs only when the user asks.
 
 ### Unverified (only CI or real hardware can prove it)
@@ -110,7 +142,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 
 | Thing | CiorbaOS name | | Thing | CiorbaOS name |
 |---|---|---|---|---|
-| OS | CiorbaOS (releases are soups: 0.1 "Zeamă", 0.2 "Perișoare") | | Disks | Frigider |
+| OS | CiorbaOS (releases: soups 0.1 "Zeamă", 0.2 "Perișoare", 0.3 "Zarzavat"; ingredients from 0.4 "Cimbru") | | Disks | Frigider |
 | Desktop | **Bors Desktop** (session `bors`) | | Archive manager | Borcan |
 | App store | **Ciorba Store** (`os.ciorba.Store`) | | Videos | Televizorul |
 | First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
@@ -137,6 +169,59 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 - libadwaita/GTK4 apps ignore theme names → accent and dark surface colours come from `@define-color` in `/etc/skel/.config/gtk-4.0/gtk.css` and `gtk-dark.css`.
 - Our own apps: GTK4 + libadwaita (`Adw.Application`, `Adw.ToolbarView`, `Adw.StatusPage`, `Adw.AlertDialog`, `Adw.AboutDialog`), shared look in `overlay/usr/share/ciorba/ciorba-ui.css`. Don't hand-roll what Adw already has.
 - Oala (kitty) uses the broth/tomato palette from `overlay/etc/xdg/kitty/kitty.conf`. GNOME Terminal is not installed; "Deschide în Oala" in Cămara comes from `overlay/usr/share/nautilus-python/extensions/ciorba-oala.py`.
+
+### Voice, mottos and microcopy (catalogue: reuse these, extend in the same spirit)
+
+**The owner's tagline** (use it in README/marketing, it is the promise of the whole OS): „**Îți face atât de poftă, încât te oprești din muncă.**" (it makes you so hungry that you stop working).
+
+**Voice.** Romanian, warm, short, kitchen-flavoured. Titles, subtitles, empty states and loading lines may joke; the line that says what to do or what is happening is plain Romanian. Pun on the *name*, never on the *failure*. Imperative for buttons ("Instalează", "Elimină", "Păstrează"), no exclamation marks except celebrations ("e pe masă!").
+
+| Where | Joke line | Plain line / action |
+|---|---|---|
+| Store hero | „Servește-te cu aplicații!" | „Mii de aplicații din Ubuntu și Flathub. Zero snap-uri, extra smântână." |
+| Store eyebrow / shelf | „SERVIT FIERBINTE" / „Recomandate" | category chips (Toate, Internet, Birou, Grafică, Audio și video, Jocuri, Dezvoltare, Sistem, Utilitare, Educație, Știință, Sănătate), „Arată mai multe" |
+| Store states | „Se încălzește ciorba…" (loading), „Nu am găsit nimic în oală" (no results), „Cămara e goală" (apt lists empty) | button: „Instalează" → „Se lucrează…" → „Instalat ✓"; toast „{App} e pe masă!" / „Am eliminat {App}."; failure: „Nu a mers pentru {App}." + „Detalii" |
+| Welcome | „Bun venit în CiorbaOS", „Alege-ți zeama", „Începe de aici" („Aplicațiile de bază, cu nume de bucătărie.") | „Gata de instalare?" + „Instalează CiorbaOS" / „Continuă să o încerc" |
+| Installer slides | „Bors Desktop: Un desktop cald și rapid, construit pe GNOME. Proaspăt din oală." / „Ciorba Store: … Fără snap-uri, cu extra smântână." | „Aproape gata: Se copiază fișierele și se configurează sistemul. Poate dura câteva minute." |
+| Installer app step | presets „Ciorbă simplă / de birou / creativă / de programator / de gamer / cu de toate" | each lists what is inside, in plain words |
+| GRUB | „Încearcă sau instalează CiorbaOS (sesiune live)" | „grafică sigură (nomodeset)", „pornire detaliată + consolă serială (pentru depanare)", „Verifică discul pentru erori", „Setări firmware UEFI" |
+| Updates | „Sunt actualizări gata de gătit" | count + „Deschide Ciorba Store" |
+| Panel gauge | „Ciorbă Fierbinte / Rece / Perfectă · NN%" | state meaning line (see "The computer is a pot of soup") |
+| Panel menu | „Linguri de înțelepciune": a random one-liner, e.g. „Ciorba bună nu se grăbește.", „Un pic de smântână face orice bug mai suportabil.", „Backup-ul e ca ciorba de a doua zi: mai bun decât crezi.", „Un reboot e un borș proaspăt.", „Sudo e ca ardeiul iute: puțin, și cu grijă." | add new ones to `WISDOM` in `extension.js`, same tone |
+| Removal dialog | **deliberately serious**: „Elimini {App}?" / „Aplicația va fi dezinstalată. Documentele tale nu sunt atinse." default response „Păstrează" | only the „Elimină" button is destructive |
+
+**Recurring motifs** (use them, do not invent unrelated jokes): bowl/ciorbă, smântână (sour cream) = polish and extras, borș, oală (pot), cămară (pantry), linguri, condimente (spices = settings/choices), „gata de gătit", „fierbinte/rece/perfectă", folk-embroidery rhombi.
+
+### UX principles and UI patterns
+
+1. **Joke + plain pair** everywhere (headline jokes, the line under it is literal).
+2. **Safe defaults, honest limits.** Dark look, Bors as the only session, no snaps, security updates automatic but no automatic reboot, non-fatal installer app step. If a feature cannot do something (e.g. accent colour does not recolour the shell), say so plainly in the UI.
+3. **Never block, always show progress.** Long work runs in a queue with a live activity bar; raw helper output is available under „Detalii". One apt/flatpak task at a time (they fight over the dpkg lock).
+4. **Destructive = serious and reversible-by-default.** Confirm dialogs default to the safe answer; system packages are locked (`PROTECTED_APT`), never removable from the Store.
+5. **Keyboard and contrast.** Everything reachable by keyboard; text on the accent must stay readable (white on tomato; a light accent such as lemon needs dark text).
+6. **Respect the system.** `enable-animations`, dark/light preference, locale. Never promise per-effect compositor animations (GNOME has no such knobs).
+7. **Don't hand-roll what libadwaita has.** `Adw.ToolbarView`, `Adw.StatusPage` (empty states), `Adw.AlertDialog`, `Adw.AboutDialog`, `Adw.SwitchRow`, `Adw.ActionRow`, toasts for outcomes.
+
+**Shared UI patterns** (CSS in `overlay/usr/share/ciorba/ciorba-ui.css`): hero banner = gradient `120deg #F0703F → #E2552B → #B8321E`, radius 26 px, cream text, soft paprika shadow; category chips = pills, selected chip in accent; cards = radius ~20 px, subtle surface, app logo left, source badge („FLATHUB" green pill, apt badge), action button bottom-right; accent button class `suggested-action`/`get-button`; installed button `installed-button`; letter-avatar fallback while a logo downloads; toasts (5 s) for results; `Adw.StatusPage` with a food pun for empty/offline states.
+
+### Themes and the boot-to-desktop look
+
+| Piece | What it is |
+|---|---|
+| **Ciorbă caldă** (default) | dark: `Ciorba-dark` GTK/shell theme, `color-scheme=prefer-dark`, wallpaper „Ciorbă de Seară" (`wallpaper-dark.png`), Yaru-red based with `gtk-extra-*.css` appended |
+| **Smântână** | light: `Ciorba` theme, wallpaper „Smântână" (`wallpaper-light.png`); switched in Bun venit („Alege-ți zeama") |
+| Accent | tomato `#E2552B` by default; libadwaita apps read it from `~/.config/gtk-4.0/gtk.css` (+ `gtk-dark.css`), our apps also carry it in `ciorba-ui.css`. 0.4 adds user-selectable accents (see §1, "0.4 work") |
+| Fonts / cursor / icons | Ubuntu Sans 11, Ubuntu Sans Mono 13, cursor DMZ-White, icon theme `Ciorba` (inherits Yaru-red, Yaru, hicolor) |
+| GRUB | the dark wallpaper blurred and dimmed so the Romanian menu text stays readable; light-red highlight bar |
+| Plymouth | logo + slow „breathing", ~0.6 s fade-in, ring-of-dots spinner (8 frames), re-centred on every size change (VMware fix) |
+| GDM login | logo (256 px) + dark wallpaper, autologin in the live session |
+| Installer (Calamares) | branding `ciorba`: tomato stylesheet, welcome art, 3 drawn slides (rhombi border, soup scenes), app presets with drawn icons |
+| Oala (kitty) | broth `#1B100C` background, cream `#FFF4DE` text, tomato selection/cursor `#E2552B`, Ubuntu Sans Mono 12, beam cursor, powerline round tabs, no audio bell |
+| Motif | folk-embroidery rhombi (red/cream/green) as borders on wallpapers and slides |
+
+### Icon style
+
+Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written into the `Ciorba` icon theme under the app's **real icon name**, so no `.desktop` file is edited). Spec: 512×512 SVG, rounded tile `x32 y28 w448 h448 rx110`, vertical gradient (a different hue per app, warm palette), soft drop shadow, thin white top highlight, glyph in cream `#FFF4DE` with **one** accent colour, same stroke weights everywhere. Jokes in the glyphs (Oala = pot with a prompt, Frigider = fridge, Abac = abacus, Borcan = jar, Murături = pickle jar). Preview the family with `python3 artwork/appicons.py sheet /tmp/sheet.png` and LOOK at it before committing. Panel/symbolic icons are 16×16 monochrome (`#bebebe`), see `symbolic_svg()` in `artwork/generate.py`. Store/Welcome/installer badges nest the logo disc on a tile with a small glyph badge.
 
 ## 3. Images: what is supplied vs. drawn from code
 
@@ -190,3 +275,61 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 `/usr/lib/ciorba/rebrand.sh`, `/usr/share/glib-2.0/schemas/90_ciorba.gschema.override`,
 `/usr/share/ciorba/gtk-extra-3.0.css`, `gtk-extra-4.0.css`, `/etc/skel/.face`, `/usr/share/plymouth/themes/ciorba/ciorba.plymouth`,
 `/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/`, `/etc/dconf/db/local.d/`, `/usr/share/icons/Ciorba/index.theme`.
+
+## 6. The owner: standing decisions, do and don't
+
+**Standing decisions (all given by the owner, still in force)**
+* ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
+* Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
+* Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The owner may replace the wallpapers with upscaled versions (same file names, PNG, ~4000×2250); `generate.py` resizes to 3840×2160.
+* License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others). New files get the SPDX header.
+* Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
+* Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
+* Other models: branch `ai-work` + PRs; Claude reviews and merges when the owner says so.
+* Chosen product ideas: the computer is a pot of soup (gauge), one terminal named Oala (kitty), no snaps, Store shows all of Flathub, installer app presets, auto security updates, releases for amd64 **and** arm64.
+
+**How to talk to the owner**: short, plain, human; always say *why* something is the way it is; for anything that changes over time (tool UIs, prices, model names, app versions) look up current docs instead of answering from memory and link the sources; don't recite what you know about them, just use it; give options (usually five) when they ask for names/ideas, then go with their pick. The owner has a **slow internet connection**: avoid asking them to download big things, prefer resumable links and small pieces. They test in VMware (and may be on macOS); they cannot click GitHub Actions artifacts easily, so hand over the Releases page or a direct link.
+
+**Do**
+* Read §0–§2 and the files you touch before editing; run the checks in `tests/README.md`; look at rendered artwork/screenshots.
+* Add a test next to any new pure logic (see `tests/*.test.mjs`, `tests/*.py`).
+* Prefer overrides to editing package-owned files; re-apply branding from `rebrand.sh`/`rename-apps.py`.
+* Write what you verified AND what you could not in commits/PRs and in §1.
+* Offer 5 name options when naming something; keep jokes consistent with the catalogue in §2.
+
+**Don't**
+* Don't build the ISO locally; don't push to `deploy`, `main` or the dev branch as a non-Claude model; don't create releases or PRs outside the agreed flow; don't work around a 403 (the Claude session type cannot create releases).
+* Don't use cedilla ş ţ; don't leave English strings in the GUI; don't joke in errors/destructive dialogs.
+* Don't add snaps, Firefox-snap stubs, or telemetry. Don't commit rendered PNGs of drawn art (they are built).
+* Don't publish credentials or the owner's personal details anywhere (commits, release notes, docs).
+* Don't claim a feature works from a unit test alone if it needs a booted system.
+
+## 7. Where state lives (there is no database)
+
+CiorbaOS has no database. State is plain files and settings:
+
+| What | Where | Written by / notes |
+|---|---|---|
+| Pending-updates count | `/var/lib/ciorba/updates-count` | `usr/lib/ciorba/update-check` (timer + after every dpkg run); read by the Bors extension |
+| Installer failures | `/var/lib/ciorba/apps-not-installed` | `ciorbaapps` Calamares job: one apt package per line, plus the line `drivere` when the driver step failed; read by Bun venit; the Store must ignore the non-package line |
+| Live-session marker | `/var/lib/ciorba/live` (removed by the post-install cleanup) | live session only |
+| Update-notification cooldown | `$XDG_STATE_HOME/ciorba/update-notified` | Bors extension (`update-logic.js`) |
+| Store caches | `~/.cache/ciorba-store/api/*.json` (1 h), `~/.cache/ciorba-store/icons/<app-id>.png` | `ciorba-store`; stale API answers are used when offline |
+| Store data (static) | `/usr/share/ciorba-store/catalog.json` (curated apps, apt + Flathub ids, `arches`, optional extras) | edit by hand; verify Flathub ids against `https://flathub.org/api/v2/appstream/<id>` |
+| Accent / look | `~/.config/gtk-4.0/gtk.css` and `gtk-dark.css` (from `/etc/skel`), gsettings `org.gnome.desktop.interface` `gtk-theme` + `color-scheme` | Bun venit |
+| Defaults | `/usr/share/glib-2.0/schemas/90_ciorba.gschema.override` (every section is duplicated for `:ubuntu` by `setup.sh`), dconf `local.d` (now only comments) | build time |
+| Extension settings (0.4) | gsettings schema `org.gnome.shell.extensions.bors` (keys in §1 "0.4 work") in the extension's own `schemas/` dir, compiled at build | Bors extension + Bun venit |
+| Calamares global storage | `packagechooser_presets`, `packagechooser_apps` (selected ids), `hasInternet` (set only because `welcome.conf` lists `internet` in `check:`) | read by the `ciorbaapps` job; id → package tables live in `etc/calamares/modules/ciorbaapps.conf` |
+| Build config | `build/config.env` (name, version, codename, mirror, ISO label), package lists in `build/packages*.list` | version bump checklist in §1 |
+
+## 8. Roadmap, naming, ideas not done yet
+
+**Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4: **0.4 Cimbru** (thyme). Unused good ones: Leuștean (lovage, the herb that makes ciorbă taste like ciorbă), Pătrunjel, Mărar, Tarhon, Usturoi, Smântână, Ardei, Țelină, Păstârnac, Cartof.
+
+**Backlog (not scheduled)**
+* The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.
+* Real 4K wallpapers (the owner is upscaling their Gemini images: replace `assets/wallpaper-*.png`) and a true vector logo.
+* Confirm with the owner that the supplied images are theirs to license (NOTICE.md).
+* Light-theme polish for Oala (kitty), GDM/shell recolouring for accents (not possible without per-accent shell themes), more soup events (RAM, temperature spikes), sound theme (bubbling pot), gettext if a second language ever appears.
+* CI idea: install the ISO into a virtual disk and boot it (hard to script with Calamares); until then the install path stays hand-tested.
+* Known issues: see §1 "Found, NOT fixed" and the Ubuntu-logo note (the owner saw an Ubuntu logo in the app picker; not reproduced in CI frames).

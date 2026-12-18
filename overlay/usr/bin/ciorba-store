@@ -27,7 +27,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -40,7 +40,7 @@ API_TTL = 3600          # seconds an API answer is considered fresh
 PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
 ICON_WORKERS = 6
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
-USER_AGENT = "CiorbaStore/0.3 (+https://github.com/mateimmo14/CiorbaOS)"
+USER_AGENT = "CiorbaStore/0.4 (+https://github.com/mateimmo14/CiorbaOS)"
 
 # Our category ids -> Flathub main categories (the API takes lower-case ids).
 CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",
@@ -75,25 +75,103 @@ def installed_apt():
     return {line.split()[0] for line in out.splitlines() if line.endswith(" ii ") or line.endswith(" ii")}
 
 
-def installed_flatpak_info():
-    """{app id: (name, summary)} of installed Flatpak apps (tab separated when not on a tty)."""
+def parse_flatpak_list(text):
+    """Parse `flatpak list --app --columns=application,name,description,installation` (tab separated when not on a
+    tty) into {app id: (name, summary, scopes)}. scopes is a frozenset of "user" / "system": the same app can be
+    installed in both places (two lines); any named installation other than "user" is handled like "system"."""
+    info = {}
+    for line in text.splitlines():
+        parts = [p.strip() for p in line.split("\t")]
+        if not parts or not FLATPAK_ID.match(parts[0]):
+            continue
+        scope = "user" if len(parts) > 3 and parts[3].lower() == "user" else "system"
+        name = parts[1] if len(parts) > 1 and parts[1] else parts[0]
+        summary = parts[2] if len(parts) > 2 else ""
+        old = info.get(parts[0])
+        info[parts[0]] = (old[0] if old else name, old[1] if old else summary,
+                          (old[2] if old else frozenset()) | {scope})
+    return info
+
+
+def installed_flatpak_full():
+    """{app id: (name, summary, scopes)} of installed Flatpak apps, user and system installations alike."""
     import subprocess
     try:
-        out = subprocess.run(["flatpak", "list", "--app", "--columns=application,name,description"],
+        out = subprocess.run(["flatpak", "list", "--app", "--columns=application,name,description,installation"],
                              capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return {}
-    info = {}
-    for line in out.splitlines():
-        parts = [p.strip() for p in line.split("\t")]
-        if parts and FLATPAK_ID.match(parts[0]):
-            info[parts[0]] = (parts[1] if len(parts) > 1 and parts[1] else parts[0],
-                              parts[2] if len(parts) > 2 else "")
-    return info
+    return parse_flatpak_list(out)
+
+
+def installed_flatpak_info():
+    """{app id: (name, summary)} of installed Flatpak apps."""
+    return {ref: (name, summary) for ref, (name, summary, _s) in installed_flatpak_full().items()}
 
 
 def installed_flatpak():
     return set(installed_flatpak_info())
+
+
+APT_NAME = re.compile(r"^[a-z0-9][a-z0-9+.\-]*(:[a-z0-9]+)?$")  # same rule as store-helper
+# Jobs that run as the USER (no pkexec, no root): a per-user Flatpak belongs to the user, root has no say in it.
+USER_JOBS = {
+    "user-flatpak-remove": ["flatpak", "uninstall", "--user", "-y", "--noninteractive"],
+    "user-flatpak-update": ["flatpak", "update", "--user", "-y", "--noninteractive"],
+}
+
+
+def job_argv(args, helper=HELPER, no_pkexec=NO_PKEXEC):
+    """The command line for one job: a user job runs directly, anything else goes through the root helper."""
+    if args and args[0] in USER_JOBS:
+        if any(not FLATPAK_ID.match(a) for a in args[1:]):
+            raise ValueError("suspicious app id")
+        return USER_JOBS[args[0]] + list(args[1:])
+    return ([] if no_pkexec else ["pkexec"]) + [helper] + list(args)
+
+
+def app_extras(app):
+    """Extra apt packages that come with an apt app (optional "extras" in the catalog, e.g. the Romanian pack of
+    LibreOffice). They are installed in the same task and are not cards of their own. Flatpaks have none (their
+    locale extensions follow the system language). The helper drops the ones this system does not have."""
+    if app.get("source") != "apt":
+        return []
+    out = []
+    for name in app.get("extras") or []:
+        if isinstance(name, str) and APT_NAME.match(name) and not name.endswith("-") and name != app["ref"] \
+                and name not in out:
+            out.append(name)
+    return out[:8]
+
+
+def install_job(app):
+    if app["source"] == "apt":
+        return ["apt-install", app["ref"]] + app_extras(app)
+    return ["flatpak-install", app["ref"]]
+
+
+def remove_jobs(app, scopes=frozenset({"system"})):
+    """Jobs that remove an app. Only the app itself goes (apt autoremove takes the orphans). A Flatpak is removed
+    from every place it is installed: user scope as the user, system scope through the helper."""
+    if app["source"] == "apt":
+        return [["apt-remove", app["ref"]]]
+    jobs = []
+    if "user" in scopes:
+        jobs.append(["user-flatpak-remove", app["ref"]])
+    if "system" in scopes or not scopes:
+        jobs.append(["flatpak-remove", app["ref"]])
+    return jobs
+
+
+def flatpak_update_jobs(scope_sets):
+    """Update jobs for the given installed-app scope sets: the root helper only when something is installed
+    system-wide (no password prompt for users who only have per-user apps), the user job for per-user ones."""
+    jobs = []
+    if any("system" in sc for sc in scope_sets):
+        jobs.append(["flatpak-update"])
+    if any("user" in sc for sc in scope_sets):
+        jobs.append(["user-flatpak-update"])
+    return jobs
 
 
 def apt_lists_empty():
@@ -765,6 +843,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.installed_apt = set()
         self.installed_fp = set()
         self.installed_fp_info = {}
+        self.installed_fp_scopes = {}
         self.busy = set()
         self.buttons = []
         self.log = Gtk.TextBuffer()
@@ -806,11 +885,13 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def refresh_installed(self, then=None):
         def work():
-            apt, fp = installed_apt(), installed_flatpak_info()
+            apt, fp = installed_apt(), installed_flatpak_full()
             GLib.idle_add(done, apt, fp)
 
         def done(apt, fp):
-            self.installed_apt, self.installed_fp, self.installed_fp_info = apt, set(fp), fp
+            self.installed_apt, self.installed_fp = apt, set(fp)
+            self.installed_fp_info = {r: (n, d) for r, (n, d, _s) in fp.items()}
+            self.installed_fp_scopes = {r: sc for r, (_n, _d, sc) in fp.items()}
             self.sync_buttons()
             self.rebuild_installed_page()
             if then:
@@ -1092,8 +1173,8 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def reheat(self):
         jobs = [["apt-upgrade"]]
-        if GLib.find_program_in_path("flatpak") and self.installed_fp:
-            jobs.append(["flatpak-update"])
+        if GLib.find_program_in_path("flatpak"):
+            jobs += flatpak_update_jobs(self.installed_fp_scopes.values())
         self.run_task("Se reîncălzește tot…", jobs, then=lambda: (self.refresh_installed(), self.check_updates()))
 
     # ---- search ---------------------------------------------------------------------------
@@ -1210,12 +1291,11 @@ class StoreWindow(Adw.ApplicationWindow):
             self.remove(app)
 
     def install(self, app):
-        cmd = "apt-install" if app["source"] == "apt" else "flatpak-install"
-        self._change(app, [[cmd, app["ref"]]], f"Se instalează {app['name']}…", f"{app['name']} e pe masă!")
+        self._change(app, [install_job(app)], f"Se instalează {app['name']}…", f"{app['name']} e pe masă!")
 
     def remove(self, app):
-        cmd = "apt-remove" if app["source"] == "apt" else "flatpak-remove"
-        self._change(app, [[cmd, app["ref"]]], f"Se elimină {app['name']}…", f"Am eliminat {app['name']}.")
+        jobs = remove_jobs(app, self.installed_fp_scopes.get(app["ref"], frozenset({"system"})))
+        self._change(app, jobs, f"Se elimină {app['name']}…", f"Am eliminat {app['name']}.")
 
     def _change(self, app, jobs, title, ok_msg):
         self.busy.add(self.key(app))
@@ -1269,7 +1349,12 @@ class StoreWindow(Adw.ApplicationWindow):
         next_job()
 
     def _spawn(self, args, finished):
-        argv = ([] if NO_PKEXEC else ["pkexec"]) + [HELPER] + args
+        try:
+            argv = job_argv(args)
+        except ValueError as e:
+            self.log.insert(self.log.get_end_iter(), f"Refuz: {e}\n")
+            finished(False)
+            return
         self.log.insert(self.log.get_end_iter(), f"\n=== {' '.join(args)} ===\n")
         try:
             proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)

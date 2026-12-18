@@ -3,21 +3,26 @@
  * Palette: tomato #E2552B, paprika #B8321E, broth #2B1810, cream #FFF4DE, parsley #5B9A3C */
 
 /* The tomato accent. ~/.config/gtk-4.0/gtk.css (from /etc/skel) sets it for every libadwaita app, but
- * a profile without that file would turn our own apps Adwaita-blue, so they carry it themselves. */
+ * a profile without that file would turn our own apps Adwaita-blue, so they carry it themselves.
+ * This is only the FALLBACK: the user's gtk.css / gtk-dark.css (and the colour picked in Bun venit,
+ * "Condimentul tău") load at USER priority and win over these lines. So everything below uses the named
+ * colours (@accent_bg_color, @accent_fg_color, @accent_color) and follows the chosen accent. */
 @define-color accent_color #E2552B;
 @define-color accent_bg_color #E2552B;
 @define-color accent_fg_color #FFFFFF;
 
 /* ---- hero banner ---------------------------------------------------------- */
+/* The gradient is derived from the chosen accent (tomato gives about #F0703F -> #E2552B -> #B8321E;
+ * shade() would desaturate towards brown, so the dark end mixes in a deep paprika brown instead). */
 .hero {
-  background-image: linear-gradient(120deg, #F0703F 0%, #E2552B 38%, #B8321E 100%);
+  background-image: linear-gradient(120deg, shade(@accent_bg_color, 1.15) 0%, @accent_bg_color 38%, mix(@accent_bg_color, #5A0F05, 0.35) 100%);
   border-radius: 26px;
   padding: 30px 34px;
-  color: #FFF4DE;
-  box-shadow: 0 10px 30px -12px alpha(#B8321E, 0.65);
+  color: @accent_fg_color;
+  box-shadow: 0 10px 30px -12px alpha(mix(@accent_bg_color, #5A0F05, 0.35), 0.65);
 }
-.hero-title { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; color: #FFFFFF; }
-.hero-sub   { font-size: 15px; color: alpha(#FFF4DE, 0.92); }
+.hero-title { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; color: @accent_fg_color; }
+.hero-sub   { font-size: 15px; color: alpha(@accent_fg_color, 0.92); }
 .hero image { filter: drop-shadow(0 6px 12px alpha(black, 0.28)); }
 
 /* ---- section headings ----------------------------------------------------- */
@@ -28,6 +33,7 @@
 /* ---- category chips ------------------------------------------------------- */
 flowboxchild.chip-holder { padding: 3px; background: none; border-radius: 99px; outline: none; }
 flowboxchild.chip-holder:selected { background: none; }
+flowboxchild.chip-holder:focus-visible .chip { box-shadow: 0 0 0 2px @accent_color; }
 .chip {
   padding: 8px 16px;
   border-radius: 99px;
@@ -51,7 +57,7 @@ flowboxchild.chip-holder:selected .chip { background-color: @accent_bg_color; co
 .app-card .app-summary { opacity: 0.7; font-size: 12.5px; }
 
 /* ---- letter avatars for apps without an icon ---------------------------------- */
-.letter-icon { border-radius: 16px; color: #FFFFFF; font-weight: 800; font-size: 22px; }
+.letter-icon { border-radius: 14px; color: #FFFFFF; font-weight: 800; font-size: 22px; }
 .letter-icon.letter-big { border-radius: 28px; font-size: 56px; }
 .letter-0 { background-image: linear-gradient(135deg, #F0703F, #B8321E); }
 .letter-1 { background-image: linear-gradient(135deg, #7BB661, #3F7A2A); }
@@ -82,19 +88,40 @@ button.installed-button { border-radius: 99px; padding: 6px 20px; font-weight: 8
 /* ---- activity bar --------------------------------------------------------- */
 .activity { background-color: @headerbar_bg_color; border-top: 1px solid alpha(currentColor, 0.1); padding: 10px 16px; }
 .activity progressbar > trough { min-height: 6px; border-radius: 99px; }
-.activity progressbar > trough > progress { min-height: 6px; border-radius: 99px; background-image: linear-gradient(90deg, #F0703F, #F2C14E); }
+.activity progressbar > trough > progress { min-height: 6px; border-radius: 99px; background-image: linear-gradient(90deg, shade(@accent_bg_color, 1.15), mix(@accent_bg_color, #F2C14E, 0.6)); }
 
 /* ---- big status pages ----------------------------------------------------- */
 statuspage > scrolledwindow > viewport > box > clamp > box > .title { font-weight: 800; }
 
 /* ---- welcome app ---------------------------------------------------------- */
-.wallpaper-choice { border-radius: 16px; padding: 4px; background: none; border: 2px solid transparent; }
+.wallpaper-choice { border-radius: 16px; padding: 4px; background: none; border: 2px solid transparent; transition: background-color 150ms ease, border-color 150ms ease; }
+.wallpaper-choice:hover { background-color: alpha(@accent_bg_color, 0.07); }
 .wallpaper-choice:checked { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
 .wallpaper-choice picture { border-radius: 12px; }
 .big-button { border-radius: 16px; padding: 14px 26px; font-weight: 800; font-size: 16px; }
 
 .hero-title-plain { font-size: 30px; font-weight: 800; letter-spacing: -0.4px; }
 
-/* primary button on the tomato hero card: cream with paprika text so it reads clearly */
-.hero button.install-main { background-image: none; background-color: #FFF4DE; color: #B8321E; }
+/* primary button on the hero card: always cream, with a deep text colour derived from the accent so it
+ * reads on every accent (tomato: dark paprika, lemon: dark amber, parsley: dark olive) */
+.hero button.install-main { background-image: none; background-color: #FFF4DE; color: mix(@accent_bg_color, #3A0A03, 0.5);
+                            box-shadow: 0 2px 8px -2px alpha(black, 0.3); }
 .hero button.install-main:hover { background-color: #FFFFFF; }
+.hero button.install-main:active { background-color: #F3E3C2; }
+
+/* ---- accent swatches in Bun venit ("Condimentul tău") ----------------------------------------
+ * The swatch colours are the choices themselves, so they are fixed (not @accent_*). The check mark
+ * shows on the current one; the ring and the default focus outline of the button stay visible. */
+button.accent-swatch {
+  min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; background-image: none;
+  box-shadow: inset 0 0 0 1px alpha(black, 0.18);
+  transition: box-shadow 150ms ease;
+}
+button.accent-swatch image { opacity: 0; transition: opacity 150ms ease; -gtk-icon-size: 20px; }
+button.accent-swatch:checked image { opacity: 1; }
+button.accent-swatch:hover { box-shadow: inset 0 0 0 1px alpha(black, 0.18), 0 0 0 3px alpha(@window_fg_color, 0.15); }
+button.accent-swatch:checked { box-shadow: inset 0 0 0 1px alpha(black, 0.18), 0 0 0 3px @window_bg_color, 0 0 0 5px alpha(@window_fg_color, 0.75); }
+button.swatch-tomato  { background-color: #E2552B; color: #FFFFFF; }
+button.swatch-parsley { background-color: #5B9A3C; color: #2B1810; }
+button.swatch-lemon   { background-color: #F2C14E; color: #2B1810; }
+button.swatch-beet    { background-color: #A8366E; color: #FFFFFF; }
