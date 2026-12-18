@@ -16,6 +16,10 @@ on:
         default: true
   push:
     tags: ["v*"]
+    # While the workflow only exists on this branch, GitHub cannot "Run workflow" it (that needs the
+    # file on the default branch), so pushes to the dev branch build + boot-test. Remove after merging to main.
+    branches: ["claude/laughing-dirac-r8hv8g"]
+    paths-ignore: ["**.md", "tests/**"]
 
 permissions:
   contents: read
