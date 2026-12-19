@@ -13,11 +13,10 @@ Produces:
   assets/wallpaper-light.webp
   overlay/usr/share/ciorba/ciorbafetch.png   centred square crop, 600x600, size-optimised
 
-NOTE on the logo: a true vector logo was not available (the supplied file is a
-512x512 JPEG on a white background). We cut the disc out with a clean circular
-mask and wrap the pixels in an SVG so every consumer (icon themes, rsvg-convert,
-Plymouth, Calamares) keeps working. If you later get the real vector, simply
-replace assets/logo.svg: artwork/generate.py embeds whatever viewBox it has.
+The original import wrapped the supplied 512x512 JPEG in an SVG after cutting
+out the disc. The current assets/logo.svg is a hand-drawn vector. Passing
+--logo explicitly replaces it with a raster-backed SVG. Omit --logo when
+importing other images to preserve the vector mark.
 
 Needs: python3-pil
 """

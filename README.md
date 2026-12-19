@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/logo.png" width="148" alt="CiorbaOS logo: a steaming bowl of ciorbă">
+<img src="assets/logo.svg" width="148" alt="CiorbaOS logo: a steaming bowl of ciorbă">
 
 # CiorbaOS 🍲
 

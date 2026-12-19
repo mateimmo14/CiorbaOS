@@ -52,6 +52,8 @@ The visual pass uses warm, flat app surfaces with thin borders and a single acce
 and GTK controls use smaller corner radii. Keep circular switches, icons and focus indicators where they aid recognition.
 Gusturi recipes have wallpaper thumbnails. Ciorba Store has a more compact introduction and quieter unselected categories.
 Dark overview folders use the same warm dark surfaces as the rest of Bors. The active workspace uses the accent focus ring.
+The redrawn CiorbaOS logo is a flat vector bowl with three steam curls and a cream textile diamond. The artwork
+generator uses it for app badges, the login and boot graphics, and the installer. Bors uses a matching symbolic bowl.
 Material You direction uses the chosen Ciorba accent for tonal controls and selected rows. First-party apps, stock
 GTK themes, Bors quick settings and Calamares share this treatment. Desktop motion keeps the existing style and speed
 control, with eased hover and press feedback and a shorter gap between app-grid reveals. Keep reduced motion working.
@@ -187,7 +189,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 
 ### Decisions the user should know about
 * Third wallpaper "Borș Verde" **dropped** (two supplied photo wallpapers only); the green scene survives only as installer slide 3.
-* The supplied "SVG" logo was really a 512x512 JPEG on white; it is masked and wrapped as `assets/logo.svg`. A true vector would help.
+* The supplied 512×512 logo upload remains at `assets/logo-original.jpg`. The current `assets/logo.svg` is a vector design.
 * Wallpapers (since 0.4) are the owner's real upscaled sources, stored at 3840x2160.
 
 ## 2. UI style guide (CiorbaOS look & feel)
@@ -302,7 +304,8 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 ## 3. Images: what is supplied vs. drawn from code
 
 **Supplied by the user (source of truth, in `assets/`):**
-- `logo.svg`: the brand logo. NOTE: the user's file was a 512×512 **JPEG** on white, so `prepare_assets.py` cut the disc out with a circular mask and wrapped the pixels in an SVG. If a true vector arrives, just replace `assets/logo.svg`; `generate.py` nests whatever viewBox it has. `logo-original.jpg` is the untouched upload.
+- `logo-original.jpg`: the unmodified original logo upload. The current mark is an original vector in `logo.svg`.
+  Leave out `prepare_assets.py --logo` when importing other images so the vector stays in place.
 - `wallpaper-dark.webp` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.webp` (desktop `picture-uri`), full-resolution WEBP files (owner-upscaled since 0.4: 8000×4500 both, ~4.5 MB each); `generate.py` writes 3840×2160 JPEG q90.
 - Six accent-matched photo wallpapers (added in 0.6 „Piper”, all full-resolution **8192×4608** WEBP, 23.21 MiB total in `assets/`, raw ISO growth 10.33 MiB as 4K JPEGs + 480×270 previews):
   - `wallpaper-patrunjel-dark.webp` (3.28 MiB → `patrunjel-de-seara.jpg`, „Pătrunjel de Seară”) and `wallpaper-patrunjel-light.webp` (3.64 MiB → `patrunjel-de-zi.jpg`, „Pătrunjel de Zi”)
@@ -365,7 +368,8 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
   accent surfaces and deliberate transitions across UI that CiorbaOS controls.
 * ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
 * Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
-* Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The wallpapers are the owner's upscaled 3840×2160 versions (same file names, PNG); `generate.py` resizes to 3840×2160 (no-op).
+* Preserve supplied wallpapers, the ciorbafetch photo, the avatar and the original logo upload. Render the current vector
+  logo and other original artwork through the normal build pipeline.
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others). New files get the SPDX header.
 * Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
