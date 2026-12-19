@@ -164,6 +164,11 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | Text editor | Lingura | | Image viewer | Vitrina |
 | Settings (GNOME) | Setări de sistem | | Web browser | Gustă (Epiphany) |
 | System monitor | Cuptor | | Quick settings (our own) | **Gusturi** (`os.ciorba.Gusturi`, `ciorba-gusturi`) |
+| Help (yelp) | Bunica | | Shell extensions | Ingrediente |
+| Software & Updates | Piața | | Language Support | Limba (icon `ciorba-limba`) |
+| Advanced network (nm-connection-editor) | Robinetul (icon `ciorba-robinet`) | | Characters | Supă cu litere |
+| Fonts | Tăiței | | htop | Termometrul |
+| Grid folder: system tools | Sertarul cu unelte | | Grid folder: settings-type tools | Raftul cu condimente |
 
 New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing system files.
 

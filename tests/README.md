@@ -7,6 +7,7 @@ node tests/gauge-logic.test.mjs                       # panel gauge thresholds/m
 /usr/bin/python3.12 -I tests/store-protected-test.py   # Store never removes system packages (helper + GUI lock)
 /usr/bin/python3.12 -I tests/store-extras-test.py       # per-user Flatpak scope/jobs + Romanian apt extras (Store + helper)
 /usr/bin/python3.12 -I tests/langpatch-test.py       # langpatch.py: our Romanian strings merged into .mo files (set CIORBA_TEST_MO=<real gnome-control-center-2.0.mo> for the real-catalog check)
+python3 -I tests/app-grid-test.py                     # overview grid: renamed launchers, hidden calamares, app folders (dconf), every renamed app has a drawn icon (CIORBA_TEST_DESKTOP_DIR=<stock .desktop dir> also validates real launchers)
 node tests/update-logic.test.mjs                      # "updates are ready" notification text + 24 h rule
 /usr/bin/python3.12 -I tests/welcome-accent-test.py # Bun venit: accent block in gtk.css/gtk-dark.css, contrast, light Oala palette, extension switches loader
 /usr/bin/python3.12 -I tests/welcome-accent-test.py # (above) now also checks Bun venit re-exports the shared ciorba_look module

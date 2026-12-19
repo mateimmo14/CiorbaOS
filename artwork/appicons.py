@@ -284,6 +284,118 @@ def everything():
         f'<circle cx="190" cy="318" r="14" fill="{TOMATO}"/><circle cx="256" cy="346" r="14" fill="{PARSLEY}"/><circle cx="322" cy="318" r="14" fill="{LEMON}"/>'), "ev")
 
 
+# ------------------------------------------------- the drawer and the spice rack --
+def help_book():
+    """Bunica (Help/yelp): grandma's cookbook, she knows the answer to everything."""
+    return tile("#C25670", "#6E1F36", (
+        f'<rect x="140" y="104" width="248" height="316" rx="22" fill="{CREAM_2}"/>'
+        f'<path d="M380 128V392" stroke="#C9AE7B" stroke-width="4"/>'
+        f'<rect x="124" y="92" width="244" height="316" rx="26" fill="{CREAM}"/>'
+        f'<rect x="124" y="92" width="44" height="316" rx="22" fill="{CREAM_2}"/><rect x="146" y="92" width="22" height="316" fill="{CREAM_2}"/>'
+        f'<path d="M318 84h36v96l-18-16-18 16Z" fill="{PARSLEY}"/>'
+        f'<path d="M222 222a46 46 0 1 1 68 40c-15 9-22 18-22 36v10" fill="none" stroke="{TOMATO}" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="268" cy="358" r="17" fill="{TOMATO}"/>'), "hb")
+
+
+def extensions():
+    """Ingrediente (Extensions): a puzzle piece with a carrot slice, extra ingredients for the shell."""
+    piece = ("M132 172H208a44 44 0 1 1 88 0H372V248a44 44 0 1 1 0 88V412H132Z")
+    spokes = "".join(
+        f'<path d="M252 292L{252 + 30 * math.cos(math.radians(a)):.1f} {292 + 30 * math.sin(math.radians(a)):.1f}" '
+        f'stroke="#FFC27A" stroke-width="5" stroke-linecap="round"/>' for a in range(0, 360, 60))
+    return tile("#B7CF52", "#5E831A", (
+        f'<path d="{piece}" fill="{CREAM}"/>'
+        f'<circle cx="252" cy="292" r="56" fill="{CARROT}" stroke="#C8661A" stroke-width="6"/>'
+        f'<circle cx="252" cy="292" r="36" fill="none" stroke="#FFC27A" stroke-width="5"/>'
+        + spokes +
+        f'<circle cx="252" cy="292" r="8" fill="#FFC27A"/>'), "ex")
+
+
+def market():
+    """Piața (Software & Updates): a market stall, where the ingredients (software sources) come from."""
+    xs = [104 + i * 61 for i in range(5)]
+    stripes = "".join(
+        f'<path d="M{x} 118H{x + 61}V186a30.5 30.5 0 0 1-61 0Z" fill="{TOMATO if i % 2 == 0 else CREAM}"/>'
+        for i, x in enumerate(xs))
+    produce = (f'<circle cx="172" cy="290" r="26" fill="{TOMATO}"/><path d="M172 266c4-10 16-12 22-6-6 8-14 10-22 6Z" fill="{PARSLEY}"/>'
+               f'<ellipse cx="246" cy="292" rx="30" ry="24" fill="{LEMON}"/>'
+               f'<circle cx="318" cy="288" r="28" fill="{PARSLEY}"/><circle cx="306" cy="280" r="9" fill="#fff" opacity=".3"/>')
+    return tile("#4F86C6", "#24497F", (
+        f'<rect x="96" y="100" width="320" height="26" rx="13" fill="{CREAM_2}"/>'
+        f'<rect x="120" y="200" width="18" height="210" rx="9" fill="{CREAM_2}"/><rect x="374" y="200" width="18" height="210" rx="9" fill="{CREAM_2}"/>'
+        + stripes + produce +
+        f'<rect x="104" y="310" width="304" height="96" rx="20" fill="{CREAM}"/>'
+        f'<path d="M136 342H376M136 374H376" stroke="{CREAM_2}" stroke-width="10" stroke-linecap="round"/>'), "mk")
+
+
+def language():
+    """Limba (Language Support): "limbă" is both tongue and language: a speech bubble with an Ă."""
+    return tile("#7C82E2", "#3B3D9C", (
+        f'<path d="M168 330L144 410L246 340Z" fill="{CREAM}"/>'
+        f'<rect x="100" y="104" width="312" height="244" rx="64" fill="{CREAM}"/>'
+        f'<path d="M198 310L256 182L314 310M220 264H292" fill="none" stroke="{BROTH}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M226 136q30 34 60 0" fill="none" stroke="{TOMATO}" stroke-width="20" stroke-linecap="round"/>'), "la")
+
+
+def network_tap():
+    """Robinetul (Advanced Network Configuration): a kitchen tap, the network flows like water."""
+    return tile("#5CC1D6", "#1F7A94", (
+        f'<rect x="88" y="138" width="40" height="88" rx="14" fill="{CREAM_2}"/>'
+        f'<path d="M118 154H300a72 72 0 0 1 72 72V256H316V232a16 16 0 0 0-16-16H118Z" fill="{CREAM}"/>'
+        f'<rect x="206" y="100" width="36" height="60" rx="10" fill="{CREAM_2}"/>'
+        f'<rect x="158" y="84" width="132" height="30" rx="15" fill="{TOMATO}"/>'
+        f'<path d="M128 164H292" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".5"/>'
+        f'<path d="M344 266c-12 16-18 25-18 32a18 18 0 0 0 36 0c0-7-6-16-18-32Z" fill="{CREAM}"/>'
+        f'<g stroke="{CREAM}" stroke-width="12" stroke-linecap="round"><path d="M344 330L290 396M344 330L398 396M290 396H398"/></g>'
+        f'<circle cx="344" cy="330" r="17" fill="{TOMATO}" stroke="{CREAM}" stroke-width="7"/>'
+        f'<circle cx="290" cy="396" r="21" fill="{CREAM}"/><circle cx="398" cy="396" r="21" fill="{CREAM}"/>'), "nt")
+
+
+def alphabet_soup():
+    """Supă cu litere (Characters): alphabet soup, letter-shaped pasta floating in tomato broth."""
+    noodle = f'fill="none" stroke="{LEMON}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"'
+    return tile("#D07A3E", "#82381A", (
+        f'<path d="M176 196c-18-26 18-40 0-70M256 196c-18-26 18-40 0-70M336 196c-18-26 18-40 0-70" fill="none" stroke="{CREAM}" stroke-width="14" stroke-linecap="round" opacity=".75"/>'
+        f'<path d="M88 248H424c0 92-66 152-168 152S88 340 88 248Z" fill="{CREAM}"/>'
+        f'<ellipse cx="256" cy="250" rx="168" ry="34" fill="{TOMATO}"/>'
+        f'<ellipse cx="256" cy="250" rx="168" ry="34" fill="none" stroke="{CREAM_2}" stroke-width="8"/>'
+        f'<path d="M170 262L184 232L198 262M176 252H192" {noodle}/>'
+        f'<circle cx="250" cy="246" r="13" {noodle}/>'
+        f'<path d="M328 236c-6-6-24-4-22 6s22 6 22 16-16 12-24 6M316 274l-3 8" {noodle}/>'
+        f'<path d="M120 300c10 30 34 56 70 70" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".55"/>'), "as")
+
+
+def fonts():
+    """Tăiței (Fonts): letters cut out of rolled dough, like home-made noodles."""
+    return tile("#8A5689", "#4A2648", (
+        f'<rect x="104" y="108" width="304" height="276" rx="34" fill="{CREAM}" transform="rotate(-4 256 246)"/>'
+        f'<path d="M150 318L208 168L266 318M172 266H244" fill="none" stroke="{BROTH_2}" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="326" cy="282" r="34" fill="none" stroke="{TOMATO}" stroke-width="22"/>'
+        f'<path d="M360 240V318" stroke="{TOMATO}" stroke-width="22" stroke-linecap="round"/>'
+        f'<g transform="translate(-6 -24) rotate(-14 280 400)"><rect x="150" y="384" width="260" height="38" rx="19" fill="{WOOD}"/>'
+        f'<rect x="150" y="384" width="260" height="12" rx="6" fill="#fff" opacity=".2"/>'
+        f'<rect x="102" y="394" width="56" height="18" rx="9" fill="#7A4424"/><rect x="402" y="394" width="56" height="18" rx="9" fill="#7A4424"/></g>'), "fo")
+
+
+def process_thermometer():
+    """Termometrul (htop): the oven thermometer, read in the terminal (htop's meter bars on the left)."""
+    bars = "".join(
+        f'<rect x="98" y="{y}" width="118" height="26" rx="8" fill="none" stroke="{CREAM}" stroke-width="6"/>'
+        f'<rect x="106" y="{y + 7}" width="{w}" height="12" rx="4" fill="{c}"/>'
+        for y, w, c in ((150, 70, PARSLEY), (196, 96, LEMON), (242, 46, PARSLEY)))
+    ticks = "".join(f'<path d="M318 {y}H{350 if i % 2 == 0 else 338}" stroke="{CREAM}" stroke-width="8" stroke-linecap="round"/>'
+                    for i, y in enumerate(range(120, 300, 30)))
+    return tile("#4E5260", "#22252E", (
+        bars +
+        f'<path d="M226 126a30 30 0 0 1 60 0V318a62 62 0 1 1-60 0Z" fill="{CREAM}"/>'
+        f'<rect x="243" y="190" width="26" height="160" rx="13" fill="{TOMATO}"/>'
+        f'<circle cx="256" cy="370" r="40" fill="{TOMATO}"/>'
+        f'<circle cx="242" cy="356" r="10" fill="#fff" opacity=".35"/>'
+        + ticks +
+        f'<path d="M110 330l26 18-26 18" fill="none" stroke="{PARSLEY}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M150 372h36" stroke="{CREAM}" stroke-width="12" stroke-linecap="round"/>'), "ht")
+
+
 # --------------------------------------------------- our own apps (logo + badge) --
 def brand_badge(glyph, viewbox, inner):
     g = {
@@ -318,6 +430,15 @@ APP_ICONS = {
     "jockey": drivers,      # "Drivere" (Additional Drivers)
     "org.gnome.DejaDup": backups,   # "Murături" (Déjà Dup backups)
     "os.ciorba.Gusturi": gusturi,   # "Gusturi" (our own quick settings)
+    # the rest of the grid (names from rename-apps.py; folders in /etc/dconf/db/local.d/10-ciorba-app-folders)
+    "org.gnome.Yelp": help_book,            # "Bunica" (Help)
+    "org.gnome.Extensions": extensions,     # "Ingrediente" (Extensions)
+    "software-properties": market,          # "Piața" (Software & Updates)
+    "ciorba-limba": language,               # "Limba" (Language Support; its stock name preferences-desktop-locale is generic)
+    "ciorba-robinet": network_tap,          # "Robinetul" (nm-connection-editor; stock name preferences-system-network is generic)
+    "org.gnome.Characters": alphabet_soup,  # "Supă cu litere" (Characters)
+    "org.gnome.font-viewer": fonts,         # "Tăiței" (Fonts)
+    "htop": process_thermometer,            # "Termometrul" (htop)
 }
 
 
