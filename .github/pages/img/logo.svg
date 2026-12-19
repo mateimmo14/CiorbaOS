@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: PolyForm-Strict-1.0.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mateimmo14 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>CiorbaOS</title>
+  <g fill="#E2552B">
+    <path d="M32 24C18 15 36 11 32 2C46 11 28 15 32 24Z"/>
+    <path d="M18 24C6 18 20 14 17 8C30 15 16 18 18 24Z"/>
+    <path d="M46 24C34 18 48 14 45 8C58 15 44 18 46 24Z"/>
+    <path d="M4 32H60C60 44 52 54 42 57V58Q42 61 39 61H25Q22 61 22 58V57C12 54 4 44 4 32Z"/>
+  </g>
+  <rect x="2" y="27" width="60" height="8" rx="4" fill="#C63E1C"/>
+  <path fill="#FFF4DE" d="M32 37L39 44L32 51L25 44Z M10 42H20L22 44L20 46H12Z M54 42H44L42 44L44 46H52Z"/>
+</svg>
