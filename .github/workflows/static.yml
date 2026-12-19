@@ -31,6 +31,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Include signed stable packages alongside the homepage
+        run: |
+          set -euo pipefail
+          ref=$(git ls-remote origin refs/heads/apt)
+          if [[ -n "$ref" ]]; then
+            git fetch --depth=1 origin refs/heads/apt
+            mkdir -p .github/pages/apt
+            git archive FETCH_HEAD dists pool | tar -xf - -C .github/pages/apt
+            test -s .github/pages/apt/dists/stable/InRelease
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
