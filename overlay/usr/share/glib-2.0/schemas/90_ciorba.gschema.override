@@ -67,7 +67,7 @@ search-engines=[('DuckDuckGo', 'https://duckduckgo.com/?q=%s', '!ddg'), ('Google
 # Login screen (GDM runs as its own desktop called GNOME-Greeter; these sections
 # keep their suffix and are not duplicated).
 [org.gnome.login-screen]
-logo='/usr/share/ciorba/logo-256.png'
+logo='/usr/share/ciorba/logo-login.png'
 
 [org.gnome.desktop.interface:GNOME-Greeter]
 gtk-theme='Ciorba-dark'

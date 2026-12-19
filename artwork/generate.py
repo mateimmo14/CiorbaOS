@@ -344,6 +344,8 @@ def main(out):
     # GDM login screen logo
     render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-256.png"), w=256, h=256)
     render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-128.png"), w=128, h=128)
+    # GDM puts the logo under the password box at its natural size; 256 px sat on top of the box (seen in 0.4)
+    render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-login.png"), w=72, h=72)
 
     # --- plymouth boot splash (logo from the supplied SVG, spinner hand-drawn) ---------------
     ply = os.path.join(out, sh, "plymouth/themes/ciorba")
