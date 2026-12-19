@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
+// The live parts of the Ciorba Shell look (GNOME Shell 46). Decisions and CSS text: shell-look-logic.js.
+//
+//   * AccentStyle: writes the runtime accent stylesheet (+ the accent switch/checkbox pictures) to
+//     $XDG_RUNTIME_DIR/ciorba/ and loads it into the shell theme; rewrites it when bors accent-color or the colour
+//     scheme changes; unloads and deletes it on disable.
+//   * AnimationSpeed: St slow-down-factor = 0.8 / bors animation-speed; the old value is handed back on destroy.
+//   * AppGridAnimator: when the app grid appears, the icons of the visible page rise and fade in one after the
+//     other (<= ~380 ms in total), and an icon grows a little under the pointer. Only the icon's inner BaseIcon is
+//     animated, never the button itself (the shell animates the buttons for drag and drop), so input is never
+//     blocked and nothing fights the shell's own easing. Skipped when animations are off.
+// Every private shell object is reached through optional chaining: if GNOME moves it, the feature quietly stays off.
+
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import * as L from './shell-look-logic.js';
+
+const IFACE = 'org.gnome.desktop.interface';
+
+function lookOf(colorScheme) {
+    return colorScheme === 'prefer-dark' ? 'dark' : 'light';
+}
+
+function writeFile(path, text) {
+    GLib.file_set_contents(path, new TextEncoder().encode(text));
+}
+
+function removeFile(path) {
+    try {
+        Gio.File.new_for_path(path).delete(null);
+    } catch (_e) {
+        // already gone
+    }
+}
+
+// ---- accent ------------------------------------------------------------------------------------------
+export class AccentStyle {
+    constructor(settings) {
+        this._settings = settings;           // bors settings, may be null (then tomato)
+        this._interface = new Gio.Settings({schema_id: IFACE});
+        this._serial = 0;
+        this._loaded = null;                 // {file, paths}
+        this._timer = 0;
+        let base = GLib.get_user_runtime_dir();
+        if (!base || !GLib.file_test(base, GLib.FileTest.IS_DIR))
+            base = GLib.get_user_cache_dir();
+        this._dir = GLib.build_filenamev([base, 'ciorba']);
+        this._ids = [[this._interface, this._interface.connect('changed::color-scheme', () => this._schedule())]];
+        if (settings)
+            this._ids.push([settings, settings.connect('changed::accent-color', () => this._schedule())]);
+        this._apply();
+    }
+
+    _schedule() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+            this._timer = 0;
+            this._apply();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _apply() {
+        try {
+            const accent = L.normalize(this._settings?.get_string('accent-color'));
+            const look = lookOf(this._interface.get_string('color-scheme'));
+            GLib.mkdir_with_parents(this._dir, 0o700);
+            // a fresh name each time: St caches stylesheets by file, and a half-written file is never read
+            const n = ++this._serial;
+            const toggle = GLib.build_filenamev([this._dir, `shell-toggle-${n}.svg`]);
+            const checkbox = GLib.build_filenamev([this._dir, `shell-checkbox-${n}.svg`]);
+            const css = GLib.build_filenamev([this._dir, `shell-accent-${n}.css`]);
+            writeFile(toggle, L.toggleOnSvg(accent, look));
+            writeFile(checkbox, L.checkboxSvg(accent, look));
+            writeFile(css, L.accentCss(accent, look, {
+                toggle: GLib.filename_to_uri(toggle, null),
+                checkbox: GLib.filename_to_uri(checkbox, null),
+            }));
+            const file = Gio.File.new_for_path(css);
+            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            this._unload();
+            theme.load_stylesheet(file);
+            this._loaded = {file, paths: [css, toggle, checkbox]};
+        } catch (e) {
+            logError(e, 'bors-shell: could not apply the accent colour to the shell');
+        }
+    }
+
+    _unload() {
+        if (!this._loaded)
+            return;
+        try {
+            St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(this._loaded.file);
+        } catch (e) {
+            logError(e, 'bors-shell: could not unload the accent stylesheet');
+        }
+        for (const path of this._loaded.paths)
+            removeFile(path);
+        this._loaded = null;
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        for (const [obj, id] of this._ids)
+            obj.disconnect(id);
+        this._ids = [];
+        this._unload();
+        this._interface = null;
+        this._settings = null;
+    }
+}
+
+// ---- animation speed ---------------------------------------------------------------------------------
+export class AnimationSpeed {
+    constructor(settings) {
+        this._settings = settings;
+        this._st = St.Settings.get();
+        this._old = this._st.slow_down_factor;     // e.g. GNOME_SHELL_SLOWDOWN_FACTOR; handed back on destroy
+        this._id = 0;
+        if (settings && settings.settings_schema?.has_key('animation-speed'))
+            this._id = settings.connect('changed::animation-speed', () => this._apply());
+        this._apply();
+    }
+
+    _apply() {
+        let speed = 1.0;
+        try {
+            if (this._id)
+                speed = this._settings.get_double('animation-speed');
+        } catch (_e) {
+            speed = 1.0;
+        }
+        this._st.slow_down_factor = L.slowDownFactor(speed);
+    }
+
+    destroy() {
+        if (this._id) {
+            this._settings.disconnect(this._id);
+            this._id = 0;
+        }
+        if (this._old !== undefined)
+            this._st.slow_down_factor = this._old;
+        this._settings = null;
+    }
+}
+
+// ---- app grid ----------------------------------------------------------------------------------------
+export class AppGridAnimator {
+    constructor(settings) {
+        this._settings = settings;
+        this._animated = new Set();          // BaseIcons we touched (reset on hide / destroy)
+        this._hover = new Map();             // AppViewItem -> [hover id, destroy id]
+        this._ids = [];
+        this._appDisplay = Main.overview?._overview?._controls?._appDisplay ?? null;
+        if (!this._appDisplay?._grid) {
+            log('bors-shell: app grid not found, its animations stay off');
+            this._appDisplay = null;
+            return;
+        }
+        this._ids.push([this._appDisplay, this._appDisplay.connect('notify::visible', () => {
+            if (this._appDisplay.visible)
+                this._onGridShown();
+        })]);
+        this._ids.push([Main.overview, Main.overview.connect('hidden', () => this._resetAll())]);
+    }
+
+    _enabled() {
+        try {
+            if (this._settings?.settings_schema?.has_key('app-grid-animations')
+                && !this._settings.get_boolean('app-grid-animations'))
+                return false;
+            return St.Settings.get().enable_animations;
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    _currentItems() {
+        const grid = this._appDisplay?._grid;
+        if (!grid?.getItemsAtPage)
+            return [];
+        try {
+            return grid.getItemsAtPage(grid.currentPage ?? 0).filter(item => item?.visible && item.icon);
+        } catch (_e) {
+            return [];
+        }
+    }
+
+    _allItems() {
+        const grid = this._appDisplay?._grid;
+        const items = [];
+        try {
+            for (let p = 0; p < (grid?.nPages ?? 0); p++)
+                items.push(...grid.getItemsAtPage(p));
+        } catch (_e) {
+            // fewer items get the hover lift, nothing worse
+        }
+        return items.filter(item => item?.icon);
+    }
+
+    _onGridShown() {
+        if (!this._enabled())
+            return;
+        try {
+            this._wave();
+            this._hookHover();
+        } catch (e) {
+            logError(e, 'bors-shell: app grid animation failed');
+        }
+    }
+
+    _wave() {
+        const items = this._currentItems();
+        const order = L.waveOrder(items.map(item => ({x: item.x, y: item.y})));
+        const delays = L.staggerDelays(order.length);
+        const A = L.GRID_ANIM;
+        order.forEach((index, k) => {
+            const icon = items[index].icon;
+            icon.remove_transition('opacity');
+            icon.remove_transition('translation-y');
+            icon.set_pivot_point(0.5, 0.5);
+            icon.opacity = 0;
+            icon.translation_y = A.rise;
+            icon.set_scale(A.startScale, A.startScale);
+            this._animated.add(icon);
+            icon.ease({
+                opacity: 255,
+                translation_y: 0,
+                scale_x: 1,
+                scale_y: 1,
+                delay: delays[k],
+                duration: A.duration,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        });
+    }
+
+    _hookHover() {
+        for (const item of this._allItems()) {
+            if (this._hover.has(item))
+                continue;
+            const hoverId = item.connect('notify::hover', () => this._onHover(item));
+            const destroyId = item.connect('destroy', () => this._hover.delete(item));
+            this._hover.set(item, [hoverId, destroyId]);
+        }
+    }
+
+    _onHover(item) {
+        const icon = item.icon;
+        if (!icon || !this._enabled())
+            return;
+        const s = item.hover ? L.GRID_ANIM.hoverScale : 1;
+        icon.set_pivot_point(0.5, 0.5);
+        this._animated.add(icon);
+        icon.ease({
+            scale_x: s,
+            scale_y: s,
+            duration: L.GRID_ANIM.hoverDuration,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
+    // Overview closed (or extension disabled): every icon back to its normal state, no transition left running.
+    _resetAll() {
+        for (const icon of this._animated) {
+            try {
+                icon.remove_all_transitions();
+                icon.opacity = 255;
+                icon.translation_y = 0;
+                icon.set_scale(1, 1);
+            } catch (_e) {
+                // the icon was destroyed meanwhile
+            }
+        }
+        this._animated.clear();
+    }
+
+    destroy() {
+        for (const [obj, id] of this._ids)
+            obj.disconnect(id);
+        this._ids = [];
+        for (const [item, ids] of this._hover) {
+            for (const id of ids) {
+                try {
+                    item.disconnect(id);
+                } catch (_e) {
+                    // already destroyed
+                }
+            }
+        }
+        this._hover.clear();
+        this._resetAll();
+        this._appDisplay = null;
+        this._settings = null;
+    }
+}

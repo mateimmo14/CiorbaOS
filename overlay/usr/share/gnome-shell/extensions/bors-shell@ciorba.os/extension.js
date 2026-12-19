@@ -14,10 +14,12 @@
 //     org.gnome.shell.extensions.bors schema (soup-logic.js, break-logic.js, theme-logic.js hold the decisions),
 //   * keeps the look consistent: gtk-theme follows color-scheme (so GNOME Settings > Appearance works) and the
 //     Ubuntu dock changes colour with the look (look-logic.js),
-//   * makes shell animations ~20% faster (St slow-down-factor 0.8; windows,
-//     overview and menus are all eased in shell JS, so they follow it),
-//   * ships stylesheet.css, which gnome-shell loads automatically and which gives
-//     the shell its warm broth-and-tomato look.
+//   * makes shell animations ~20% faster (St slow-down-factor 0.8 / bors animation-speed; windows,
+//     overview and menus are all eased in shell JS, so they follow it) and brings the app grid to life
+//     (staggered rise-and-fade of the icons, a small hover lift; shell-look.js),
+//   * ships stylesheet-dark.css / stylesheet-light.css (+ ciorba-shell.css), which gnome-shell loads by colour
+//     scheme: the Ciorba Shell look (broth or sour-cream top bar, warm overview, cream folder "bowls", ...), and
+//     a runtime stylesheet that paints the shell in the accent colour picked in Bun venit / Gusturi.
 // It deliberately touches nothing else, so a bug here can never lock you out.
 
 import Clutter from 'gi://Clutter';
@@ -39,6 +41,7 @@ import * as Soup from './soup-logic.js';
 import * as Break from './break-logic.js';
 import * as Theme from './theme-logic.js';
 import * as Look from './look-logic.js';
+import * as ShellLook from './shell-look.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -754,25 +757,34 @@ class AutoTheme {
     }
 }
 
-// 1.0 = GNOME default, below 1.0 = faster. Anything near 0 feels broken, so stay mild.
-const SLOW_DOWN_FACTOR = 0.8;
-
 export default class BorsShellExtension extends Extension {
     enable() {
-        // Remember what was set (e.g. by GNOME_SHELL_SLOWDOWN_FACTOR) and hand it back on disable.
-        try {
-            const settings = St.Settings.get();
-            this._oldSlowDown = settings.slow_down_factor;
-            settings.slow_down_factor = SLOW_DOWN_FACTOR;
-        } catch (e) {
-            logError(e, 'bors-shell: could not tune animation speed');
-        }
         // Without the compiled schema (build step missing) the three habit features just stay off.
         try {
             this._settings = this.getSettings();
         } catch (e) {
             logError(e, 'bors-shell: settings schema not available');
             this._settings = null;
+        }
+        // Shell animation speed (0.8 / animation-speed); the previous factor is handed back on disable.
+        try {
+            this._speed = new ShellLook.AnimationSpeed(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: could not tune animation speed');
+            this._speed = null;
+        }
+        // The accent colour all over the shell (runtime stylesheet) and the living app grid.
+        try {
+            this._accentStyle = new ShellLook.AccentStyle(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: accent stylesheet failed to start');
+            this._accentStyle = null;
+        }
+        try {
+            this._gridAnimator = new ShellLook.AppGridAnimator(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: app grid animations failed to start');
+            this._gridAnimator = null;
         }
         this._button = new BorsButton(this, this._settings);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
@@ -802,13 +814,14 @@ export default class BorsShellExtension extends Extension {
     }
 
     disable() {
-        try {
-            if (this._oldSlowDown !== undefined)
-                St.Settings.get().slow_down_factor = this._oldSlowDown;
-        } catch (e) {
-            logError(e, 'bors-shell: could not restore animation speed');
+        for (const key of ['_gridAnimator', '_accentStyle', '_speed']) {
+            try {
+                this[key]?.destroy();
+            } catch (e) {
+                logError(e, `bors-shell: could not stop ${key}`);
+            }
+            this[key] = null;
         }
-        this._oldSlowDown = undefined;
         if (this._startupId) {
             Main.layoutManager.disconnect(this._startupId);
             this._startupId = 0;

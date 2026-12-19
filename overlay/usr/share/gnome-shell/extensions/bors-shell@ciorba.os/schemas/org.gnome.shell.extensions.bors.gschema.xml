@@ -41,7 +41,18 @@
     <key name="accent-color" type="s">
       <default>'#E2552B'</default>
       <summary>Accent colour (#rrggbb)</summary>
-      <description>The accent colour picked in Bun venit / Gusturi, as #rrggbb. The extension uses it for the running-app dots of the dock. Invalid values fall back to tomato.</description>
+      <description>The accent colour picked in Bun venit / Gusturi, as #rrggbb. The extension uses it for the running-app dots of the dock and for the whole shell (quick settings toggles, focus rings, app grid hover, sliders, switches; written as a runtime stylesheet). Invalid values fall back to tomato.</description>
+    </key>
+    <key name="app-grid-animations" type="b">
+      <default>true</default>
+      <summary>Animate the app grid</summary>
+      <description>When the app grid opens, its icons rise and fade in one after the other, and an icon grows a little under the pointer. Nothing is animated when the system setting enable-animations is off.</description>
+    </key>
+    <key name="animation-speed" type="d">
+      <range min="0.5" max="2.0"/>
+      <default>1.0</default>
+      <summary>Animation speed</summary>
+      <description>Speed of all shell animations, relative to the CiorbaOS default: 1.0 = default (already 20% faster than GNOME), 2.0 = twice as fast, 0.5 = twice as slow. The extension sets the shell slow-down factor to 0.8 / animation-speed.</description>
     </key>
   </schema>
 </schemalist>
