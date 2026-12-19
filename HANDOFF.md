@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Qt click checks for optional apps passed. Presets, Wine and hostname committed. User reported unpackfs rsync code 11 on a 40 GB VM without logs.
-Next: Check mounted target and retain copy errors. Complete APT packaging and release automation.
+Now: Piper in progress. Calamares checkboxes, ciorba host, disk guard and logs, desktop captions and unified Condimente updates, Wine and presets committed locally. Noble amd64 and arm64 package simulations passed. No ISO run.
+Next: Check gov.ciorba.me for the requested 13:30–14:30 soup break, implement in Obiceiuri de bucătar. Finish signed APT + Pages and push feature only.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
