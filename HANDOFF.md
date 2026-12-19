@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: CiorbaOS 0.6 „Piper” pushed to deploy as 05472ab (from feature/piper-v0.6 d47a7b1, per explicit owner request). PR #2 (static.yml on main) is merged; CIORBA_APT_PUBLIC_KEY and CIORBA_APT_PRIVATE_KEY are set. Unpacked 6 full-res 8192x4608 WEBP accent wallpapers (Pătrunjel, Lămâie, Sfeclă dark/light; 23.21 MiB total in assets/, wallpapers.zip removed; raw ISO growth 10.33 MiB as 4K JPEGs + previews, ciorba-themes deb 14.2 MB). Added matching-pair toast („Pune și fundalul”) in Gusturi and Bun venit without changing wallpapers silently; Roșie stays default. Deploy workflows running: amd64 #50502669769 and arm64 #50502669831.
-Next: Verified locally before push: tests/apt-smoke.sh (URIs: https://os.ciorba.me/apt/, Pin: origin os.ciorba.me, both signed indexes and all 6 packages verified), gusturi-test.py (24/24 under xvfb-run), welcome-accent-test.py (18/18), piper-test.py, store-protected-test.py, store-extras-test.py, look-followers-test.py (12/12), langpatch-test.py (synthetic), target-test.py, calamares-apps-test.py, app-grid-test.py, all 7 tests/*.test.mjs, py_compile. After deploy workflows + Pages finish: verify curl -fsSL --proto '=https' --proto-redir '=https' https://os.ciorba.me/apt/dists/stable/InRelease | head -1 returns -----BEGIN PGP SIGNED MESSAGE-----, then test the arm64 ISO + install + wallpapers + apt update in VirtualBox.
+Now: CiorbaOS 0.6 „Piper” (v0.6.0) is RELEASED and live (deploy 05472ab, amd64 #50502669769 and arm64 #50502669831 both success, Pages #50504815698 success, https://os.ciorba.me/apt/dists/stable/InRelease verified PGP-signed with Architectures: amd64 arm64 and Codename: stable). Per owner standing rule (2026-12-19: always push to main), merged deploy 05472ab into main (daffe15), updated AGENTS.md §§0/1/4 (d3495a8), and pushed origin main (preserving .github/pages/ and static.yml; Pages run #50505313219 queued, no ISO builds triggered on main).
+Next: Test the arm64 v0.6.0 ISO (https://github.com/mateimmo14/CiorbaOS/releases/tag/v0.6.0) in VirtualBox (install, UEFI boot, 6 new accent wallpapers, matching-pair toast, apt-get update against https://os.ciorba.me/apt/, audio, phone pairing). Keep main updated with finished work going forward.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
@@ -29,7 +29,7 @@ Long-lived facts live in `AGENTS.md`; this file is the short-lived, honest "wher
 ## Rules for every agent (short version, details in AGENTS.md)
 1. Read `AGENTS.md` §0 and this file first. Everything a user sees is Romanian (comma-below ș ț).
 2. Never build the ISO by hand (GitHub Actions only). Never claim something works that only a booted image can prove.
-3. Never push to `deploy` unless the owner asks (it publishes a public release). Never push to `main`.
+3. Never push to `deploy` unless the owner asks (it publishes a public release). Always keep `main` updated (owner rule, 2026-12-19), preserving `.github/pages/` and `.github/workflows/static.yml`.
 4. Claude commits on the dev branch `claude/laughing-dirac-r8hv8g`. Other models work on `ai-work` and open PRs into the
    dev branch. This file is kept identical on both branches (copy it across when you update it).
 5. Commit small and often; push before you stop. Uncommitted work is lost when the container goes.
