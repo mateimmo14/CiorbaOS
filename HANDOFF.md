@@ -21,6 +21,8 @@ all four subagents are finished (none running). Tests: all node tests, gusturi 2
 Findings to remember: libadwaita 1.5 reads only gtk.css (gtk-dark.css is ignored); the headless gnome-shell 46 loaded the extension with no JS errors;
 `animation-speed` is a multiplier, higher = faster (slow-down = 0.8 / speed); `tests/gusturi-test.py` needs no session bus (it unsets DBUS_SESSION_BUS_ADDRESS itself).
 Not seen on screen: light shell look, app-grid animation frames, folder dialog; Gusturi narrow window (360 px) close button slightly cut off.
+CI for dc070e6: arm64 build+boot PASS; amd64 build + UEFI + Secure Boot PASS, BIOS boot test was still running. NEXT ACTION: when BIOS is green, push dev HEAD to `deploy`
+as release "CiorbaOS 0.5 „Sare”" (owner asked for it: "then release v0.5"); then send the owner the Releases page and ask them to test the arm64 ISO.
 Owner is sensitive about usage: do NOT run parallel agents on a big model. If you need helpers use `model: haiku` and short, general instructions.
 
 ## Next (in order)
