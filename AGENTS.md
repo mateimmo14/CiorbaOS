@@ -43,6 +43,8 @@ single rounded highlight, a keyboard focus ring and short hover/focus motion. Oa
 controls with Ubuntu Noble's Kitty 0.32. The CPU gauge burns above 90% load, or above 70% on Intel. The Bors bowl menu
 has **La foc mic**, a local countdown and completion notification. The branch includes the Calamares missing-by-id guard
 from the 0.6.2 patch. The legacy handoff stays on its separate branch. See its v0.7 entry for build status.
+Verified locally with all Node and Python test scripts (GTK apps under Xvfb), shell syntax, strict Bors schema
+compilation and actionlint. Verify the dock and timer in a real Bors session and the bootloader in an arm64 VM install.
 
 **v0.6.2 „Piper” (2026-12-19, feature branch `feature/fix-bootloader-by-id`, NOT released).** Fixed Calamares `bootloader/main.py` crashing right after `grub-install` succeeded (`FileNotFoundError: [Errno 2] ... '/dev/disk/by-id'`, shown in Romanian as `"Fișierul script principal este prost"`).
 Root cause: Ubuntu 24.04's `calamares 3.3.5-0ubuntu4` carries `debian/patches/grub-debconf-config.patch`, which calls `os.listdir("/dev/disk/by-id")` unconditionally inside `get_disk_id()`. In VirtualBox arm64 (and any environment without `/dev/disk/by-id`), that aborts `bootloader/main.py` before installing the EFI fallback (`EFI/BOOT/bootaa64.efi`) and running `grub-mkconfig`.
