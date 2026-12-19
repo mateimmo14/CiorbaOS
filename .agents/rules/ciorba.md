@@ -6,7 +6,7 @@ trigger: always_on
 
 Read `AGENTS.md` at the repo root first (section 0 takes a minute). This file is only the short version.
 
-1. Work ONLY on branch `ai-work` (create it from `claude/laughing-dirac-r8hv8g` the first time). Open pull requests into `claude/laughing-dirac-r8hv8g`. Never push to `main`, `deploy` or the dev branch.
+1. Do NOT use branch `ai-work` (owner decision). Work on the v0.6 branch `feature/piper-v0.6`. Never push to `main`, `deploy`, `ai-work` or the dev branch `claude/laughing-dirac-r8hv8g`; this overrides the `ai-work` workflow described in AGENTS.md.
 2. Never build the ISO by hand. Only GitHub Actions builds it. Locally: unit tests (`tests/README.md`), `bash -n`, shellcheck, GTK apps under `xvfb-run`.
 3. Everything a normal user sees is Romanian (comma-below ș ț, never ş ţ). Terminal output, logs and repo docs stay English.
 4. Never claim something works when only CI or a booted VM can prove it. Say "untested until CI runs".
