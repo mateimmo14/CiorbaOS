@@ -1,0 +1,9 @@
+
+/* ===== CiorbaOS: light look ("Smântână") colours for GTK3 ===================================== */
+@define-color ciorba_bg #FFF3DE;
+@define-color ciorba_fg #2B1810;
+@define-color ciorba_link #A8361A;
+@define-color ciorba_link_visited #7A3B5C;
+@define-color link_color #A8361A;
+@define-color ciorba_headerbar #F8E7CB;
+@define-color ciorba_headerbar_backdrop #FFF3DE;

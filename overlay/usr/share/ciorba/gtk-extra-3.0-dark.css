@@ -1,0 +1,9 @@
+
+/* ===== CiorbaOS: dark look ("Ciorbă caldă") colours for GTK3 ================================== */
+@define-color ciorba_bg #231510;
+@define-color ciorba_fg #FFF1D9;
+@define-color ciorba_link #FF9673;
+@define-color ciorba_link_visited #E0A2C2;
+@define-color link_color #FF9673;
+@define-color ciorba_headerbar #22130D;
+@define-color ciorba_headerbar_backdrop #291710;

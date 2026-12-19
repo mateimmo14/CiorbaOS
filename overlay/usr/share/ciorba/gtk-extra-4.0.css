@@ -1,14 +1,20 @@
-
-/* ===== CiorbaOS additions (appended to the copied Yaru-red theme, GTK4) ====== */
-/* The accent is a named colour so the user's choice ("Condimentul tău" in Bun venit, written to
- * ~/.config/gtk-4.0/gtk.css at USER priority) also recolours plain GTK4 apps that use this theme. */
-@define-color accent_color #E2552B;
+/* ===== CiorbaOS additions (plain GTK4 apps on the Ciorba theme; appended after the re-cooked Yaru CSS) =====
+ * libadwaita apps do not use this theme at all (they read ~/.config/gtk-4.0/gtk.css). The accent is a named
+ * colour so the user's choice ("Condimentul tău", written to that gtk.css at USER priority) also recolours
+ * plain GTK4 apps. The look-specific lines come from gtk-extra-4.0-light.css / -dark.css. */
 @define-color accent_bg_color #E2552B;
 @define-color accent_fg_color #FFFFFF;
 
 selection { background-color: @accent_bg_color; color: @accent_fg_color; }
 window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
+window.csd.maximized, window.csd.maximized decoration, window.csd.tiled decoration { border-radius: 0; }
 button, entry, spinbutton { border-radius: 10px; }
+headerbar {
+  background-image: url("file:///usr/share/ciorba/rhombi.svg");
+  background-repeat: repeat-x;
+  background-position: center bottom;
+  background-size: 24px 4px;
+}
 button.suggested-action { background-image: none; background-color: @accent_bg_color; color: @accent_fg_color; }
 progressbar progress, scale highlight, levelbar block.filled { background-color: @accent_bg_color; background-image: none; }
 switch:checked { background-color: @accent_bg_color; background-image: none; }

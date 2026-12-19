@@ -1,0 +1,5 @@
+
+/* ===== CiorbaOS: dark look ("Ciorbă caldă") for plain GTK4 apps ================================== */
+@define-color scrollbar_outline_color rgba(0, 0, 0, 0.5);
+@define-color thumbnail_fg_color #FFFFFF;
+@define-color accent_color #FF8A62;

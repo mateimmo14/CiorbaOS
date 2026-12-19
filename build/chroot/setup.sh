@@ -59,21 +59,24 @@ echo "Etc/UTC" > /etc/timezone
 ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
 
 # ------------------------------------------------------------ the desktop --
-say "Ciorba GTK themes (derived from Yaru-red)"
-# Yaru keeps its CSS inside a gresource, so it cannot be @import-ed from
-# outside. Instead we clone the theme directories and append our tweaks.
+say "Ciorba GTK themes (re-cooked from Yaru-red)"
+# Yaru keeps its CSS inside a gresource, so it cannot be @import-ed and patched from outside.
+# ciorba-theme-build.py copies Yaru-red(-dark) to Ciorba(-dark), reads the real stylesheet out of the
+# gresource, turns its greys into broth/cream and its crimson into tomato, and appends our extras
+# (gtk-extra-<ver>-<light|dark>.css + gtk-extra-<ver>.css). A file it cannot re-cook keeps Yaru's
+# @import plus the extras (exit code 2: logged, not fatal).
+python3 /usr/lib/ciorba/ciorba-theme-build.py || echo "WARNING: ciorba-theme-build.py exited $? (see above)"
 for variant in "" "-dark"; do
-  src="/usr/share/themes/Yaru-red$variant"
   dst="/usr/share/themes/Ciorba$variant"
-  rm -rf "$dst"
-  cp -a "$src" "$dst"
-  for gtk in gtk-3.0 gtk-4.0; do
-    # gtk.css imports resource:///com/ubuntu/themes/Yaru-red<variant>/... which is
-    # registered from the gresource sitting next to it - still valid in the copy.
-    for f in gtk.css gtk-dark.css; do
-      [ -f "$dst/$gtk/$f" ] && cat "/usr/share/ciorba/gtk-extra-${gtk#gtk-}.css" >> "$dst/$gtk/$f"
+  if [ ! -d "$dst/gtk-3.0" ]; then  # the script died before copying: old behaviour, never no theme
+    rm -rf "$dst"
+    cp -a "/usr/share/themes/Yaru-red$variant" "$dst"
+    for gtk in gtk-3.0 gtk-4.0; do
+      for f in gtk.css gtk-dark.css; do
+        [ -f "$dst/$gtk/$f" ] && cat "/usr/share/ciorba/gtk-extra-${gtk#gtk-}.css" >> "$dst/$gtk/$f"
+      done
     done
-  done
+  fi
   cat > "$dst/index.theme" <<EOF
 [Desktop Entry]
 Type=X-GNOME-Metatheme

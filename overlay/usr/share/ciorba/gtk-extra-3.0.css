@@ -1,31 +1,62 @@
-
-/* ===== CiorbaOS additions (appended to the copied Yaru-red theme) =========== */
+/* ===== CiorbaOS additions (GTK3, appended after the re-cooked Yaru-red CSS) ===================
+ * By the time this is read, /usr/lib/ciorba/ciorba-theme-build.py has already turned Yaru's greys
+ * into broth / sour cream and its crimson into tomato. The look-specific colours (ciorba_*) come from
+ * gtk-extra-3.0-light.css or gtk-extra-3.0-dark.css, appended just before this file. */
 @define-color ciorba_tomato #E2552B;
 @define-color ciorba_paprika #B8321E;
-@define-color ciorba_broth #2B1810;
-@define-color ciorba_cream #FFF4DE;
 @define-color ciorba_parsley #5B9A3C;
 
-/* tomato accent everywhere Yaru uses the selection colour */
+/* tomato exactly, everywhere Yaru uses the selection colour */
 @define-color theme_selected_bg_color #E2552B;
 @define-color theme_selected_fg_color #FFFFFF;
+@define-color theme_unfocused_selected_bg_color #E2552B;
+@define-color theme_unfocused_selected_fg_color #FFFFFF;
 @define-color selected_bg_color #E2552B;
 @define-color selected_fg_color #FFFFFF;
 @define-color accent_color #E2552B;
 @define-color accent_bg_color #E2552B;
 @define-color accent_fg_color #FFFFFF;
+@define-color success_color #5B9A3C;
 
 selection { background-color: #E2552B; color: #FFFFFF; }
+textview text selection, entry selection, label selection { background-color: alpha(#E2552B, 0.85); color: #FFFFFF; }
 
 /* a bit rounder, like a bowl */
 window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
-button, entry, spinbutton { border-radius: 10px; }
-menu, .menu, .popup, popover.background > contents { border-radius: 10px; }
+window.csd.maximized, window.csd.maximized decoration, window.csd.tiled decoration { border-radius: 0; }
+button, entry, spinbutton, combobox button { border-radius: 10px; }
+menu, .menu, .popup, popover.background { border-radius: 12px; }
+
+/* the thin embroidered line (tomato and parsley rhombi) along the bottom of header bars, laid over the
+ * header bar colour (Yaru paints that colour as a gradient image, so it is repeated here per look) */
+headerbar, .titlebar:not(headerbar) {
+  background-image: url("file:///usr/share/ciorba/rhombi.svg"), linear-gradient(to top, @ciorba_headerbar, @ciorba_headerbar);
+  background-repeat: repeat-x, no-repeat;
+  background-position: center bottom, center;
+  background-size: 24px 4px, auto;
+}
+headerbar:backdrop, .titlebar:backdrop:not(headerbar) {
+  background-image: url("file:///usr/share/ciorba/rhombi.svg"), linear-gradient(to top, @ciorba_headerbar_backdrop, @ciorba_headerbar_backdrop);
+}
+.titlebar headerbar, headerbar headerbar, headerbar.selection-mode, dialog headerbar, messagedialog .titlebar,
+.default-decoration, headerbar.default-decoration { background-image: none; }
+
 .suggested-action, button.suggested-action {
   background-image: none; background-color: #E2552B; color: #FFFFFF; border-color: #B8321E;
+  text-shadow: none; -gtk-icon-shadow: none;
 }
-.suggested-action:hover { background-color: #EA6A42; }
-.suggested-action:active { background-color: #B8321E; }
+.suggested-action:hover, button.suggested-action:hover { background-color: #EA6A42; }
+.suggested-action:active, button.suggested-action:active, .suggested-action:checked { background-color: #B8321E; }
+.suggested-action:disabled { background-color: alpha(#E2552B, 0.45); color: alpha(#FFFFFF, 0.7); }
 progressbar progress, scale highlight, levelbar block.filled { background-color: #E2552B; background-image: none; }
-switch:checked { background-color: #E2552B; background-image: none; }
-check:checked, radio:checked { background-color: #E2552B; background-image: none; border-color: #B8321E; color: #FFFFFF; }
+levelbar block.filled.high, levelbar block.filled.full { background-color: #5B9A3C; }
+switch:checked { background-color: #E2552B; background-image: none; border-color: #B8321E; }
+check:checked, radio:checked, check:indeterminate, radio:indeterminate {
+  background-color: #E2552B; background-image: none; border-color: #B8321E; color: #FFFFFF;
+}
+/* sidebars (Rețetar, Vitrina, Frigider, Drivere) with a warm selected row */
+.sidebar row:selected, placessidebar row:selected, stacksidebar row:selected {
+  background-color: alpha(#E2552B, 0.85); color: #FFFFFF;
+}
+*:link, button.link { color: @ciorba_link; }
+*:link:visited, button.link:visited { color: @ciorba_link_visited; }
