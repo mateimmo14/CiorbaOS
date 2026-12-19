@@ -216,6 +216,9 @@ deja-dup
 
 ## --- the installer ---------------------------------------------------------
 calamares
+qml-module-qtquick2
+qml-module-qtquick-controls2
+qml-module-qtquick-layouts
 libxcb-cursor0
 qt5-style-plugins
 

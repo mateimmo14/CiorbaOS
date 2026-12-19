@@ -8,6 +8,7 @@ libcalamares (no real install, no root).
   /usr/bin/python3.12 tests/calamares-apps-test.py
 """
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -21,6 +22,11 @@ load = lambda n: yaml.safe_load(open(os.path.join(MOD, n), encoding="utf-8"))  #
 
 cfg = load("ciorbaapps.conf")
 presets, apps = load("packagechooser_presets.conf"), load("packagechooser_apps.conf")
+assert apps["qmlFilename"] == "Extras" and apps["method"] == "legacy"
+assert load("users.conf")["hostname"]["template"] == "ciorba"
+assert "packagechooserq@apps" in load("../settings.conf")["sequence"][0]["show"]
+with open(os.path.join(REPO, "overlay/usr/share/calamares/branding/ciorba/Extras.js"), encoding="utf-8") as file:
+    apps["items"] = json.loads(file.read().split("var apps = ", 1)[1])
 errors = []
 
 for chooser, table, name in ((presets, cfg["presets"], "presets"), (apps, cfg["apps"], "apps")):
