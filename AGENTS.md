@@ -6,7 +6,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 **What this is.** CiorbaOS = Ubuntu 24.04 LTS + a custom GNOME session (**Bors Desktop**) + its own app store, welcome app and installer, all dressed as a warm bowl of Romanian soup. Owner: `mateimmo14`. Repo: `mateimmo14/CiorbaOS`. The OS is Romanian-first and a little silly on purpose, but never unusable.
 
-**Seven things that must never be forgotten**
+**Eight things that must never be forgotten**
 1. **Everything a normal user sees is Romanian** (comma-below ș ț, Romanian plural rules). Terminal output, logs and repo docs stay English; Flathub app descriptions stay English.
 2. **The ISO is built only by GitHub Actions.** Never build it by hand in a dev container. Local work = unit tests, `bash -n`/shellcheck, running GTK apps under `xvfb-run`, looking at rendered artwork.
 3. **Releases happen only when the owner asks**, by pushing to branch `deploy` (the workflows publish the release; the commit message is the release note). Never push to `deploy` on your own.
@@ -14,10 +14,12 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 5. **Models other than Claude work on branch `ai-work` and open PRs** into `claude/laughing-dirac-r8hv8g` (§4 item 10).
 6. **Keep this file current.** Before you stop (or when the owner says "stop"), rewrite §1. Push everything before usage runs out.
 7. **The joke lives in the name, the plain line says what happens.** Never joke in errors that need action or around destructive things (§2 "Tone").
+8. **Keep `HANDOFF.md` current while you work (owner rule, 2026-12-19).** Usage limits can end a session without warning: before each big step update its "Now"/"Next" sections, commit and push (dev branch for Claude, `ai-work` for other models; keep both copies identical). The next agent must be able to continue from that file alone.
 
 **Where to find what**
 | You want | Read |
 |---|---|
+| The live "where exactly are we right now" log | `HANDOFF.md` |
 | What was done, what is untested, what is next | §1 |
 | Look, voice, mottos, microcopy, UX patterns, themes, icons | §2 |
 | Which images are supplied vs drawn | §3 |
@@ -46,7 +48,7 @@ Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-
 * **No DNS in 0.4 (owner report in VirtualBox: "no internet", NetworkManager showed the link connected):** found in the v0.4.0 `.manifest` (amd64 and arm64): `systemd-resolved` was NOT installed (on noble it is its own package, `--no-install-recommends` skipped it) while `setup.sh` symlinks `/etc/resolv.conf` to its stub, so the symlink dangled. Fix: `systemd-resolved` in `packages.list` (apt simulation: +1 package), enabled in `setup.sh`, plus a build-time check that fails the build if `/usr/lib/systemd/systemd-resolved` is missing. Untested until CI + a VM boot. Installed 0.4 systems have the same dangling link (the live `/etc` is not what Calamares copies).
 * **First real install (owner, VirtualBox on Apple Silicon, arm64 ISO, 2026-12-19):** the installer copied the system (root ext4 with `/boot/vmlinuz-6.8.0-155-generic`, ESP had only `efi/`, swap partition) and reached the end without a visible error, but the next boot dropped to a bare `grub>` prompt: no `grub.cfg` was found (`/boot/grub` existed). The owner booted by hand (`set root=(hd0,gpt2)`, `linux ... root=UUID=...`, `initrd ...`) and the desktop came up. **Likely root cause (strong suspect, NOT proven):** Calamares copies `EFI/<id>/grubaa64.efi` to the fallback `EFI/BOOT/bootaa64.efi`, and Ubuntu's signed GRUB (`grub-efi-arm64-signed` 1.202.5, the string `/EFI/ubuntu` is in the binary) looks for its config under `/EFI/ubuntu`, but we used `efiBootloaderId: "CiorbaOS"`, so nothing was there. Changed to `"ubuntu"` in `bootloader.conf` (what Ubuntu itself uses). The owner's manual `grub-install --bootloader-id=CiorbaOS` + `update-grub` ran without errors and the system then booted by itself, so nothing else is wrong with the installed system. **Verify on the next real install.** Calamares log is gone after a reboot (live RAM): next time look at `/root/.cache/calamares/session.log` before restarting. The owner's own notes below: the commands to boot by hand and repair are in this paragraph's history.
 * **Bun venit is a one-time app (owner request):** no longer a dock favourite (still in the app grid and the panel menu); on an installed system its first `--autostart` writes `~/.config/ciorba/welcome-skip` before building the window, so it opens by itself once and the „Arată această fereastră la autentificare" switch then shows off (turn it on to get it back). Live session unchanged (always shows). Only unit/xvfb checked.
-* **Dock always visible* **Dock always visible* **Dock always visible (owner request, macOS style):** `dock-fixed=true`, `intellihide=false` in `90_ciorba.gschema.override`, so the dock stays on screen and reserves its strip (maximised windows end above it). Gusturi's „Ascunde automat dock-ul" (`autohide_row`) flips `dock-fixed` and `intellihide` together. Untested in a real shell; if the owner meant windows covering the dock, that is the opposite (auto-hide).
+* **Dock always visible (owner request, macOS style):** `dock-fixed=true`, `intellihide=false` in `90_ciorba.gschema.override`, so the dock stays on screen and reserves its strip (maximised windows end above it). Gusturi's „Ascunde automat dock-ul" (`autohide_row`) flips `dock-fixed` and `intellihide` together. Untested in a real shell; if the owner meant windows covering the dock, that is the opposite (auto-hide).
 * Version strings are bumped to 0.5 / „Sare" (`config.env`, `branding.desc`, `ciorbafetch`, `ciorba-store`, `ciorba-welcome`); README says "0.5 in the works".
 
 **0.4 "Cimbru" work (2026-12-18, released as v0.4.0 from `deploy`: both workflows green incl. BIOS/UEFI/Secure Boot/arm64 boot tests, release has amd64 1665 MiB + arm64 1642 MiB ISOs; built by three subagents, reviewed by me; only pure logic, py/node tests and xvfb runs, nothing in a real shell or image):**
@@ -264,7 +266,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 8. **Overlay mirrors the rootfs** and is rsynced over `/`; keep exec bits. Hand-placed overlay files must win over generated art.
 9. **Calamares runs as root in the live session** (`sudo -E`; casper gives passwordless sudo). Keep module configs minimal; cleanup steps use `|| true`. The Calamares package ships no module `.conf` defaults.
 10. **Branches and PRs (user decision, 2026-12-18).** Other models (Codex, Gemini/Antigravity, ...) work on ONE shared branch, **`ai-work`**, created from the dev branch `claude/laughing-dirac-r8hv8g` (`git fetch origin && git checkout -B ai-work origin/claude/laughing-dirac-r8hv8g` the first time; afterwards `git merge origin/claude/laughing-dirac-r8hv8g` to catch up). Never push directly to the dev branch, `main` or `deploy`; open a **pull request from `ai-work` into the dev branch** and write in its description what you verified (tests/commands run) and what only CI or real hardware can prove. The reviewer (Claude, when the user asks) checks the diff against this file and merges when the user says so. **Only the user pushes to `deploy`** (it publishes a public release). Commits: small and imperative. Claude itself keeps committing on the dev branch directly. If you change what is described here, update §1 in the same PR (expect occasional merge conflicts in this file; resolve them by keeping both sides' facts).
-11. **Update §1 before you stop.**
+11. **Update §1 before you stop, and keep `HANDOFF.md` current all the time** (rule 8 in §0).
 
 ## 5. Map of the repo
 
