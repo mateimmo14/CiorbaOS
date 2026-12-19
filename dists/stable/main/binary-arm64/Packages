@@ -1,71 +1,71 @@
 Package: ciorba-desktop
-Version: 1.31
+Version: 1.38
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: gnome-shell, gnome-control-center, libglib2.0-bin, ciorba-store
-Filename: pool/main/ciorba-desktop_1.31_all.deb
-Size: 35932
-SHA256: b87618a5b1b57fef0c138ee3adb57b0f6259b66a1d2c0b1ae96b0eabfd58e590
+Filename: pool/main/ciorba-desktop_1.38_all.deb
+Size: 39040
+SHA256: 1314bb07b29717937ad116bfd298823bcdadb65f05d05cb4688c509884c23b56
 Section: misc
 Priority: optional
 Description: CiorbaOS desktop component
 
 Package: ciorba-gusturi
-Version: 1.16
+Version: 1.22
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, python3-gi, gir1.2-adw-1
-Filename: pool/main/ciorba-gusturi_1.16_all.deb
-Size: 23468
-SHA256: 2539d6b4ca7fcf0b565737f7174f43b3a74739f7fd01c5f65b53de6cb2ce60d7
+Filename: pool/main/ciorba-gusturi_1.22_all.deb
+Size: 23846
+SHA256: b652a987fe94f1302598038341c1db16c1610f3a8e86c71eefa76b71f5d17390
 Section: misc
 Priority: optional
 Description: CiorbaOS gusturi component
 
 Package: ciorba-release
-Version: 0.6.1+14
+Version: 0.7.0+17
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates
-Filename: pool/main/ciorba-release_0.6.1+14_all.deb
-Size: 3660
-SHA256: 94f4eb3e60b2c24893b58b983590cffafac92daa12bd67580a100bf8572bbc01
+Filename: pool/main/ciorba-release_0.7.0+17_all.deb
+Size: 3692
+SHA256: 330b9a759a4075f5302ccc9396569aed12f1eee5b254ade5e25a6d8f4710a997
 Section: misc
 Priority: optional
 Description: CiorbaOS release component
 
 Package: ciorba-store
-Version: 1.18
+Version: 1.21
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, python3-gi, gir1.2-adw-1, pkexec
-Filename: pool/main/ciorba-store_1.18_all.deb
-Size: 25450
-SHA256: 4128b04220496605e37160925970e1776fb6ed6dcc5322329a9a4eae085fa3b5
+Filename: pool/main/ciorba-store_1.21_all.deb
+Size: 25462
+SHA256: dcd0cf6d38fd3851a4ef8c8273a61389f86266fc2978077f3730d40aaf95161c
 Section: misc
 Priority: optional
 Description: CiorbaOS store component
 
 Package: ciorba-themes
-Version: 1.26
+Version: 1.30
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, yaru-theme-gtk, gnome-session-canberra
-Filename: pool/main/ciorba-themes_1.26_all.deb
-Size: 14160956
-SHA256: 456f4bd3e77fd10773a87e5adeea3489b870a3b94149691aa6f76d5d9bb96ec3
+Filename: pool/main/ciorba-themes_1.30_all.deb
+Size: 13731486
+SHA256: 3644e39bf7ec43fd5b931c6009a30b0b867102802cc95858397f98daf5564325
 Section: misc
 Priority: optional
 Description: CiorbaOS themes component
 
 Package: ciorba-tools
-Version: 1.21
+Version: 1.26
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect
-Filename: pool/main/ciorba-tools_1.21_all.deb
-Size: 13376
-SHA256: fa755adde84459f9604fc4a64e9f58e7c2d564eac4ab107da2c48f794a8c1d39
+Filename: pool/main/ciorba-tools_1.26_all.deb
+Size: 13472
+SHA256: 3a9d324b11f59118d6fd270b460ea7c742078657397f381c54b09adde6effe33
 Section: misc
 Priority: optional
 Description: CiorbaOS tools component
