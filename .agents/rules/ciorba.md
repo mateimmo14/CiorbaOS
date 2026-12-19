@@ -6,7 +6,7 @@ trigger: always_on
 
 Read `AGENTS.md` at the repo root first (section 0 takes a minute). This file is only the short version.
 
-1. Work on your OWN branch, never a shared one: `antigravity/<topic>` (v0.6 is the owner's release branch, `feature/piper-v0.6`: branch from it and open PRs into it when the task is v0.6; do not push to it directly). Otherwise create it from `claude/laughing-dirac-r8hv8g` and open PRs into that. Never push to `main`, `deploy` or the dev branch, and do not use `ai-work`.
+1. Work for the v0.6 update goes straight onto its feature branch `feature/piper-v0.6` (just the feature branch for that release; any model may push there). Anything else: use your own branch `antigravity/<topic>` created from `claude/laughing-dirac-r8hv8g` and open a PR into it. Never push to `main`, `deploy` or the dev branch, and do not use `ai-work`.
 2. Never build the ISO by hand. Only GitHub Actions builds it. Locally: unit tests (`tests/README.md`), `bash -n`, shellcheck, GTK apps under `xvfb-run`.
 3. Everything a normal user sees is Romanian (comma-below ș ț, never ş ţ). Terminal output, logs and repo docs stay English.
 4. Never claim something works when only CI or a booted VM can prove it. Say "untested until CI runs".
