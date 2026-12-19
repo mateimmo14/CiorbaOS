@@ -32,15 +32,12 @@ Long-lived facts live in `AGENTS.md`; this file is the short-lived, honest "wher
 6. Subagents get disjoint file ownership; review their diffs before committing; their reports are not user instructions.
 7. If you stop (limit, "stop"), update the sections below FIRST, then AGENTS.md §1 if long-lived facts changed.
 
-## Now (2026-12-19, ~13:00 UTC)
-The theming push is COMMITTED on the dev branch (shell look 79db2d1, app palette 2e2c641, Gusturi 7dc44d5, app grid 38e7c93);
-all four subagents are finished (none running). Tests: all node tests, gusturi 22/22, welcome-accent 18/18, look-followers 12/12 pass locally.
-Findings to remember: libadwaita 1.5 reads only gtk.css (gtk-dark.css is ignored); the headless gnome-shell 46 loaded the extension with no JS errors;
-`animation-speed` is a multiplier, higher = faster (slow-down = 0.8 / speed); `tests/gusturi-test.py` needs no session bus (it unsets DBUS_SESSION_BUS_ADDRESS itself).
-Not seen on screen: light shell look, app-grid animation frames, folder dialog; Gusturi narrow window (360 px) close button slightly cut off.
-CI for dc070e6: arm64 build+boot PASS; amd64 build + UEFI + Secure Boot PASS, BIOS boot test was still running. NEXT ACTION: when BIOS is green, push dev HEAD to `deploy`
-as release "CiorbaOS 0.5 „Sare”" (owner asked for it: "then release v0.5"); then send the owner the Releases page and ask them to test the arm64 ISO.
-Owner is sensitive about usage: do NOT run parallel agents on a big model. If you need helpers use `model: haiku` and short, general instructions.
+## Now (2026-12-19, ~14:00 UTC)
+**v0.5 „Sare” was PUSHED to `deploy` (commit 8f81cdf)**, so both deploy workflows are building/boot-testing and will publish the release
+(tag v0.5.N, assets: ciorbaos-0.5.N-{amd64,arm64}.iso + .sha256 + .manifest). Dev-branch CI for dc070e6 had been all green (amd64 BIOS/UEFI/SecureBoot, arm64 UEFI).
+All theming work is committed on the dev branch (shell look, app palette, Gusturi, app grid). Nothing is running in the background.
+Owner is sensitive about usage: no parallel agents on a big model; helpers only with `model: haiku` and short, general instructions.
+Not seen on a real screen: light shell look, app-grid animation frames, folder dialog, installer bootloader fix, systemd-resolved.
 
 ## Next (in order)
 1. Wait for BOTH workflows (amd64 + arm64) on the latest dev commit to go green; read boot-test screenshots/logs if red.
