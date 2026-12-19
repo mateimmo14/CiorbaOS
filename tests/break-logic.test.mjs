@@ -79,3 +79,10 @@ assert.deepStrictEqual(r.reminders.map(x => x.tick), [19]);
 assert.strictEqual(r.state.workedMs, B.TICK_MS);
 
 console.log('break-logic: ok');
+
+const at = (h, m, d = 19) => B.lunchDay(new Date(2026, 11, d, h, m));
+assert.strictEqual(at(13, 29), null);
+assert.ok(at(13, 30));
+assert.strictEqual(at(14, 29), at(13, 30));
+assert.strictEqual(at(14, 30), null);
+assert.notStrictEqual(at(13, 30, 20), at(13, 30));

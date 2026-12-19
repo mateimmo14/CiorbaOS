@@ -49,3 +49,9 @@ export function breakTick(state, {idleMs, elapsedMs, breakMinutes}) {
         return {state: {workedMs: 0}, remind: true, minutes: Math.round(worked / 60000)};
     return {state: {workedMs: worked}, remind: false, minutes: 0};
 }
+
+// Local civil time, including logging in or resuming partway through lunch.
+export function lunchDay(now) {
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    return minutes >= 810 && minutes < 870 ? now.toDateString() : null;
+}

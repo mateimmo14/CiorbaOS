@@ -549,6 +549,16 @@ class BreakReminder {
         const now = GLib.get_monotonic_time();
         const elapsedMs = (now - this._last) / 1000;
         this._last = now;
+        const day = Break.lunchDay(new Date());
+        if (day && this._settings.get_boolean('lunch-break-enabled')) {
+            this._wasEnabled = false;
+            if (day !== this._lastLunch) {
+                this._lastLunch = day;
+                this._board.post('lunch', 'Guvernul Ciorbei', 'alarm-symbolic',
+                    'Pauza obligatorie de ciorbă', 'E timpul pentru ciorbă. Pauza se încheie la 14:30.');
+            }
+            return;
+        }
         const enabled = this._settings.get_boolean('break-reminder-enabled');
         if (!enabled) {
             this._wasEnabled = false;

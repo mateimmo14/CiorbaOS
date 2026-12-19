@@ -586,6 +586,8 @@ class WallpaperPicker(Gtk.FlowBox):
 
 MORE_ROWS = [
     ("soup-events-enabled", "Întâmplări din oală", "Avertizări despre disc plin și baterie slabă"),
+    ("lunch-break-enabled", "Pauza obligatorie de ciorbă",
+     "Guvernul Ciorbei · zilnic, 13:30–14:30. Primești o notificare, iar celelalte pauze așteaptă."),
     ("break-reminder-enabled", "Pauza de ciorbă", "O pauză la fiecare ~{minutes} de lucru"),
     ("auto-theme-enabled", "Zi și noapte", "Tema se schimbă singură seara și dimineața"),
 ]

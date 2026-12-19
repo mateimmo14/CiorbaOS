@@ -14,6 +14,10 @@
       <summary>Soup events</summary>
       <description>Tell the user (in Romanian) when the disk is nearly full or the battery is nearly empty.</description>
     </key>
+    <key name="lunch-break-enabled" type="b">
+      <default>true</default>
+      <summary>Daily soup break from 13:30 to 14:30 local time</summary>
+    </key>
     <key name="break-reminder-enabled" type="b">
       <default>false</default>
       <summary>Break reminder ("Pauza de ciorbă")</summary>
