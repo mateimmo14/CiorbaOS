@@ -1,3 +1,7 @@
+## v0.7 (`feature/v0.7`)
+Now: Owner requested autonomous v0.7 work on a new feature branch. Started from `main` (`8018ab6`, Piper 0.6.1). The separate 0.6.2 arm64 bootloader patch remains on its own branch pending the owner's VM check.
+Next: Address installed desktop items 2–6 below, add a small surprise feature, validate locally and via the normal feature-branch build checks, and suggest five names. Keep the v0.7 work on its feature branch.
+
 ## Piper (feature/piper-v0.6)
 Now: Pushed `feature/fix-bootloader-by-id` (`b96ac7d`, based on `main` `8018ab6`; `main` and `deploy` NOT updated yet per owner request to wait until boot succeeds). Found exact arm64 VirtualBox bootloader crash in `~/.cache/calamares/session.log`: Ubuntu 24.04 `calamares 3.3.5-0ubuntu4` `grub-debconf-config.patch` calls `os.listdir('/dev/disk/by-id')` unconditionally in `get_disk_id()` right after `grub-install` succeeds, throwing `FileNotFoundError` (shown as `Fișierul script principal este prost`) before installing `EFI/BOOT/bootaa64.efi` and running `grub-mkconfig`. Fix: added `build/chroot/patch-calamares-bootloader.py` (copied by `build/stages/40-customize.sh`, run in `build/chroot/setup.sh`) guarding `get_disk_id()` with `if not device_name or not os.path.isdir(by_id_path): return None`, extended `tests/target-test.py`, bumped full version strings to `0.6.2`. CI ISO builds running on `feature/fix-bootloader-by-id`: amd64 #50514383303 and arm64 #50514383306.
 Installed VM booted (arm64, 2026-12-19); owner is collecting post-boot bugs below before merging/deploying.
