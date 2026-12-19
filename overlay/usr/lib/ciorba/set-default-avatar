@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Give every human user without a picture the bowl avatar on the login screen.
+# GDM asks AccountsService for the picture, and AccountsService does not read ~/.face from /etc/skel,
+# so the first install showed a grey person icon. Runs inside the installed system (Calamares cleanup).
+# Never replaces a picture a user already chose.
+set -u
+ROOT="${CIORBA_ROOT:-}"
+FACE="$ROOT/usr/share/pixmaps/faces/ciorba-bowl.png"
+[ -f "$FACE" ] || exit 0
+mkdir -p "$ROOT/var/lib/AccountsService/icons" "$ROOT/var/lib/AccountsService/users"
+awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ {print $1}' "$ROOT/etc/passwd" | while read -r u; do
+  cfg="$ROOT/var/lib/AccountsService/users/$u"
+  if [ -f "$cfg" ] && grep -q '^Icon=' "$cfg"; then continue; fi
+  cp "$FACE" "$ROOT/var/lib/AccountsService/icons/$u"
+  chmod 644 "$ROOT/var/lib/AccountsService/icons/$u"
+  if [ -f "$cfg" ]; then
+    printf 'Icon=/var/lib/AccountsService/icons/%s\n' "$u" >> "$cfg"
+  else
+    printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$u" > "$cfg"
+  fi
+  chmod 600 "$cfg"
+done
+exit 0
