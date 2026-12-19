@@ -37,6 +37,11 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**v0.6.1 „Piper” patch (2026-12-19).** Fixed Calamares automatic partitioning skipping `/` on Ubuntu 24.04 (`"Partiția rădăcină (/) nu este montată."` caught by `ciorbatarget`).
+Root cause: Ubuntu 24.04's `calamares 3.3.5-0ubuntu4` carries `debian/patches/enable-only-present-with-encryption-partitions.patch`, which adds `bool partOnlyPresentWithEncryption;` to `PartitionLayout::PartitionEntry` without a default initializer or initializing it in the 5-argument constructor used when `partitionLayout` is omitted. With encryption off, uninitialized stack memory makes `PartitionLayout::createPartitions()` skip creating `/`, while EFI and swap are still created.
+Fix: added an explicit `partitionLayout` entry for `/` (`filesystem: "unknown"`, `onlyPresentWithEncryption: false`, `size: "100%"`) in `overlay/etc/calamares/modules/partition.conf`, added English diagnostic logging (`rootMountPoint` + `partitions`) in `overlay/usr/lib/ciorba/calamares-modules/ciorbatarget/main.py`, added a regression check in `tests/target-test.py`, and bumped full version strings to `0.6.1`.
+Local checks pass; real disk install on arm64/amd64 is untested until CI builds v0.6.1 and a VM install is verified.
+
 **Piper branch update (2026-12-19).** Owner requested a separate branch, `feature/piper-v0.6`, from Sare 8f81cdf.
 Merged `claude/laughing-dirac-r8hv8g` (`9850ab2`–`6c2f994`: `efivarfs` comment in `mount.conf`, removed `.agents/rules`,
 noted the `feature/piper-v0.6` workflow exception). Bumped `ISO_LABEL` to `CIORBAOS_0_6` in `build/config.env`.

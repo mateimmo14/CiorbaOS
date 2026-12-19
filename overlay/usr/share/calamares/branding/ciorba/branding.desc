@@ -14,9 +14,9 @@ navigation: widget
 strings:
     productName:         CiorbaOS
     shortProductName:    CiorbaOS
-    version:             0.6.0
+    version:             0.6.1
     shortVersion:        0.6
-    versionedName:       CiorbaOS 0.6 „Piper”
+    versionedName:       CiorbaOS 0.6.1 „Piper”
     shortVersionedName:  CiorbaOS 0.6
     bootloaderEntryName: CiorbaOS
     productUrl:          https://github.com/mateimmo14/ciorbaos
