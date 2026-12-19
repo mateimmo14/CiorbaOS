@@ -417,15 +417,14 @@ class GusturiWindow(Adw.ApplicationWindow):
     def _demo_group(self):
         """A spoon that crosses a small pot when you press "Amestecă": shows the current speed for real
         (libadwaita skips the animation when animations are off, like the rest of the system)."""
-        group = Adw.PreferencesGroup(title="Probează", description="Apasă și vezi cât de repede se mișcă lucrurile acum.")
-        row = Adw.ActionRow(title="Amestecă în oală", subtitle="La viteza aleasă mai sus")
-        track = Gtk.Box(hexpand=True, valign=Gtk.Align.CENTER, width_request=160, css_classes=["card"])
+        group = Adw.PreferencesGroup(title="Probează", description="Vezi cum se mișcă lingura la viteza aleasă.")
+        self.demo_track = Gtk.Box(hexpand=True, valign=Gtk.Align.CENTER, width_request=160, css_classes=["card"])
         spoon = Gtk.Image.new_from_icon_name("media-record-symbolic")
         spoon.set_pixel_size(16)
         spoon.set_margin_top(6)
         spoon.set_margin_bottom(6)
         spoon.set_margin_start(6)
-        track.append(spoon)
+        self.demo_track.append(spoon)
         target = Adw.PropertyAnimationTarget.new(spoon, "margin-start")
         self.demo_anim = Adw.TimedAnimation.new(spoon, 6, 130, DEMO_MS, target)
         self.demo_anim.set_easing(Adw.Easing.EASE_IN_OUT_CUBIC)
@@ -433,9 +432,8 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.demo_anim.set_repeat_count(2)
         button = Gtk.Button(label="Amestecă", valign=Gtk.Align.CENTER, css_classes=["pill"])
         button.connect("clicked", lambda *_: self.play_demo())
-        row.add_suffix(track)
-        row.add_suffix(button)
-        group.add(row)
+        group.set_header_suffix(button)
+        group.add(self.demo_track)
         self.demo_button = button
         return group
 
@@ -447,6 +445,7 @@ class GusturiWindow(Adw.ApplicationWindow):
 
     def play_demo(self):
         self.demo_anim.set_duration(self.demo_duration())
+        self.demo_anim.set_value_to(max(130, self.demo_track.get_width() - 24))
         self.demo_anim.reset()
         self.demo_anim.play()
 

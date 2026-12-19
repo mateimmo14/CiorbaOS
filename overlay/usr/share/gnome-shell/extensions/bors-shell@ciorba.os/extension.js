@@ -87,7 +87,7 @@ function pad2(n) {
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings, board) {
+    _init(extension, settings, board, timerState) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
         this._settingsIds = [];
@@ -122,7 +122,10 @@ class BorsButton extends PanelMenu.Button {
             this._addHabitSwitches(settings);
 
         this._timerSource = 0;
+        this._timerState = timerState;
         this._addTimer(board);
+        if (this._timerState.active)
+            this._runTimer(board);
         const wisdom = new PopupMenu.PopupMenuItem('O lingură de înțelepciune');
         wisdom.connect('activate', () => {
             const quote = WISDOM[Math.floor(Math.random() * WISDOM.length)];
@@ -164,8 +167,13 @@ class BorsButton extends PanelMenu.Button {
         if (this._timerSource)
             return;
         const deadline = GLib.get_monotonic_time() + minutes * 60 * GLib.USEC_PER_SEC;
-        this._displayTimer(countdown(deadline, GLib.get_monotonic_time()).label);
-        this._timerSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        this._timerState.active = {deadline, minutes};
+        this._runTimer(board);
+    }
+
+    _runTimer(board) {
+        const {deadline, minutes} = this._timerState.active;
+        const tick = () => {
             const remaining = countdown(deadline, GLib.get_monotonic_time());
             if (remaining.seconds > 0) {
                 this._displayTimer(remaining.label);
@@ -176,7 +184,10 @@ class BorsButton extends PanelMenu.Button {
             board.post('timer', 'La foc mic', 'alarm-symbolic',
                 'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`);
             return GLib.SOURCE_REMOVE;
-        });
+        };
+        if (tick() === GLib.SOURCE_REMOVE)
+            return;
+        this._timerSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, tick);
         this._timerPresets.forEach(item => item.setSensitive(false));
         this._timerCancel.setSensitive(true);
     }
@@ -190,6 +201,7 @@ class BorsButton extends PanelMenu.Button {
     }
 
     _stopTimer() {
+        this._timerState.active = null;
         if (this._timerSource) {
             GLib.source_remove(this._timerSource);
             this._timerSource = 0;
@@ -893,7 +905,10 @@ export default class BorsShellExtension extends Extension {
             this._dockAnimator = null;
         }
         this._board = new NoticeBoard();
-        this._button = new BorsButton(this, this._settings, this._board);
+        // Shell can disable our extension on lock and re-enable the same
+        // instance at unlock. Keep the deadline when the panel actor goes away.
+        this._timerState ??= {active: null};
+        this._button = new BorsButton(this, this._settings, this._board, this._timerState);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {
