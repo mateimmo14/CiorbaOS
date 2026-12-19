@@ -27,6 +27,9 @@ say "apt: installing packages"
 mapfile -t PKGS < <(grep -vhE '^\s*(#|$)' /build/packages.list "/build/packages-$ARCH.list")
 apt-get install -y --no-install-recommends "${PKGS[@]}"
 
+say "patching Calamares bootloader for missing /dev/disk/by-id"
+python3 -I /build/patch-calamares-bootloader.py
+
 # ---------------------------------------------------------------- identity --
 say "branding the system"
 echo "$LIVE_HOST" > /etc/hostname
