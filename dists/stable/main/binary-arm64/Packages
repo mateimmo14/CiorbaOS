@@ -1,0 +1,72 @@
+Package: ciorba-desktop
+Version: 1.31
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: gnome-shell, gnome-control-center, libglib2.0-bin, ciorba-store
+Filename: pool/main/ciorba-desktop_1.31_all.deb
+Size: 35932
+SHA256: b87618a5b1b57fef0c138ee3adb57b0f6259b66a1d2c0b1ae96b0eabfd58e590
+Section: misc
+Priority: optional
+Description: CiorbaOS desktop component
+
+Package: ciorba-gusturi
+Version: 1.15
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: python3, python3-gi, gir1.2-adw-1
+Filename: pool/main/ciorba-gusturi_1.15_all.deb
+Size: 23476
+SHA256: 91960b60ef8a54da1696a9ea91493e8becfb37e941a2c3db57e445004d9e3bc1
+Section: misc
+Priority: optional
+Description: CiorbaOS gusturi component
+
+Package: ciorba-release
+Version: 0.6.0+13
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates
+Filename: pool/main/ciorba-release_0.6.0+13_all.deb
+Size: 3664
+SHA256: b41922e89220d99869e6a8d55f7fbdf4a53e908305d6a9313cdb527f2c2e5465
+Section: misc
+Priority: optional
+Description: CiorbaOS release component
+
+Package: ciorba-store
+Version: 1.17
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: python3, python3-gi, gir1.2-adw-1, pkexec
+Filename: pool/main/ciorba-store_1.17_all.deb
+Size: 25460
+SHA256: df83d3d55aed2368b2392d3ac275cc835cf1f7f662578f9b408c2ab33356978a
+Section: misc
+Priority: optional
+Description: CiorbaOS store component
+
+Package: ciorba-themes
+Version: 1.26
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: python3, yaru-theme-gtk, gnome-session-canberra
+Filename: pool/main/ciorba-themes_1.26_all.deb
+Size: 14160956
+SHA256: 456f4bd3e77fd10773a87e5adeea3489b870a3b94149691aa6f76d5d9bb96ec3
+Section: misc
+Priority: optional
+Description: CiorbaOS themes component
+
+Package: ciorba-tools
+Version: 1.20
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect
+Filename: pool/main/ciorba-tools_1.20_all.deb
+Size: 13370
+SHA256: feb56347f6a6b937e3920cdbe2ac711d67c328dffafcfaf9a686907934f4f0ac
+Section: misc
+Priority: optional
+Description: CiorbaOS tools component
+

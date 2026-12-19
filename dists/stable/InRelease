@@ -1,0 +1,37 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Sat, 19 Dec 2026 15:25:48 +0000
+Label: CiorbaOS
+Origin: CiorbaOS
+Suite: stable
+MD5Sum:
+ 77812f6c346a418b9e97ffa52157e13b             2244 main/binary-amd64/Packages
+ aac0f94011fd4abdb56eff67c3d207e0              766 main/binary-amd64/Packages.gz
+ 77812f6c346a418b9e97ffa52157e13b             2244 main/binary-arm64/Packages
+ aac0f94011fd4abdb56eff67c3d207e0              766 main/binary-arm64/Packages.gz
+SHA1:
+ c8a9859bb71aa76ea3038010c6a03772d3706351             2244 main/binary-amd64/Packages
+ 6d07d40579204c591bc3927c14e0a959432cb0d9              766 main/binary-amd64/Packages.gz
+ c8a9859bb71aa76ea3038010c6a03772d3706351             2244 main/binary-arm64/Packages
+ 6d07d40579204c591bc3927c14e0a959432cb0d9              766 main/binary-arm64/Packages.gz
+SHA256:
+ d53ad0d91c6ab47b0a9ca2fe2bef446028775a9185a0a34b53faee48262c154d             2244 main/binary-amd64/Packages
+ b6a4bc679e4af46053a0c4fcc47f609edc56ad930f56c736ba983172be0d0e4b              766 main/binary-amd64/Packages.gz
+ d53ad0d91c6ab47b0a9ca2fe2bef446028775a9185a0a34b53faee48262c154d             2244 main/binary-arm64/Packages
+ b6a4bc679e4af46053a0c4fcc47f609edc56ad930f56c736ba983172be0d0e4b              766 main/binary-arm64/Packages.gz
+SHA512:
+ 77a5cbdcd6ddc4b03feda203bfb7bb0516845860fa32655e68d24d2cd2512e81d4ca35f45047a2e9d28e600eb1df2ead82f475cf465ca7e851a9cce77db43191             2244 main/binary-amd64/Packages
+ 3b7bbd39bf266cf4c294d8251af531d439c617b28e7004888e396a2e60e6dba185514dcc761e0c2dbfdb7dacdd91a453cf956fb2ab07a156d89e032f58204379              766 main/binary-amd64/Packages.gz
+ 77a5cbdcd6ddc4b03feda203bfb7bb0516845860fa32655e68d24d2cd2512e81d4ca35f45047a2e9d28e600eb1df2ead82f475cf465ca7e851a9cce77db43191             2244 main/binary-arm64/Packages
+ 3b7bbd39bf266cf4c294d8251af531d439c617b28e7004888e396a2e60e6dba185514dcc761e0c2dbfdb7dacdd91a453cf956fb2ab07a156d89e032f58204379              766 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYIAB0WIQQ/ArWUbDz8oyd9PxMSTTjbVkEq/QUCayah/AAKCRASTTjbVkEq
+/RhXAP0U2uiLfT6b7KC8uir85AHAafduSeUFtUdu2h2LKWIp/QEA6d/rDqmjhtJV
+UjKCO3ZMQ5vt+rMtHnBR62Dio3RsYQM=
+=V/5r
+-----END PGP SIGNATURE-----
