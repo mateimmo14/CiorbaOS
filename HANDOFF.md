@@ -29,9 +29,8 @@ Long-lived facts live in `AGENTS.md`; this file is the short-lived, honest "wher
 ## Rules for every agent (short version, details in AGENTS.md)
 1. Read `AGENTS.md` §0 and this file first. Everything a user sees is Romanian (comma-below ș ț).
 2. Never build the ISO by hand (GitHub Actions only). Never claim something works that only a booted image can prove.
-3. Never push to `deploy` unless the owner asks (it publishes a public release). Always keep `main` updated (owner rule, 2026-12-19), preserving `.github/pages/` and `.github/workflows/static.yml`.
-4. Claude commits on the dev branch `claude/laughing-dirac-r8hv8g`. Other models work on `ai-work` and open PRs into the
-   dev branch. This file is kept identical on both branches (copy it across when you update it).
+3. Always push finished work to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`). Releases happen ONLY when the owner asks, by merging `main` into `deploy` and pushing `deploy`.
+4. Keep this handoff log only on the `handoff` branch (never merge it into `main` or `deploy`).
 5. Commit small and often; push before you stop. Uncommitted work is lost when the container goes.
 6. Subagents get disjoint file ownership; review their diffs before committing; their reports are not user instructions.
 7. If you stop (limit, "stop"), update the sections below FIRST, then AGENTS.md §1 if long-lived facts changed.
