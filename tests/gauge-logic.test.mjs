@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Strict-1.0.0
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Run: node tests/gauge-logic.test.mjs   (pure logic of the "ciorba temperature" panel gauge)
-import {parseCpuStat, cpuPercent, classify, pickMessage, MESSAGES} from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/gauge-logic.js';
+import {parseCpuStat, cpuPercent, classify, isIntelCpu, pickMessage, MESSAGES} from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/gauge-logic.js';
 import fs from 'fs';
 import assert from 'assert';
 const a = parseCpuStat('cpu  100 0 100 800 0 0 0 0 0 0\ncpu0 1 1 1 1');
@@ -19,6 +19,15 @@ assert.strictEqual(classify('cold', 12, null), 'cold');      // stays cold until
 assert.strictEqual(classify('cold', 16, null), 'perfect');
 assert.strictEqual(classify('perfect', 40, 60), 'perfect');
 assert.strictEqual(classify('perfect', 90, null), 'hot');
+assert.strictEqual(classify('perfect', 90.1, null), 'burnt');
+assert.strictEqual(classify('burnt', 90, null), 'hot');
+assert.strictEqual(classify('perfect', 70, null, true), 'perfect');
+assert.strictEqual(classify('perfect', 70.1, null, true), 'burnt');
+assert.strictEqual(classify('perfect', 100, null, true), 'burnt');
+assert(isIntelCpu('processor : 0\nvendor_id\t: GenuineIntel\n'));
+assert(!isIntelCpu('processor : 0\nvendor_id : AuthenticAMD\n'));
+assert(!isIntelCpu('CPU implementer : 0x41\nCPU part : 0xd03\n'));
+assert(!isIntelCpu('model name : GenuineIntel\n'));
 assert.strictEqual(classify('perfect', 10, 88), 'hot');      // temperature alone can heat it
 assert.strictEqual(classify('hot', 75, 60), 'hot');          // hysteresis: not below 70 yet
 assert.strictEqual(classify('hot', 50, 60), 'perfect');

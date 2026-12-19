@@ -54,102 +54,119 @@
 /* <<< CiorbaOS palette */
 /* accent-coloured text, readable on cream and on broth (same line as in the user's gtk.css) */
 @define-color accent_color mix(shade(mix(@accent_bg_color, @accent_fg_color, 0.21), 0.92), @ciorba_dark_probe, 0.32);
+/* Tonal surfaces use the active accent over the current warm palette.
+ * Keep surface text separate from the accent's filled-button text. */
+@define-color ciorba_tonal_surface mix(@card_bg_color, @accent_bg_color, 0.10);
+@define-color ciorba_selection_surface mix(@window_bg_color, @accent_bg_color, 0.22);
+
+.navigation-sidebar > row:selected,
+.navigation-sidebar > row:selected:hover {
+  background-color: @ciorba_selection_surface;
+  color: @window_fg_color;
+}
+.navigation-sidebar > row {
+  border-radius: 8px;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.ciorba-tabs button:checked {
+  background-color: @ciorba_selection_surface;
+  color: @window_fg_color;
+}
 
 /* ---- hero banner ---------------------------------------------------------- */
-/* The gradient is derived from the chosen accent (tomato gives about #F0703F -> #E2552B -> #B8321E;
- * shade() would desaturate towards brown, so the dark end mixes in a deep paprika brown instead). */
 .hero {
-  background-image: linear-gradient(120deg, shade(@accent_bg_color, 1.15) 0%, @accent_bg_color 38%, mix(@accent_bg_color, #5A0F05, 0.35) 100%);
-  border-radius: 26px;
-  padding: 30px 34px;
-  color: @accent_fg_color;
-  box-shadow: 0 10px 30px -12px alpha(mix(@accent_bg_color, #5A0F05, 0.35), 0.65);
+  background-color: @ciorba_tonal_surface;
+  border: 1px solid alpha(@card_fg_color, 0.18);
+  border-top: 3px solid @accent_bg_color;
+  border-radius: 12px;
+  padding: 22px 26px;
+  color: @card_fg_color;
 }
-.hero-title { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; color: @accent_fg_color; }
-.hero-sub   { font-size: 15px; color: alpha(@accent_fg_color, 0.92); }
-.hero image { filter: drop-shadow(0 6px 12px alpha(black, 0.28)); }
+.hero-title { font-size: 30px; font-weight: 750; letter-spacing: -0.5px; }
+.hero-sub { font-size: 14px; color: alpha(@card_fg_color, 0.8); }
+.store-hero { padding: 14px 18px; }
+.store-hero .hero-title { font-size: 25px; }
 
 /* ---- section headings ----------------------------------------------------- */
 .section-title { font-size: 18px; font-weight: 800; }
 .section-sub   { opacity: 0.65; }
-.eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: @accent_color; }
 
 /* ---- category chips ------------------------------------------------------- */
-flowboxchild.chip-holder { padding: 3px; background: none; border-radius: 99px; outline: none; }
+flowboxchild.chip-holder { padding: 3px; background: none; border-radius: 5px; outline: none; }
 flowboxchild.chip-holder:selected { background: none; }
 flowboxchild.chip-holder:focus-visible .chip { box-shadow: 0 0 0 2px @accent_color; }
 .chip {
-  padding: 8px 16px;
-  border-radius: 99px;
-  background-color: alpha(currentColor, 0.075);
-  font-weight: 700;
-  transition: background-color 150ms ease;
+  padding: 6px 12px;
+  border-radius: 5px;
+  background-color: transparent;
+  font-weight: 600;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-flowboxchild.chip-holder:hover .chip { background-color: alpha(@accent_bg_color, 0.22); }
-flowboxchild.chip-holder:selected .chip { background-color: @accent_bg_color; color: @accent_fg_color; }
+flowboxchild.chip-holder:hover .chip { background-color: alpha(@accent_bg_color, 0.12); }
+flowboxchild.chip-holder:selected .chip { background-color: @ciorba_selection_surface; color: @window_fg_color; }
 
 /* ---- app cards ------------------------------------------------------------ */
 .app-card {
   padding: 16px;
-  border-radius: 20px;
+  border-radius: 8px;
   background-color: @card_bg_color;
-  box-shadow: 0 1px 0 alpha(currentColor, 0.06), 0 8px 20px -14px alpha(black, 0.55);
-  transition: box-shadow 150ms ease, background-color 150ms ease;
+  border: 1px solid alpha(currentColor, 0.14);
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-.app-card:hover { box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.55), 0 12px 26px -14px alpha(black, 0.6); }
+.app-card:hover { border-color: alpha(@accent_color, 0.65); background-color: @ciorba_tonal_surface; }
 .app-card .app-name { font-weight: 800; font-size: 15px; }
 .app-card .app-summary { opacity: 0.7; font-size: 12.5px; }
 
 /* ---- letter avatars for apps without an icon ---------------------------------- */
-.letter-icon { border-radius: 14px; color: #FFFFFF; font-weight: 800; font-size: 22px; }
-.letter-icon.letter-big { border-radius: 28px; font-size: 56px; }
-.letter-0 { background-image: linear-gradient(135deg, #F0703F, #B8321E); }
-.letter-1 { background-image: linear-gradient(135deg, #7BB661, #3F7A2A); }
-.letter-2 { background-image: linear-gradient(135deg, #F7CF6B, #D9981E); }
-.letter-3 { background-image: linear-gradient(135deg, #6FA8DC, #3A6EA5); }
-.letter-4 { background-image: linear-gradient(135deg, #C77DBA, #8E4A85); }
-.letter-5 { background-image: linear-gradient(135deg, #6CC5B0, #2F8B7A); }
+.letter-icon { border-radius: 8px; color: #FFFFFF; font-weight: 800; font-size: 22px; }
+.letter-icon.letter-big { border-radius: 12px; font-size: 56px; }
+.letter-0 { background-color: #993D29; }
+.letter-1 { background-color: #3F6A43; }
+.letter-2 { background-color: #F2C14E; color: #2B1810; }
+.letter-3 { background-color: #355F79; }
+.letter-4 { background-color: #78486C; }
+.letter-5 { background-color: #326B62; }
 
 /* ---- real app logos from Flathub (cards, rows, detail view) -------------------- */
 @keyframes logo-in { from { opacity: 0; } to { opacity: 1; } }
-.app-logo { border-radius: 14px; }
+.app-logo { border-radius: 8px; }
 .app-logo picture { animation: logo-in 220ms ease-out; }
-.app-logo.app-logo-big { border-radius: 28px; }
+.app-logo.app-logo-big { border-radius: 12px; }
 .verified-badge { color: #5B9A3C; font-size: 12px; font-weight: 800; }
 
 /* ---- badges --------------------------------------------------------------- */
 .source-badge {
   font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
-  padding: 2px 9px; border-radius: 99px;
+  padding: 2px 9px; border-radius: 5px;
   background-color: alpha(@accent_bg_color, 0.16); color: @accent_color;
 }
 .source-badge.flatpak { background-color: alpha(#5B9A3C, 0.2); color: #5B9A3C; }
 
 /* ---- buttons -------------------------------------------------------------- */
-button.get-button { border-radius: 99px; padding: 6px 20px; font-weight: 800; min-width: 84px; }
-button.installed-button { border-radius: 99px; padding: 6px 20px; font-weight: 800; background-color: alpha(#5B9A3C, 0.2); color: #5B9A3C; }
+button.get-button { border-radius: 5px; padding: 6px 20px; font-weight: 800; min-width: 84px; }
+button.installed-button { border-radius: 5px; padding: 6px 20px; font-weight: 800; background-color: alpha(#5B9A3C, 0.2); color: #5B9A3C; }
 
 /* ---- activity bar --------------------------------------------------------- */
 .activity { background-color: @headerbar_bg_color; border-top: 1px solid alpha(currentColor, 0.1); padding: 10px 16px; }
-.activity progressbar > trough { min-height: 6px; border-radius: 99px; }
-.activity progressbar > trough > progress { min-height: 6px; border-radius: 99px; background-image: linear-gradient(90deg, shade(@accent_bg_color, 1.15), mix(@accent_bg_color, #F2C14E, 0.6)); }
+.activity progressbar > trough { min-height: 5px; border-radius: 2px; }
+.activity progressbar > trough > progress { min-height: 6px; border-radius: 8px; background-image: none; background-color: @accent_bg_color; }
 
 /* ---- big status pages ----------------------------------------------------- */
 statuspage > scrolledwindow > viewport > box > clamp > box > .title { font-weight: 800; }
 
 /* ---- welcome app ---------------------------------------------------------- */
-.wallpaper-choice { border-radius: 16px; padding: 4px; background: none; border: 2px solid transparent; transition: background-color 150ms ease, border-color 150ms ease; }
+.wallpaper-choice { border-radius: 8px; padding: 4px; background: none; border: 2px solid transparent; transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1); }
 .wallpaper-choice:hover { background-color: alpha(@accent_bg_color, 0.07); }
-.wallpaper-choice:checked { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
-.wallpaper-choice picture { border-radius: 12px; }
-.big-button { border-radius: 16px; padding: 14px 26px; font-weight: 800; font-size: 16px; }
+.wallpaper-choice:checked { border-color: @accent_color; background-color: @ciorba_tonal_surface; }
+.wallpaper-choice picture { border-radius: 6px; }
+.recipe-thumbnail { border: 1px solid alpha(currentColor, 0.16); }
+.big-button { border-radius: 8px; padding: 14px 26px; font-weight: 800; font-size: 16px; }
 
 .hero-title-plain { font-size: 30px; font-weight: 800; letter-spacing: -0.4px; }
 
 /* primary button on the hero card: always cream, with a deep text colour derived from the accent so it
  * reads on every accent (tomato: dark paprika, lemon: dark amber, parsley: dark olive) */
-.hero button.install-main { background-image: none; background-color: #FFF4DE; color: mix(@accent_bg_color, #3A0A03, 0.5);
-                            box-shadow: 0 2px 8px -2px alpha(black, 0.3); }
+.hero button.install-main { background-image: none; background-color: #FFF4DE; color: mix(@accent_bg_color, #3A0A03, 0.5); }
 .hero button.install-main:hover { background-color: #FFFFFF; }
 .hero button.install-main:active { background-color: #F3E3C2; }
 
@@ -157,7 +174,7 @@ statuspage > scrolledwindow > viewport > box > clamp > box > .title { font-weigh
  * The swatch colours are the choices themselves, so they are fixed (not @accent_*). The check mark
  * shows on the current one; the ring and the default focus outline of the button stay visible. */
 button.accent-swatch {
-  min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; background-image: none;
+  min-width: 44px; min-height: 44px; padding: 0; border-radius: 8px; background-image: none;
   box-shadow: inset 0 0 0 1px alpha(black, 0.18);
   transition: box-shadow 150ms ease;
 }
@@ -171,4 +188,4 @@ button.swatch-lemon   { background-color: #F2C14E; color: #2B1810; }
 button.swatch-beet    { background-color: #A8366E; color: #FFFFFF; }
 
 /* ---- Gusturi ("Automat (zi/noapte)" card: a sun and a moon over the two halves of the preview) ----- */
-.look-badge { margin: 8px; padding: 5px; border-radius: 99px; background-color: alpha(#2B1810, 0.62); color: #FFF4DE; -gtk-icon-size: 14px; }
+.look-badge { margin: 8px; padding: 5px; border-radius: 5px; background-color: alpha(#2B1810, 0.82); color: #FFF4DE; -gtk-icon-size: 14px; }

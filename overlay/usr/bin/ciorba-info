@@ -107,7 +107,7 @@ def activate(app):
         taps.connect("pressed", lambda _, count, x, y: reveal.set_reveal_child(True) if count == 3 else None)
         crest.add_controller(taps)
         header.add(crest)
-        header.add(Gtk.Label(label="CiorbaOS 0.6.1 „Piper”", css_classes=["title-1"]))
+        header.add(Gtk.Label(label="CiorbaOS 0.7.0", css_classes=["title-1"]))
         reveal = Gtk.Revealer(child=Gtk.Label(label="Ministerul Ciorbei · Direcția Generală de Leuștean", wrap=True))
         header.add(reveal)
         about(page)

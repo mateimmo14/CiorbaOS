@@ -4,6 +4,7 @@
 // Pure functions only (no gi imports) so they can be unit-tested with plain node.
 
 export const MESSAGES = {
+    burnt: ['Ciorba s-a prins de fundul oalei.'],
     hot: [
         'Ciorba e prea fierbinte, răcește-o acum!',
         'Dă focul mai mic, se prinde ciorba de fund!',
@@ -20,6 +21,7 @@ export const MESSAGES = {
 
 // Plain-language subtitle (Romanian, no jokes), so the joke never hides what is actually going on.
 export const MEANING = {
+    burnt: 'Procesorul este foarte solicitat. Închide aplicațiile care consumă multe resurse.',
     hot: 'Procesor foarte încărcat sau încins: închide aplicațiile grele și lasă ventilatoarele să prindă din urmă.',
     cold: 'Repaus: nimic nu folosește procesorul.',
     perfect: 'Încărcare confortabilă.',
@@ -53,10 +55,16 @@ export function cpuPercent(prev, cur) {
     return Math.max(0, Math.min(100, busy * 100));
 }
 
-/** previous state + smoothed CPU % + hottest sensor (null if none) -> 'hot' | 'cold' | 'perfect' */
-export function classify(prev, cpu, tempC) {
+export function isIntelCpu(text) {
+    return /^vendor_id[ \t]*:[ \t]*GenuineIntel[ \t]*$/m.test(text);
+}
+
+/** Classify the smoothed CPU load and hottest sensor (null if none). */
+export function classify(prev, cpu, tempC, intel = false) {
+    if (cpu > (intel ? 70 : 90))
+        return 'burnt';
     const t = tempC ?? 0;
-    if (prev === 'hot')
+    if (prev === 'hot' || prev === 'burnt')
         return (cpu < HOT_LEAVE_CPU && t < HOT_LEAVE_T) ? classify('perfect', cpu, tempC) : 'hot';
     if (cpu >= HOT_ENTER_CPU || t >= HOT_ENTER_T)
         return 'hot';

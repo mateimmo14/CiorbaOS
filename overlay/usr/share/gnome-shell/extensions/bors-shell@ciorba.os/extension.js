@@ -27,6 +27,7 @@ import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -42,6 +43,8 @@ import * as Break from './break-logic.js';
 import * as Theme from './theme-logic.js';
 import * as Look from './look-logic.js';
 import * as ShellLook from './shell-look.js';
+import {countdown} from './timer-logic.js';
+import {PRESETS, openPreset} from './workspace-presets.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -86,13 +89,17 @@ function pad2(n) {
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings) {
+    _init(extension, settings, board, timerState) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
         this._settingsIds = [];
 
         const gicon = Gio.icon_new_for_string(`${extension.path}/icons/bors-symbolic.svg`);
-        this.add_child(new St.Icon({gicon, style_class: 'system-status-icon bors-icon'}));
+        const indicator = new St.BoxLayout({style_class: 'panel-status-menu-box'});
+        indicator.add_child(new St.Icon({gicon, style_class: 'system-status-icon bors-icon'}));
+        this._timerLabel = new St.Label({visible: false, y_align: Clutter.ActorAlign.CENTER});
+        indicator.add_child(this._timerLabel);
+        this.add_child(indicator);
 
         const title = new PopupMenu.PopupMenuItem('Bors Desktop · CiorbaOS', {reactive: false});
         title.add_style_class_name('bors-title');
@@ -113,9 +120,15 @@ class BorsButton extends PanelMenu.Button {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addWorkspacePresets();
         if (settings)
             this._addHabitSwitches(settings);
 
+        this._timerSource = 0;
+        this._timerState = timerState;
+        this._addTimer(board);
+        if (this._timerState.active)
+            this._runTimer(board);
         const wisdom = new PopupMenu.PopupMenuItem('O lingură de înțelepciune');
         wisdom.connect('activate', () => {
             const quote = WISDOM[Math.floor(Math.random() * WISDOM.length)];
@@ -133,10 +146,91 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(lock);
         this.connect('destroy', () => {
+            if (this._timerSource)
+                GLib.source_remove(this._timerSource);
             for (const id of this._settingsIds)
                 this._settings.disconnect(id);
             this._settingsIds = [];
         });
+    }
+
+    _addWorkspacePresets() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Mese de lucru', true);
+        submenu.icon.icon_name = 'view-grid-symbolic';
+        this.menu.addMenuItem(submenu);
+        for (const preset of PRESETS) {
+            const names = preset.apps.map(([, name]) => name).join(', ');
+            submenu.menu.addAction(`${preset.name} · ${names}`, () => {
+                const apps = Shell.AppSystem.get_default();
+                const skipped = openPreset(preset, global.workspace_manager, id => apps.lookup_app(id),
+                    global.get_current_time(), (error, name) => logError(error, `bors-shell: could not open ${name}`));
+                if (skipped.length < preset.apps.length)
+                    Main.overview.hide();
+                if (skipped.length)
+                    Main.notify('Mese de lucru', `Aplicații care nu au putut fi deschise aici: ${skipped.join(', ')}.`);
+            });
+        }
+    }
+
+    _addTimer(board) {
+        this._timerMenu = new PopupMenu.PopupSubMenuMenuItem('La foc mic · Cronometru', true);
+        this._timerMenu.icon.icon_name = 'alarm-symbolic';
+        this.menu.addMenuItem(this._timerMenu);
+        this._timerPresets = [5, 15, 25].map(minutes =>
+            this._timerMenu.menu.addAction(`Pornește · ${Break.minutesPhrase(minutes)}`, () => {
+                this._startTimer(minutes, board);
+            }));
+        this._timerCancel = this._timerMenu.menu.addAction('Oprește cronometrul', () => this._stopTimer());
+        this._timerCancel.setSensitive(false);
+    }
+
+    _startTimer(minutes, board) {
+        if (this._timerSource)
+            return;
+        const deadline = GLib.get_monotonic_time() + minutes * 60 * GLib.USEC_PER_SEC;
+        this._timerState.active = {deadline, minutes};
+        this._runTimer(board);
+    }
+
+    _runTimer(board) {
+        const {deadline, minutes} = this._timerState.active;
+        const tick = () => {
+            const remaining = countdown(deadline, GLib.get_monotonic_time());
+            if (remaining.seconds > 0) {
+                this._displayTimer(remaining.label);
+                return GLib.SOURCE_CONTINUE;
+            }
+            this._timerSource = 0;
+            this._stopTimer();
+            board.post('timer', 'La foc mic', 'alarm-symbolic',
+                'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`);
+            return GLib.SOURCE_REMOVE;
+        };
+        if (tick() === GLib.SOURCE_REMOVE)
+            return;
+        this._timerSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, tick);
+        this._timerPresets.forEach(item => item.setSensitive(false));
+        this._timerCancel.setSensitive(true);
+    }
+
+    _displayTimer(label) {
+        if (this._timerLabel.text !== label || !this._timerLabel.visible) {
+            this._timerLabel.text = label;
+            this._timerLabel.show();
+            this._timerMenu.label.text = `La foc mic · ${label}`;
+        }
+    }
+
+    _stopTimer() {
+        this._timerState.active = null;
+        if (this._timerSource) {
+            GLib.source_remove(this._timerSource);
+            this._timerSource = 0;
+        }
+        this._timerLabel.hide();
+        this._timerMenu.label.text = 'La foc mic · Cronometru';
+        this._timerPresets.forEach(item => item.setSensitive(true));
+        this._timerCancel.setSensitive(false);
     }
 
     _addHabitSwitches(settings) {
@@ -177,7 +271,7 @@ class BorsButton extends PanelMenu.Button {
 const GAUGE_INTERVAL_S = 5;
 const HOT_NOTIFY_COOLDOWN_US = 10 * 60 * 1000 * 1000;   // at most one "too hot" popup per 10 min
 const WARMUP_US = 3 * 60 * 1000 * 1000;                  // login/boot is always busy: no popups for 3 min
-const STATE_LABEL = {hot: 'Fierbinte', cold: 'Rece', perfect: 'Perfectă'};
+const STATE_LABEL = {burnt: 'arsă', hot: 'Fierbinte', cold: 'Rece', perfect: 'Perfectă'};
 
 function readText(path) {
     try {
@@ -208,6 +302,7 @@ class CiorbaGauge extends PanelMenu.Button {
         super._init(0.0, 'Temperatura ciorbei');
         this._settings = settings;
         this._bubbleTimer = 0;
+        this._intel = Gauge.isIntelCpu(readText('/proc/cpuinfo') ?? '');
         this._label = new St.Label({text: 'Ciorbă …', y_align: Clutter.ActorAlign.CENTER, style_class: 'bors-gauge'});
         this.add_child(this._label);
 
@@ -228,6 +323,8 @@ class CiorbaGauge extends PanelMenu.Button {
         this.menu.addMenuItem(this._headline);
         this.menu.addMenuItem(this._meaning);
         this.menu.addMenuItem(this._details);
+        if (this._intel)
+            this.menu.addMenuItem(new PopupMenu.PopupMenuItem('Intelul tău deja a ars ciorba', {reactive: false}));
 
         this._prevStat = null;
         this._samples = [];
@@ -267,7 +364,8 @@ class CiorbaGauge extends PanelMenu.Button {
         const cpu = this._samples.reduce((a, b) => a + b, 0) / this._samples.length;
         const temp = readTemperature();
 
-        const next = Gauge.classify(this._state, cpu, temp);
+        const next = Gauge.classify(this._state, cpu, temp, this._intel);
+        const boiling = next === 'hot' || next === 'burnt';
         const changed = next !== this._state || !this._message;
         this._state = next;
         if (changed) {
@@ -277,17 +375,17 @@ class CiorbaGauge extends PanelMenu.Button {
             this._label.add_style_class_name(`bors-gauge-${next}`);
             this._headline.label.text = this._message;
             this._meaning.label.text = Gauge.MEANING[next];
-            if (next === 'hot' && GLib.get_monotonic_time() - this._startedAt > WARMUP_US
+            if (boiling && GLib.get_monotonic_time() - this._startedAt > WARMUP_US
                 && GLib.get_monotonic_time() - this._lastHotNotify > HOT_NOTIFY_COOLDOWN_US) {
                 this._lastHotNotify = GLib.get_monotonic_time();
-                Main.notify('Ciorba', `${this._message}\n${Gauge.MEANING.hot}`);
+                Main.notify('Ciorba', `${this._message}\n${Gauge.MEANING[next]}`);
             }
         }
         const text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
         this._stopBubbles();
         this._label.text = text;
         const enabled = () => this._settings?.get_boolean('boiling-animation') && St.Settings.get().enable_animations;
-        if (next === 'hot' && enabled()) {
+        if (boiling && enabled()) {
             const frames = ['· °', '° o', 'o °', '° ·'];
             let frame = 0;
             this._bubbleTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 380, () => {
@@ -821,7 +919,17 @@ export default class BorsShellExtension extends Extension {
             logError(e, 'bors-shell: app grid animations failed to start');
             this._gridAnimator = null;
         }
-        this._button = new BorsButton(this, this._settings);
+        try {
+            this._dockAnimator = new ShellLook.DockAnimator();
+        } catch (e) {
+            logError(e, 'bors-shell: dock animations failed to start');
+            this._dockAnimator = null;
+        }
+        this._board = new NoticeBoard();
+        // Shell can disable our extension on lock and re-enable the same
+        // instance at unlock. Keep the deadline when the panel actor goes away.
+        this._timerState ??= {active: null};
+        this._button = new BorsButton(this, this._settings, this._board, this._timerState);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {
@@ -833,7 +941,6 @@ export default class BorsShellExtension extends Extension {
         this._gauge = new CiorbaGauge(this._settings);
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
         this._updates = new UpdateNotifier();
-        this._board = new NoticeBoard();
         // gtk-theme/icon-theme follow color-scheme and the dock follows the look (works without the bors schema too)
         try {
             this._look = new LookKeeper(this._settings, this._board);
@@ -849,7 +956,7 @@ export default class BorsShellExtension extends Extension {
     }
 
     disable() {
-        for (const key of ['_gridAnimator', '_accentStyle', '_speed']) {
+        for (const key of ['_gridAnimator', '_dockAnimator', '_accentStyle', '_speed']) {
             try {
                 this[key]?.destroy();
             } catch (e) {

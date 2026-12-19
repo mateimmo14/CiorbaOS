@@ -40,5 +40,6 @@ years after the release.
 
 ## Supplied images
 
-`assets/` holds images supplied by the project owner (logo, two wallpapers, the ciorbafetch photo, the default
-avatar). They are covered by the license above only to the extent the project owner has the rights to them.
+`assets/` holds images supplied by the project owner, including the original logo upload, wallpapers, the
+ciorbafetch photo and the default avatar. They are covered by the license above only to the extent the project
+owner has the rights to them. The current `assets/logo.svg` is part of the project's original artwork.

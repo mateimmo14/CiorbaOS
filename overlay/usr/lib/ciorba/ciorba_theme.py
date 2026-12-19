@@ -170,6 +170,9 @@ iconview:selected, flowbox flowboxchild:selected, row:selected, row.activatable:
 modelbutton.flat:selected, .menuitem.button.flat:selected, menu menuitem:hover, .menu menuitem:hover,
 .context-menu menuitem:hover, .content-view .tile:selected, .nautilus-window flowboxchild:selected .icon-ui-labels-box,
 .nautilus-window .nautilus-canvas-item:selected {{ background-color: {bg}; color: {fg}; }}
+.sidebar row:selected, .sidebar row:selected:backdrop, placessidebar row:selected, placessidebar row:selected:backdrop,
+stacksidebar row:selected, stacksidebar row:selected:backdrop {{
+  background-color: mix(@theme_bg_color, {bg}, 0.22); color: @theme_fg_color; }}
 button.suggested-action:not(:disabled):not(.flat) {{ background-image: image({bg}); border-color: {border}; color: {fg};
   outline-color: {focus}; text-shadow: none; -gtk-icon-shadow: none; }}
 button.suggested-action:hover:not(:disabled):not(.flat) {{ background-image: image({hover}); }}

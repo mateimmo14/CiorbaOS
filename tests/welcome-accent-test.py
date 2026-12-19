@@ -252,7 +252,7 @@ def shared_css_follows_the_accent():
     hero = re.search(r"\n\.hero \{.*?\n\}", css, re.S).group(0)
     for fixed in ("#E2552B", "#F0703F", "#B8321E", "#FFF4DE"):
         assert fixed not in hero, f".hero still hard-codes {fixed}"
-    assert "@accent_bg_color" in hero and "@accent_fg_color" in hero
+    assert "@accent_bg_color" in hero and "@card_fg_color" in hero
     for sel in (".chip", ".app-card", ".wallpaper-choice", ".activity progressbar > trough > progress"):
         block = "\n".join(l for l in css.splitlines() if l.startswith(sel))
         assert "#E2552B" not in block and "#F0703F" not in block, sel

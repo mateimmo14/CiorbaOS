@@ -54,7 +54,7 @@ done
 # Files the chroot script needs
 mkdir -p "$CHROOT/build"
 cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/packages-$ARCH.list" \
-   "$ROOT/build/chroot/setup.sh" "$CHROOT/build/"
+   "$ROOT/build/chroot/setup.sh" "$ROOT/build/chroot/patch-calamares-bootloader.py" "$CHROOT/build/"
 chmod +x "$CHROOT/build/setup.sh"
 
 # Install our own packages into the image so dpkg can upgrade the same paths later.

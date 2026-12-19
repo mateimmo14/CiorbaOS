@@ -6,7 +6,7 @@
  * stylesheet the extension generates (shell-look-logic.js accentCss, #uiGroup-prefixed).
  * Selectors checked against the Yaru gnome-shell 46 stylesheet that Ubuntu 24.04 ships
  * (/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource), which sits underneath us.
- * Radii: 10 px controls, 14 px popovers/windows, 20+ px cards. Motion: 150 ms colour transitions
+ * Radii: 6 px controls, 8 px popovers, 10–12 px main surfaces. Motion: 150 ms colour transitions
  * (St skips them when enable-animations is off). */
 
 /* ---- top bar ------------------------------------------------------------------------------- */
@@ -17,19 +17,19 @@
 
 /* ---- popovers ------------------------------------------------------------------------------ */
 .popup-menu-content,
-.candidate-popup-content { border-radius: 14px; padding: 8px; }
-.popup-menu-item { border-radius: 10px; transition-duration: 150ms; }
-.popup-menu-item:checked { border-radius: 10px 10px 0 0 !important; }
-.popup-sub-menu .popup-menu-item:last-child { border-radius: 0 0 10px 10px; }
+.candidate-popup-content { border-radius: 8px; padding: 8px; }
+.popup-menu-item { border-radius: 6px; transition-duration: 150ms; }
+.popup-menu-item:checked { border-radius: 6px 6px 0 0 !important; }
+.popup-sub-menu .popup-menu-item:last-child { border-radius: 0 0 6px 6px; }
 .datemenu-popover,
-.message-list-popup-content { border-radius: 14px; }
+.message-list-popup-content { border-radius: 8px; }
 
-/* quick settings: pills stay pills, a bit rounder cards */
-.quick-settings { border-radius: 20px; padding: 18px; }
+/* quick settings: preserve the shape of switches and icon controls */
+.quick-settings { border-radius: 10px; padding: 18px; }
 .quick-toggle,
 .quick-toggle-arrow,
 .quick-slider .slider-bin { transition-duration: 150ms; }
-.quick-toggle-menu { border-radius: 20px; }
+.quick-toggle-menu { border-radius: 10px; }
 .quick-toggle-menu .header .icon { border-radius: 999px; }
 
 /* calendar & notification cards */
@@ -37,56 +37,62 @@
 .events-button,
 .world-clocks-button,
 .weather-button,
-.datemenu-today-button { border-radius: 14px; transition-duration: 150ms; }
+.datemenu-today-button { border-radius: 8px; transition-duration: 150ms; }
 .calendar .calendar-day { transition-duration: 150ms; }
-.notification-banner { border-radius: 14px; }
+.notification-banner { border-radius: 8px; }
 
 /* ---- overview & app grid ------------------------------------------------------------------- */
-.search-entry { border-radius: 999px; transition-duration: 150ms; }
+.search-entry { border-radius: 6px; transition-duration: 180ms; }
 .overview-tile,
-.grid-search-result { border-radius: 20px; transition-duration: 150ms; }
-.app-folder { border-radius: 20px; transition-duration: 150ms; }
+.grid-search-result { border-radius: 10px; transition-duration: 180ms; }
+.app-folder { border-radius: 10px; transition-duration: 180ms; }
 .list-search-result,
-.search-provider-icon { border-radius: 14px; transition-duration: 150ms; }
-.search-section-content { border-radius: 20px; }
-.page-navigation-arrow { transition-duration: 150ms; }
+.search-provider-icon { border-radius: 8px; transition-duration: 180ms; }
+.search-section-content { border-radius: 10px; }
+.page-navigation-arrow { transition-duration: 180ms; }
+/* Match the quick press and gentler release of the inner icon. */
+.overview-tile:active,
+.grid-search-result:active,
+.app-folder:active,
+.page-navigation-arrow:active { transition-duration: 95ms; }
 .page-indicator .page-indicator-icon { width: 10px; height: 10px; }
 
-/* a folder opens as a bowl: a big rounded card with a thick soft rim */
-.app-folder-dialog { border-radius: 32px; border-width: 2px; }
+/* The folder surface has a thin visible edge against the overview. */
+.app-folder-dialog { border-radius: 12px; border-width: 1px; }
 .app-folder-dialog .folder-name-container { padding: 28px 40px 0; }
-.app-folder-dialog .folder-name-container .folder-name-entry { border-radius: 10px; }
+.app-folder-dialog .folder-name-container .folder-name-entry { border-radius: 6px; }
 
 /* workspaces */
-.workspace-thumbnails .workspace-thumbnail { border-radius: 10px; }
-.workspace-thumbnail-indicator { border-radius: 10px; border-width: 2px; }
-.window-caption { border-radius: 10px; }
+.workspace-thumbnails .workspace-thumbnail { border-radius: 6px; }
+.workspace-thumbnail-indicator { border-radius: 6px; border-width: 2px; }
+.window-caption { border-radius: 6px; }
 
 /* the overview dash (the Ubuntu dock replaces it on CiorbaOS; kept for the plain GNOME layout) */
-#dash .dash-background { border-radius: 20px; }
+#dash .dash-background,
+#dashtodockContainer #dash .dash-background { border-radius: 10px; }
 #dash .overview-icon,
 .dash-item-container .app-well-app,
 .dash-item-container .overview-tile { transition-duration: 150ms; }
 
 /* ---- OSD, switchers, dialogs, tooltips ----------------------------------------------------- */
-.osd-window { border-radius: 20px; }
+.osd-window { border-radius: 10px; }
 .osd-window .level { -barlevel-height: 8px; }
-.switcher-list { border-radius: 20px; }
-.switcher-list .item-box { border-radius: 14px; transition-duration: 150ms; }
-.workspace-switcher { border-radius: 20px; }
-.resize-popup { border-radius: 14px; }
+.switcher-list { border-radius: 10px; }
+.switcher-list .item-box { border-radius: 8px; transition-duration: 150ms; }
+.workspace-switcher { border-radius: 10px; }
+.resize-popup { border-radius: 8px; }
 .ws-switcher-indicator { transition-duration: 150ms; }
 
-.modal-dialog { border-radius: 20px; }
+.modal-dialog { border-radius: 10px; }
 .modal-dialog .modal-dialog-linked-button { transition-duration: 150ms; }
-.modal-dialog .modal-dialog-linked-button:first-child:ltr { border-radius: 0 0 0 19px; }
-.modal-dialog .modal-dialog-linked-button:last-child:ltr { border-radius: 0 0 19px; }
-.modal-dialog .modal-dialog-linked-button:first-child:rtl { border-radius: 0 0 19px; }
-.modal-dialog .modal-dialog-linked-button:last-child:rtl { border-radius: 0 0 0 19px; }
-.modal-dialog .modal-dialog-linked-button:first-child:last-child { border-radius: 0 0 19px 19px; }
+.modal-dialog .modal-dialog-linked-button:first-child:ltr { border-radius: 0 0 0 9px; }
+.modal-dialog .modal-dialog-linked-button:last-child:ltr { border-radius: 0 0 9px; }
+.modal-dialog .modal-dialog-linked-button:first-child:rtl { border-radius: 0 0 9px; }
+.modal-dialog .modal-dialog-linked-button:last-child:rtl { border-radius: 0 0 0 9px; }
+.modal-dialog .modal-dialog-linked-button:first-child:last-child { border-radius: 0 0 9px 9px; }
 
 .dash-label,
-.screenshot-ui-tooltip { border-radius: 10px; }
+.screenshot-ui-tooltip { border-radius: 6px; }
 
 .button,
 .icon-button { transition-duration: 150ms; }
