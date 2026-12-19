@@ -239,6 +239,14 @@ class WelcomeApp(Adw.Application):
         live = is_live()
         if self.autostart and not live and os.path.exists(SKIP_FLAG):
             return
+        if self.autostart and not live:
+            # one-time app: the first automatic start on an installed system turns the login switch off
+            # (before the window is built, so the switch shows the truth); the user can turn it on again
+            try:
+                os.makedirs(STATE_DIR, exist_ok=True)
+                open(SKIP_FLAG, "w").close()
+            except OSError:
+                pass
         win = self.props.active_window or WelcomeWindow(self, live)
         win.present()
 
