@@ -1,0 +1,7 @@
+# Extra packages for the arm64 image (added on top of packages.list).
+# arm64 installs are UEFI only (no BIOS, no intel/amd microcode packages exist for it).
+
+## --- bootloader pieces: UEFI + Secure Boot ----------------------------------
+grub-efi-arm64-bin
+grub-efi-arm64-signed
+shim-signed

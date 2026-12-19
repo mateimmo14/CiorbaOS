@@ -1,0 +1,235 @@
+/* SPDX-License-Identifier: PolyForm-Strict-1.0.0 */
+/* SPDX-FileCopyrightText: 2026 mateimmo14 */
+/* Smântână: the light Ciorba Shell look. Loaded by GNOME Shell 46 when the colour scheme is light.
+ * A sour-cream top bar and cream popovers with broth text; the overview stays a warm (lighter) broth so the
+ * wallpaper and the app icons keep their contrast, and an open folder is the same cream bowl as on the dark look.
+ * Tomato below is only the fallback: the runtime accent stylesheet (#uiGroup-prefixed) wins over it. */
+@import url("ciorba-shell.css");
+
+stage { color: #2B1810; }
+
+/* ---- top bar ------------------------------------------------------------------------------- */
+#panel,
+#panel:overview {
+  background-color: rgba(255, 244, 222, 0.97);
+  box-shadow: 0 1px 0 0 rgba(226, 85, 43, 0.65);
+}
+#panel .panel-button,
+#panel:overview .panel-button { color: #2B1810; }
+#panel .panel-button:hover,
+#panel .panel-button:focus,
+#panel:overview .panel-button:hover,
+#panel:overview .panel-button:focus { box-shadow: inset 0 0 0 100px rgba(43, 24, 16, 0.09); }
+#panel .panel-button:active,
+#panel .panel-button:checked,
+#panel:overview .panel-button:active,
+#panel:overview .panel-button:checked { box-shadow: inset 0 0 0 100px rgba(226, 85, 43, 0.24); }
+#panel .panel-button#panelActivities .workspace-dot,
+#panel:overview .panel-button#panelActivities .workspace-dot { background-color: #2B1810; }
+#panel .panel-button.clock-display .clock { color: #2B1810; }
+#panel .bors-icon { color: #B8321E; }
+.bors-title { color: #B8321E; }
+
+/* darker gauge colours: readable on sour cream */
+.bors-gauge-hot     { color: #B8321E; }   /* paprika */
+.bors-gauge-cold    { color: #2D6A9A; }   /* deep icy blue */
+.bors-gauge-perfect { color: #3F7A25; }   /* deep parsley */
+
+/* ---- popovers: a cream card with a thin broth rim ------------------------------------------ */
+.popup-menu-content,
+.candidate-popup-content {
+  background-color: #FFF4DE;
+  color: #2B1810;
+  border: 1px solid rgba(43, 24, 16, 0.14);
+  box-shadow: 0 6px 18px 0 rgba(43, 24, 16, 0.22);
+}
+.popup-menu-item { color: #2B1810; }
+.popup-menu-item:hover,
+.popup-menu-item:focus,
+.popup-menu-item.selected { background-color: rgba(226, 85, 43, 0.16); color: #2B1810; }
+.popup-menu-item:active,
+.popup-menu-item:checked { background-color: rgba(226, 85, 43, 0.28); color: #2B1810; }
+.popup-menu-item:insensitive { color: rgba(43, 24, 16, 0.5); }
+.popup-sub-menu { background-color: #F6E6C6; }
+.popup-sub-menu .popup-menu-item:hover,
+.popup-sub-menu .popup-menu-item:focus { background-color: rgba(226, 85, 43, 0.18); }
+.popup-separator-menu-item .popup-separator-menu-item-separator,
+.popup-sub-menu .popup-separator-menu-item .popup-separator-menu-item-separator { background-color: rgba(43, 24, 16, 0.12); }
+
+.button,
+.icon-button,
+.message .message-header .message-close-button,
+.message .message-header .message-expand-button,
+.calendar .calendar-month-header .pager-button { background-color: #F1DDB6; color: #2B1810; }
+.button:hover,
+.icon-button:hover,
+.message .message-header .message-close-button:hover,
+.message .message-header .message-expand-button:hover,
+.calendar .calendar-month-header .pager-button:hover { background-color: #EAD0A0; color: #2B1810; }
+.button:active,
+.icon-button:active,
+.calendar .calendar-month-header .pager-button:active { background-color: #E2C48D; }
+.button.flat,
+.icon-button.flat { background-color: transparent; }
+.button.flat:hover,
+.icon-button.flat:hover { background-color: rgba(43, 24, 16, 0.08); }
+
+/* quick settings */
+.quick-toggle,
+.quick-menu-toggle .quick-toggle-arrow { background-color: #F1DDB6; color: #2B1810; }
+.quick-toggle:hover,
+.quick-menu-toggle .quick-toggle-arrow:hover { background-color: #EAD0A0; }
+.quick-toggle:checked,
+.quick-menu-toggle .quick-toggle-arrow:checked { background-color: #E2552B; color: #FFFFFF; }
+.quick-toggle:checked:hover,
+.quick-menu-toggle .quick-toggle-arrow:checked:hover { background-color: #E66A44; }
+.quick-menu-toggle .quick-toggle-arrow { border-color: rgba(43, 24, 16, 0.16); }
+.quick-toggle-menu { background-color: #F6E6C6; color: #2B1810; }
+.quick-toggle-menu .header .icon { background-color: rgba(43, 24, 16, 0.10); }
+.quick-toggle-menu .header .icon.active { background-color: #E2552B; color: #FFFFFF; }
+.slider { -barlevel-background-color: rgba(43, 24, 16, 0.14); -barlevel-active-background-color: #E2552B; color: #E2552B; }
+.quick-slider .slider-bin:hover { background-color: rgba(43, 24, 16, 0.05); }
+
+/* calendar and notification cards */
+.message,
+.events-button,
+.world-clocks-button,
+.weather-button { background-color: #F6E6C6; color: #2B1810; }
+.message:hover,
+.events-button:hover,
+.world-clocks-button:hover,
+.weather-button:hover { background-color: #F1DDB6; color: #2B1810; }
+.message .message-header,
+.events-button .events-box .events-title,
+.events-button .events-box .events-list .event-box .event-time,
+.world-clocks-button .world-clocks-header,
+.world-clocks-button .world-clocks-grid .world-clocks-timezone,
+.weather-button .weather-box .weather-header-box .weather-header { color: rgba(43, 24, 16, 0.65); }
+.message .message-box .message-icon.message-themed-icon { background-color: rgba(226, 85, 43, 0.18); }
+.datemenu-today-button:hover,
+.calendar:hover { background-color: rgba(43, 24, 16, 0.05); }
+.calendar .calendar-day { background-color: transparent; }
+.calendar .calendar-day:hover { background-color: rgba(226, 85, 43, 0.18); }
+.calendar .calendar-day.calendar-weekend { color: #B8321E; }
+.calendar .calendar-day.calendar-other-month { color: rgba(43, 24, 16, 0.4); }
+.calendar .calendar-day.calendar-today { background-color: #E2552B; color: #FFFFFF !important; }
+.message-list { border-color: rgba(43, 24, 16, 0.12); }
+.message-list .message-list-placeholder { color: rgba(43, 24, 16, 0.45); }
+
+.notification-banner,
+.notification-banner:hover,
+.notification-banner:focus,
+.notification-banner:active {
+  background-color: #FFF4DE;
+  color: #2B1810;
+  border: 1px solid rgba(226, 85, 43, 0.45);
+  box-shadow: 0 6px 18px 0 rgba(43, 24, 16, 0.25);
+}
+.notification-banner:hover { background-color: #FBEBCB; }
+.notification-button,
+.modal-dialog .modal-dialog-linked-button { background-color: rgba(43, 24, 16, 0.06); color: #2B1810; }
+.notification-button:hover,
+.modal-dialog .modal-dialog-linked-button:hover { background-color: rgba(226, 85, 43, 0.18); color: #2B1810; }
+
+/* ---- overview & app grid: a lighter, warm broth backdrop ----------------------------------- */
+#overviewGroup { background-color: #3A2419; }
+.search-entry {
+  background-color: rgba(255, 244, 222, 0.94);
+  color: rgba(43, 24, 16, 0.8);
+  border: 1px solid rgba(43, 24, 16, 0.10);
+}
+.search-entry:hover { background-color: #FFF4DE; color: #2B1810; }
+.search-entry:focus { background-color: #FFF4DE; color: #2B1810; }
+.search-entry StLabel.hint-text { color: rgba(43, 24, 16, 0.6); }
+.search-entry .search-entry-icon { color: #B8321E; }
+
+.overview-tile,
+.grid-search-result { background-color: transparent; color: #FFF4DE; }
+.overview-tile:hover,
+.grid-search-result:hover {
+  background-color: rgba(226, 85, 43, 0.28);
+  box-shadow: 0 6px 14px 0 rgba(10, 5, 3, 0.30);
+}
+.overview-tile:active,
+.grid-search-result:active { background-color: rgba(226, 85, 43, 0.42); }
+.overview-tile:highlighted,
+.overview-tile:selected,
+.overview-tile:checked { background-color: rgba(255, 244, 222, 0.12); }
+
+.app-folder { background-color: rgba(255, 244, 222, 0.14); color: #FFF4DE; }
+.app-folder:hover { background-color: rgba(226, 85, 43, 0.30); }
+
+.app-folder-dialog {
+  background-color: #FFF4DE;
+  color: #2B1810;
+  border-color: rgba(226, 85, 43, 0.55);
+  box-shadow: 0 12px 36px 0 rgba(10, 5, 3, 0.45);
+}
+.app-folder-dialog .folder-name-container .folder-name-label { color: #2B1810; }
+.app-folder-dialog .folder-name-container .folder-name-entry { background-color: #F3E1BD; color: #2B1810; }
+.app-folder-dialog .edit-folder-button { background-color: #F3E1BD; color: #2B1810; }
+.app-folder-dialog .edit-folder-button:hover { background-color: #EBD3A4; }
+.app-folder-dialog .overview-tile,
+.app-folder-dialog .grid-search-result { background-color: transparent; color: #2B1810; }
+.app-folder-dialog .overview-tile:hover { background-color: rgba(226, 85, 43, 0.16); box-shadow: none; }
+.app-folder-dialog .page-navigation-arrow { background-color: #F3E1BD; color: #2B1810; }
+.app-folder-dialog .page-navigation-arrow:hover { background-color: #EBD3A4; }
+.app-folder-dialog .page-navigation-arrow > StIcon { color: #2B1810; }
+.app-folder-dialog-container { background-color: rgba(15, 8, 5, 0.35); }
+
+.page-indicator .page-indicator-icon { background-color: #E2552B; }
+.page-navigation-arrow { background-color: rgba(255, 244, 222, 0.85); color: #2B1810; }
+.page-navigation-arrow:hover { background-color: #FFF4DE; }
+.page-navigation-arrow > StIcon { color: #2B1810; }
+
+.search-section-content { background-color: rgba(255, 244, 222, 0.96); color: #2B1810; border: 1px solid rgba(43, 24, 16, 0.10); }
+.list-search-result,
+.search-provider-icon { background-color: transparent; color: #2B1810; }
+.list-search-result:hover,
+.search-provider-icon:hover { background-color: rgba(226, 85, 43, 0.16); }
+.list-search-result .list-search-result-description { color: rgba(43, 24, 16, 0.65); }
+.search-statustext { color: rgba(255, 244, 222, 0.8); }   /* sits on the broth backdrop, not on a card */
+
+.workspace-thumbnails .workspace-thumbnail { background-color: #2B1810; border: 1px solid rgba(255, 244, 222, 0.2); }
+.workspace-thumbnail-indicator { border-color: #E2552B; }
+.window-caption { background-color: #FFF4DE; color: #2B1810; border: 1px solid rgba(43, 24, 16, 0.14); }
+
+#dash .dash-background { background-color: rgba(255, 244, 222, 0.92); border: 1px solid rgba(43, 24, 16, 0.10); }
+#dash .dash-separator { background-color: rgba(43, 24, 16, 0.15); }
+.app-grid-running-dot { background-color: #E2552B; }
+
+/* ---- OSD, switchers, dialogs, tooltips ----------------------------------------------------- */
+.osd-window,
+.switcher-list,
+.workspace-switcher,
+.resize-popup {
+  background-color: rgba(255, 244, 222, 0.97);
+  color: #2B1810;
+  border: 1px solid rgba(43, 24, 16, 0.12);
+  box-shadow: 0 8px 24px 0 rgba(43, 24, 16, 0.25);
+}
+.osd-window .level { -barlevel-background-color: rgba(43, 24, 16, 0.12); -barlevel-active-background-color: #E2552B; }
+.switcher-list .item-box { background-color: transparent; color: #2B1810; }
+.switcher-list .item-box:selected { background-color: rgba(226, 85, 43, 0.22); }
+.switcher-list .item-box:hover { background-color: rgba(43, 24, 16, 0.06); }
+.switcher-list .separator { background: rgba(43, 24, 16, 0.14); }
+.ws-switcher-indicator { background-color: rgba(43, 24, 16, 0.25); }
+.ws-switcher-indicator:active { background-color: #E2552B; }
+
+.modal-dialog {
+  background-color: #FFF4DE;
+  color: #2B1810;
+  box-shadow: inset 0 0 0 1px rgba(43, 24, 16, 0.14), 0 12px 36px 0 rgba(43, 24, 16, 0.35);
+}
+.end-session-dialog .end-session-dialog-battery-warning,
+.end-session-dialog .dialog-list-title { color: #B8321E; }
+
+.dash-label,
+.screenshot-ui-tooltip { background-color: #FFF4DE; color: #2B1810; border: 1px solid rgba(226, 85, 43, 0.45); }
+
+.tile-preview { background-color: rgba(226, 85, 43, 0.30); border: 1px solid #E2552B; border-radius: 14px; }
+
+StScrollBar StButton#vhandle,
+StScrollBar StButton#hhandle { background-color: rgba(43, 24, 16, 0.25); }
+StScrollBar StButton#vhandle:hover,
+StScrollBar StButton#hhandle:hover { background-color: rgba(43, 24, 16, 0.45); }

@@ -1,0 +1,4 @@
+#!/bin/bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Keep rsync progress on stdout for unpackfs. Pass its exact exit code back to Calamares.
+exec /usr/bin/rsync "$@" 2> >(tee -a /var/log/ciorba-rsync.log >&2)

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Runs INSIDE the chroot (called by build/stages/40-customize.sh).
 # At this point /overlay files and the rendered artwork are already in place.
 set -euo pipefail
@@ -21,7 +23,8 @@ apt-get -y dist-upgrade
 say "apt: installing packages"
 # Pins are already in /etc/apt/preferences.d (from the overlay): snapd and the
 # Firefox *snap stub* are blocked so nothing drags them back in.
-mapfile -t PKGS < <(grep -vE '^\s*(#|$)' /build/packages.list)
+# common list + the per-architecture one (microcode, GRUB/shim flavour)
+mapfile -t PKGS < <(grep -vhE '^\s*(#|$)' /build/packages.list "/build/packages-$ARCH.list")
 apt-get install -y --no-install-recommends "${PKGS[@]}"
 
 # ---------------------------------------------------------------- identity --
@@ -56,21 +59,24 @@ echo "Etc/UTC" > /etc/timezone
 ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
 
 # ------------------------------------------------------------ the desktop --
-say "Ciorba GTK themes (derived from Yaru-red)"
-# Yaru keeps its CSS inside a gresource, so it cannot be @import-ed from
-# outside. Instead we clone the theme directories and append our tweaks.
+say "Ciorba GTK themes (re-cooked from Yaru-red)"
+# Yaru keeps its CSS inside a gresource, so it cannot be @import-ed and patched from outside.
+# ciorba-theme-build.py copies Yaru-red(-dark) to Ciorba(-dark), reads the real stylesheet out of the
+# gresource, turns its greys into broth/cream and its crimson into tomato, and appends our extras
+# (gtk-extra-<ver>-<light|dark>.css + gtk-extra-<ver>.css). A file it cannot re-cook keeps Yaru's
+# @import plus the extras (exit code 2: logged, not fatal).
+python3 /usr/lib/ciorba/ciorba-theme-build.py || echo "WARNING: ciorba-theme-build.py exited $? (see above)"
 for variant in "" "-dark"; do
-  src="/usr/share/themes/Yaru-red$variant"
   dst="/usr/share/themes/Ciorba$variant"
-  rm -rf "$dst"
-  cp -a "$src" "$dst"
-  for gtk in gtk-3.0 gtk-4.0; do
-    # gtk.css imports resource:///com/ubuntu/themes/Yaru-red<variant>/... which is
-    # registered from the gresource sitting next to it - still valid in the copy.
-    for f in gtk.css gtk-dark.css; do
-      [ -f "$dst/$gtk/$f" ] && cat "/usr/share/ciorba/gtk-extra-${gtk#gtk-}.css" >> "$dst/$gtk/$f"
+  if [ ! -d "$dst/gtk-3.0" ]; then  # the script died before copying: old behaviour, never no theme
+    rm -rf "$dst"
+    cp -a "/usr/share/themes/Yaru-red$variant" "$dst"
+    for gtk in gtk-3.0 gtk-4.0; do
+      for f in gtk.css gtk-dark.css; do
+        [ -f "$dst/$gtk/$f" ] && cat "/usr/share/ciorba/gtk-extra-${gtk#gtk-}.css" >> "$dst/$gtk/$f"
+      done
     done
-  done
+  fi
   cat > "$dst/index.theme" <<EOF
 [Desktop Entry]
 Type=X-GNOME-Metatheme
@@ -86,7 +92,7 @@ CursorSize=24
 EOF
 done
 
-say "dconf system defaults (Oala terminal palette)"
+say "dconf system defaults"
 dconf update
 
 say "icon theme + schemas + caches"
@@ -130,10 +136,18 @@ EOF
 
 # ---------------------------------------------------------------- services --
 say "systemd units"
-systemctl enable NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
+systemctl enable systemd-resolved.service NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
 systemctl set-default graphical.target
-# keep the live ISO snappy / avoid boot-time hangs on odd hardware
-systemctl mask apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
+# Automatic security updates (unattended-upgrades via apt-daily*.timer) belong to the INSTALLED system.
+# The timers used to be masked here for the live ISO, which would have carried over to every install;
+# instead overlay drop-ins (/usr/lib/systemd/system/apt-daily*.d) skip them when booted with boot=casper.
+systemctl enable apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service 2>/dev/null || true
+# pending-updates counter for the Bors notification (also skipped on the live ISO)
+systemctl enable ciorba-update-check.timer
+# printing + network printer discovery (Condimente > Printers), VMware shared folders (only inside VMware)
+systemctl enable cups.socket cups.path cups.service avahi-daemon.service 2>/dev/null || true
+systemctl enable mnt-hgfs.mount 2>/dev/null || true
+mkdir -p /mnt/hgfs
 
 # netplan: let NetworkManager run everything on desktops
 chmod 600 /etc/netplan/*.yaml 2>/dev/null || true
@@ -144,6 +158,7 @@ chmod 600 /etc/netplan/*.yaml 2>/dev/null || true
 cat >> /etc/skel/.bashrc <<'EOF'
 
 # --- CiorbaOS ---------------------------------------------------------------
+if [ -t 1 ]; then export LANGUAGE=en LC_MESSAGES=C.UTF-8; fi
 if [ -t 1 ] && command -v ciorbafetch >/dev/null 2>&1; then ciorbafetch --short; fi
 EOF
 
@@ -154,15 +169,23 @@ update-initramfs -c -k all
 
 # ---------------------------------------------------------- final sources --
 say "pointing apt at the official archive for the installed system"
+# arm64 (and other non-x86 ports) are served by ports.ubuntu.com, which also carries -security.
+if [ "$ARCH" = "arm64" ]; then
+  FINAL_MAIN=http://ports.ubuntu.com/ubuntu-ports/
+  FINAL_SEC=http://ports.ubuntu.com/ubuntu-ports/
+else
+  FINAL_MAIN=http://archive.ubuntu.com/ubuntu/
+  FINAL_SEC=http://security.ubuntu.com/ubuntu/
+fi
 cat > /etc/apt/sources.list.d/ubuntu.sources <<EOF
 Types: deb
-URIs: http://archive.ubuntu.com/ubuntu/
+URIs: $FINAL_MAIN
 Suites: $UBUNTU_SUITE $UBUNTU_SUITE-updates $UBUNTU_SUITE-backports
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 
 Types: deb
-URIs: http://security.ubuntu.com/ubuntu/
+URIs: $FINAL_SEC
 Suites: $UBUNTU_SUITE-security
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
@@ -172,6 +195,8 @@ EOF
 # ----------------------------------------------------------------- cleanup --
 say "cleaning up"
 apt-get -y autoremove --purge || true
+# Only now enable our APT source. No network request to a yet-unpublished release during bootstrap.
+dpkg --force-confnew --force-confdef -i /build/debs/*.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/cache/debconf/*-old /var/lib/dpkg/*-old
 rm -rf /tmp/* /var/tmp/* /root/.cache /root/.bash_history
@@ -181,8 +206,12 @@ find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true
 rm -f /var/lib/dbus/machine-id
 ln -sf /etc/machine-id /var/lib/dbus/machine-id
 rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+# no stale update count from the build machine
+rm -f /var/lib/ciorba/updates-count
 rm -f /usr/sbin/policy-rc.d
 rm -f /etc/resolv.conf
 ln -s ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# the symlink above is only useful if the resolver that fills it is really installed (0.4 shipped without)
+[ -x /usr/lib/systemd/systemd-resolved ] || { echo "FATAL: systemd-resolved missing, the image would have no DNS" >&2; exit 1; }
 
 say "chroot done 🍲"

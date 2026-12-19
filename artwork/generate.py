@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """Generates the CiorbaOS artwork and renders it into a tree that mirrors the
 root filesystem (the build copies that tree over the rootfs).
 
@@ -6,8 +8,8 @@ Usage: generate.py <output-root>
 
 Where the pixels come from:
   assets/logo.svg           the brand logo (supplied)        -> every logo/icon below
-  assets/wallpaper-*.png    the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
-  everything else           drawn from code in this file     -> badges, spinner, installer slides...
+  assets/wallpaper-*.webp   the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
+  everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
 Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
 """
@@ -18,6 +20,9 @@ import subprocess
 import sys
 
 from PIL import Image, ImageEnhance, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import appicons  # noqa: E402  (stock-app icon set)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(REPO, "assets")
@@ -243,19 +248,10 @@ def logo_parts():
 
 
 def badge_icon(glyph):
-    """App icon = the logo nested in a viewBox'd <svg> (so any logo size fits 512x512),
-    plus a small coloured glyph badge in the bottom-right corner."""
+    """Our own apps: same tile as the stock-app icons (appicons.py), with the supplied logo
+    nested in a viewBox'd <svg> (so any logo size fits) and a small glyph badge."""
     viewbox, inner = logo_parts()
-    g = {
-        "store": ('<path d="M-30 -8 h60 l-6 42 h-48 z" fill="#fff"/><path d="M-16 -8 c0 -26 32 -26 32 0" fill="none" stroke="#fff" stroke-width="9"/>'),
-        "welcome": ('<path d="M-30 -2 L-8 22 L32 -26" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'),
-        "install": ('<path d="M0 -30 V14 M-22 -8 L0 18 L22 -8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M-30 32 H30" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'),
-    }[glyph]
-    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57"}[glyph]
-    return ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'width="512" height="512" viewBox="0 0 512 512">'
-            f'<svg x="0" y="0" width="512" height="512" viewBox="{viewbox}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
-            f'<g transform="translate(398 398)"><circle r="82" fill="{colour}" stroke="#fff" stroke-width="10"/>{g}</g></svg>')
+    return appicons.brand_badge(glyph, viewbox, inner)
 
 
 def symbolic_svg():
@@ -268,8 +264,14 @@ def symbolic_svg():
 
 # ------------------------------------------------------------- photo wallpapers --
 WALLPAPERS = {  # output name -> (source asset, display name)
-    "ciorba-de-seara": ("wallpaper-dark.png", "Ciorbă de Seară"),
-    "smantana": ("wallpaper-light.png", "Smântână"),
+    "ciorba-de-seara": ("wallpaper-dark.webp", "Ciorbă de Seară"),
+    "smantana": ("wallpaper-light.webp", "Smântână"),
+    "patrunjel-de-seara": ("wallpaper-patrunjel-dark.webp", "Pătrunjel de Seară"),
+    "patrunjel-de-zi": ("wallpaper-patrunjel-light.webp", "Pătrunjel de Zi"),
+    "lamaie-de-seara": ("wallpaper-lamaie-dark.webp", "Lămâie de Seară"),
+    "lamaie-de-zi": ("wallpaper-lamaie-light.webp", "Lămâie de Zi"),
+    "sfecla-de-seara": ("wallpaper-sfecla-dark.webp", "Sfeclă de Seară"),
+    "sfecla-de-zi": ("wallpaper-sfecla-light.webp", "Sfeclă de Zi"),
 }
 
 
@@ -290,6 +292,62 @@ def grub_background(src, dst):
 
 
 # ------------------------------------------------------------------ main --
+SEASONS = {
+    "primavara": ("Primăvară", "#89c6bd", "#ffedbb", "#88b074", "#39786a", "#19464a"),
+    "vara": ("Vară", "#428cc2", "#ffeaba", "#d0bf54", "#748d40", "#264934"),
+    "toamna": ("Toamnă", "#ac4761", "#ffcc78", "#db7439", "#913837", "#401e34"),
+    "iarna": ("Iarnă", "#22294f", "#e7bce3", "#babddd", "#68769e", "#23304b"),
+}
+
+
+def landscape(sky, horizon, far, near, ink):
+    """Layered Carpathian ridges with a little village and fir silhouettes."""
+    trees = []
+    for i in range(52):
+        x = i * 32
+        y = 735 + 65 * math.sin(x / 300)
+        scale = 0.4 + (i * 37 % 23) / 22
+        trees.append(f'<path transform="translate({x} {y}) scale({scale})" '
+                     'd="M-5 10V-28H-38L-16-65H-30L-12-99H-20L0-153 20-99H12L30-65H16L38-28H5V10Z"/>')
+    ridge = " ".join(f"{x},{734 + 65 * math.sin(x / 300)}" for x in range(0, 1601, 16))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+    <defs><linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="{sky}"/><stop offset="1" stop-color="{horizon}"/></linearGradient></defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <circle cx="1120" cy="324" r="115" fill="#fff4de"/>
+    <path fill="{far}" d="M0 450L350 240 585 432 820 290 1130 480 1430 275 1600 390V900H0Z"/>
+    <path fill="{near}" d="M0 370Q520 730 1050 490T1600 450V900H0Z"/>
+    <g fill="{ink}"><path d="M1030 625V568L1070 530 1110 568V625Z M1090 555V532H1100V565"/>
+    <path fill="#ffe2a1" d="M1050 570h12v17h-12z M1075 570h12v17h-12z"/>
+    <path d="M0 640Q420 770 960 620T1600 590V900H0Z"/>
+    </g><g fill="#130f23" opacity=".35">{''.join(trees)}
+    <polygon points="{ridge} 1600,900 0,900"/></g></svg>"""
+
+
+def sound_theme(root):
+    import struct
+    import wave
+    base = os.path.join(root, "sounds", "Ciorba")
+    os.makedirs(os.path.join(base, "stereo"), exist_ok=True)
+    write(os.path.join(base, "index.theme"),
+          "[Sound Theme]\nName=Ciorba\nInherits=Yaru,freedesktop\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n")
+    # Two inharmonic partials give each strike a ceramic ring.
+    for event, notes in {"desktop-login": (523, 659, 784), "message": (880, 659),
+                         "power-plug": (587, 880), "dialog-error": (440, 330)}.items():
+        with wave.open(os.path.join(base, "stereo", event + ".wav"), "wb") as stream:
+            stream.setparams((1, 2, 24000, 0, "NONE", ""))
+            samples = []
+            for i in range(24000):
+                value = 0
+                for j, hz in enumerate(notes):
+                    t = i / 24000 - j * .135
+                    if t >= 0:
+                        phase = math.tau * hz * t
+                        value += min(1, t * 500) * math.exp(-10*t) * (math.sin(phase) + .27*math.sin(2.71*phase))
+                samples.append(round(6700 * value))
+            stream.writeframes(struct.pack("<24000h", *samples))
+
+
 def main(out):
     import shutil
     tmp = os.path.join(out, ".svg-src")
@@ -302,8 +360,15 @@ def main(out):
     # --- wallpapers (supplied photos) -------------------------------------------------
     wdir = os.path.join(out, sh, "backgrounds/ciorba")
     xml = ['<?xml version="1.0"?>', '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">', "<wallpapers>"]
-    for name, (asset, title) in WALLPAPERS.items():
-        src = os.path.join(ASSETS, asset)
+    sound_theme(os.path.join(out, sh))
+    images = {name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()}
+    for name, (title, *colors) in SEASONS.items():
+        svg = os.path.join(tmp, name + ".svg")
+        write(svg, landscape(*colors))
+        src = os.path.join(tmp, name + ".png")
+        render(svg, src, 3840, 2160)
+        images[name] = (src, title)
+    for name, (src, title) in images.items():
         photo_wallpaper(src, os.path.join(wdir, f"{name}.jpg"))
         photo_wallpaper(src, os.path.join(out, sh, "ciorba-welcome/previews", f"{name}.jpg"), size=(480, 270), quality=85)
         xml.append(f"""  <wallpaper deleted="false"><name>{title}</name>
@@ -334,6 +399,12 @@ def main(out):
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "places/start-here.svg"))
     os.symlink("start-here.svg", os.path.join(ciorba_icons, "places/distributor-logo.svg"))
     shutil.copyfile(logo_svg_path, os.path.join(ciorba_icons, "apps/distributor-logo-ciorba.svg"))
+    # Yaru ships the Ubuntu mark as *symbolic* "start here" / distributor icons too (panel menus, app
+    # pickers); give those the monochrome bowl so no Ubuntu logo can leak through the inheritance.
+    for name in ("start-here-symbolic", "distributor-logo-symbolic", "ubuntu-logo-icon-symbolic"):
+        write(os.path.join(ciorba_icons, f"places/{name}.svg"), symbolic_svg())
+    # icons for the stock apps, under their real icon names, so the Ciorba theme beats Yaru's
+    appicons.write_theme_icons(os.path.join(ciorba_icons, "apps"))
 
     # shell extension icon (monochrome, hand-drawn)
     ext = os.path.join(out, sh, "gnome-shell/extensions/bors-shell@ciorba.os/icons")
@@ -342,6 +413,8 @@ def main(out):
     # GDM login screen logo
     render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-256.png"), w=256, h=256)
     render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-128.png"), w=128, h=128)
+    # GDM puts the logo under the password box at its natural size; 256 px sat on top of the box (seen in 0.4)
+    render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-login.png"), w=72, h=72)
 
     # --- plymouth boot splash (logo from the supplied SVG, spinner hand-drawn) ---------------
     ply = os.path.join(out, sh, "plymouth/themes/ciorba")
@@ -359,12 +432,16 @@ def main(out):
         render(p, os.path.join(ply, f"spinner-{i}.png"), w=64, h=64)
 
     # --- GRUB (ISO menu) background, 1920x1080, from the dark wallpaper -----------------------
-    grub_background(os.path.join(ASSETS, "wallpaper-dark.png"), os.path.join(out, "grub-bg.png"))
+    grub_background(os.path.join(ASSETS, "wallpaper-dark.webp"), os.path.join(out, "grub-bg.png"))
 
     # --- Calamares branding: logo from the SVG, welcome art + slides drawn from code -----------
     cal = os.path.join(out, sh, "calamares/branding/ciorba")
     render(logo_svg_path, os.path.join(cal, "logo.png"), w=256, h=256)
     render(logo_svg_path, os.path.join(cal, "icon.png"), w=128, h=128)
+    # pictures for the installer's "Pachet de aplicații" step (same tiles as the app icons)
+    appicons.write_preset_svgs(os.path.join(tmp, "presets"))
+    for ident in appicons.PRESET_ICONS:
+        render(os.path.join(tmp, "presets", f"preset-{ident}.svg"), os.path.join(cal, f"preset-{ident}.png"), w=256, h=256)
     wel = os.path.join(tmp, "cal-welcome.svg")
     W, H = 1000, 560
     write(wel, f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'

@@ -1,0 +1,11 @@
+[Unit]
+Description=Count pending package updates a few minutes after boot and every 6 hours
+ConditionKernelCommandLine=!boot=casper
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,11 +1,70 @@
+<div align="center">
+
+<img src="docs/img/logo.png" width="148" alt="CiorbaOS logo: a steaming bowl of ciorbă">
+
 # CiorbaOS 🍲
 
-A warm bowl of an operating system: **Ubuntu 24.04 LTS** underneath, a custom **GNOME** session on top
-(**Bors Desktop**), a tomato-and-sour-cream theme, its own app store, and an installer. The whole
-interface is in **Romanian** by default; the jokes are in the names, never in the error messages.
+**Bors Desktop · Ciorba Store · Romanian by default · no snaps**
 
-> **Status: first build (release 0.1 "Zeamă").** Everything is written, but nothing has been booted on real
-> hardware yet. See [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+> *„Îți face atât de poftă, încât te oprești din muncă.”*
+
+Ubuntu 24.04 LTS underneath, a custom GNOME session on top, a tomato-and-sour-cream theme,
+its own app store and an installer. The jokes live in the names, never in the error messages.
+
+<img src="docs/img/desktop.png" width="860" alt="The Bors Desktop live session: dark wallpaper with a steaming bowl, Bun venit window, ciorba temperature in the top bar">
+
+<sub>A real screenshot of the live session, taken by the CI boot test (UEFI, QEMU).</sub>
+
+</div>
+
+> **Status: 0.6 "Piper" in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
+> install to disk and real hardware have **not** been tested yet: read
+> [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## What's new in Piper
+
+* **Condimente → Sistem → Actualizări software** opens the same update page as Ciorba Store.
+  **Actualizează tot** refreshes APT and updates CiorbaOS, Ubuntu packages and Flatpaks in both scopes.
+  [Stable archive setup and verification](build/updates/README.md) covers the release prerequisites.
+* Bors grid captions explain app names. Terminal commands use English. The desktop stays Romanian.
+* **Gusturi → Obiceiuri de bucătar** includes the 13:30–14:30 local soup break. It sends a notification
+  and suspends the interval reminders without locking the screen.
+* Wine is included on both architectures. The gaming preset adds RetroArch, Nestopia and mGBA,
+  plus the Steam installer and 32-bit Wine on x86-64. ARM Wine alone cannot run x86 binaries.
+* The developer and complete presets include a pinned Neovim with a LazyVim starter. First launch
+  downloads plugins as the current user. Existing Neovim configurations are preserved.
+* The installer suggests `ciorba` as the editable hostname. Extra applications have individual checkboxes.
+
+* In **Gusturi → Aspect → Rețete**, apply a desktop preset. **Fundal** has four new seasonal landscapes.
+  Turn on **Clocot în bara de sus** under **Animații** for bubbles when the CPU gauge runs hot.
+* **Ciorba Store → Meniul zilei** picks three local recommendations each day, even offline.
+* **Ciorba Connect** lets you enable GSConnect and pair a phone running KDE Connect on the same network.
+* **Curățenie** opens a terminal to review thumbnail caches, trash or unused user Flatpak packages.
+  Emptying trash permanently removes its contents, including folders.
+* **Despre CiorbaOS** shows hardware and credits. Triple-click the crest for the Ministry.
+* The Ciorba sound theme adds login, message, power connection and error cues.
+* Run `ciorba` for a random soup recipe. On the desktop, bare `ciorbafetch` also opens
+  https://gov.ciorba.me in your default browser. Use `ciorbafetch --backend ascii` for terminal-only
+  output. The automatic shell greeting uses `--short` and never opens a browser.
+
+## A look around
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/grub.png" alt="GRUB boot menu in Romanian over the dark wallpaper"><br><sub><b>Boot menu.</b> Romanian entries over the Ciorbă de Seară wallpaper.</sub></td>
+<td width="50%"><img src="docs/img/welcome.png" alt="Bun venit window with the Instalează CiorbaOS banner"><br><sub><b>Bun venit.</b> Install, pick dark or light, jump to the basics.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/img/store.png" alt="Ciorba Store showing Flathub apps with their logos"><br><sub><b>Ciorba Store.</b> Ubuntu's archive and all of Flathub, with real logos, categories and search. Zero snaps, extra smântână.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/img/icons.png" alt="The hand-drawn app icons: Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, ..."><br><sub><b>Every default app has a drawn icon</b> (Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, Cămara, Gusturi, Lingura, Televizorul, Vitrina, Mirodenii, ...). Drawn from code, no stock art.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/img/wallpapers.jpg" alt="The two wallpapers: Ciorbă de Seară (dark) and Smântână (light)"><br><sub><b>Two wallpapers:</b> <i>Ciorbă de Seară</i> (dark, the default) and <i>Smântână</i> (light).</sub></td>
+</tr>
+</table>
 
 ## What you get
 
@@ -15,11 +74,12 @@ interface is in **Romanian** by default; the jokes are in the names, never in th
 | App store | **Ciorba Store** | apt + Flathub front-end (GTK4/libadwaita), **no snaps** |
 | First-run window | **Bun venit** | pick dark/light, shortcuts, "Install CiorbaOS" on the live ISO |
 | Installer | **Instalează CiorbaOS** | [Calamares](https://calamares.io), BIOS + UEFI |
-| Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / GNOME Terminal / Text Editor |
+| Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / kitty / Text Editor |
 | Settings / System monitor | Condimente / Cuptor | GNOME Settings / System Monitor |
+| Quick settings (ours) | Gusturi | look, accent, wallpaper, dock |
 | Browser / Calculator | Gustă / Abac | Epiphany / Calculator |
 | Disks / Archives / Videos | Frigider / Borcan / Televizorul | Disks / File Roller / Totem |
-| Terminal that shows images | **Oala Deluxe** | kitty; `ciorbafetch` prints system info next to a photo of ciorbă |
+| Terminal (shows images) | **Oala** | kitty, the only terminal; `ciorbafetch` prints system info next to a photo of ciorbă |
 
 Renamed apps keep their real function as a search keyword ("Terminal" still finds Oala).
 
@@ -30,15 +90,36 @@ line underneath explaining what it means.
 **Look & motion.** Dark "Ciorbă caldă" by default, light "Smântână" one click away in *Bun venit*. Animations
 are tuned a little faster than stock GNOME (details below) and always honour the system "reduce animations" setting.
 
+## Works out of the box (0.4)
+
+* **Apps:** Ciorba Store browses Ubuntu's archive and *all* of Flathub (categories, search, real logos, detail pages).
+  The installer lets you pick a preset (*Ciorbă simplă, de birou, creativă, de programator, de gamer, cu de toate*) and
+  extra apps; if the network is down during install, the rest installs fine and Bun venit offers a retry.
+* **Media:** GStreamer good/bad/ugly + libav codecs and video thumbnails, no extra step.
+* **Printing and scanning:** CUPS with Gutenprint, HPLIP, Brother and PDF printers, network printers via Avahi,
+  driverless scanners (`sane-airscan`), Bluetooth file sending.
+* **Graphics and Wi-Fi drivers:** the **Drivere** launcher (Additional Drivers) and an installer option that runs
+  `ubuntu-drivers install` for NVIDIA and proprietary Wi-Fi chips.
+* **VMs:** open-vm-tools (plus the `/mnt/hgfs` shared-folders mount), VirtualBox guest tools, QEMU/SPICE agents.
+* **New in 0.4:** pick your own accent colour in Bun venit (the top bar and dock stay tomato, and the app says so),
+  Romanian spell-check, hyphenation and thesaurus, LibreOffice's Romanian pack, **Murături** (Déjà Dup backups),
+  per-user Flatpaks removable without a password prompt, and optional panel habits: soup events ("Cămara e plină",
+  "Focul se stinge", "Oala dă pe dinafară" when memory is nearly full), a "Pauza de ciorbă" break reminder and an
+  automatic day/night look. Friendlier defaults: tap-to-click, battery percentage and weekday in the top bar, and a
+  warmer screen in the evening (night light, automatic, easy to turn off).
+* **Updates:** security updates install themselves (never an automatic reboot); everything else shows up in
+  Ciorba Store, and the top bar tells you once a day when updates are "ready to cook".
+
 ## Get it
 
-The ISO is built only by GitHub Actions: **Actions → "Build CiorbaOS ISO"**. Open a finished run and download
-the `ciorbaos-iso` artifact (ISO + `.sha256`). If a release was published, the ISO is under *Releases*; when it
-is bigger than GitHub's 2 GiB file limit it comes in `.partNN` pieces:
+Grab the ISO from the **[Releases page](../../releases)**: `ciorbaos-<version>-amd64.iso` for ordinary PCs and VMs,
+`ciorbaos-<version>-arm64.iso` for ARM (see below), each with a `.sha256`. Releases are made by the workflows
+(**Actions → "Build CiorbaOS ISO"**), which also keep every build as an artifact. When an ISO is bigger than
+GitHub's 2 GiB file limit it comes in `.partNN` pieces:
 
 ```sh
-cat ciorbaos-0.1.0-amd64.iso.part* > ciorbaos-0.1.0-amd64.iso
-sha256sum -c ciorbaos-0.1.0-amd64.iso.sha256
+cat ciorbaos-0.4.0-amd64.iso.part* > ciorbaos-0.4.0-amd64.iso
+sha256sum -c ciorbaos-0.4.0-amd64.iso.sha256
 ```
 
 Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtual machine works too
@@ -48,17 +129,37 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 
 1. Boot the stick. The menu entries are in Romanian; the first one starts the live session.
 2. *Bun venit* opens by itself: **Instalează CiorbaOS** (there is also an icon on the desktop).
-3. Follow Calamares: language, region, keyboard, **disk** (the default is *erase disk*: it is destructive,
-   read the summary page), user, summary. Reboot when asked.
+3. Follow Calamares: language, region, keyboard, **disk** (choose explicitly and check the summary before confirming), user, summary. Reboot when asked.
+
+**Erase disk** deletes all partitions on the selected disk. If the option is missing, unmount the target
+partitions in Frigider and restart the installer. Calamares hides it on mounted disks and inactive RAID.
+Leave the installation media mounted. For a copy failure, check `/var/log/ciorba-rsync.log` in the live session.
 
 Minimum: 2 GB RAM (4 recommended), 12 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
 shim and GRUB.
+
+## arm64 (ARM computers and VMs)
+
+There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS ISO (arm64)" → Run workflow**
+(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.4.0-arm64.iso`). It uses the same scripts
+(`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
+Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
+UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
+boot standard UEFI ISOs. Raspberry Pi style boards that need their own firmware/device trees are not covered.
+
+**Untested:** nothing about arm64 has been verified until a CI run of that workflow exists. Its QEMU boot test is
+best effort (GitHub's arm runners may have no KVM, so it can be slow and is allowed to fail). The package list is
+`build/packages.list` plus `build/packages-arm64.list`; all of it was checked to exist for arm64 on Noble.
+Some apps (for example proprietary builds on Flathub) may not have arm64 versions.
 
 ## Build it yourself (CI)
 
 The workflow `.github/workflows/build-iso.yml` runs `build/build.sh` on an Ubuntu 24.04 runner, then boots the ISO
 in QEMU three ways (BIOS, UEFI, UEFI + Secure Boot), saving screenshots and the serial log as artifacts.
-A release is only published if you tick **release** when running the workflow, or push a `v*` tag.
+Releases are made by the workflows, never by hand: **every push to the `deploy` branch** builds the ISO(s), boot-tests
+them and publishes a release whose title and description are the commit message. Tags count up per minor version
+(`v0.2.0`, `v0.2.1`, ...; the minor comes from `OS_VERSION` in `build/config.env`). The amd64 and arm64 workflows attach
+their ISOs to the same release (`build/ci/release.sh`). You can also tick **release** when running a workflow by hand.
 
 Pipeline (`build/stages/`): `deps → art → bootstrap → customize → squashfs → iso`.
 
@@ -69,6 +170,13 @@ Pipeline (`build/stages/`): `deps → art → bootstrap → customize → squash
 * `iso`: hybrid BIOS + UEFI image with `xorriso`, casper live boot, md5/sha256 sums.
 
 Package list: `build/packages.list` (installed with `--no-install-recommends`; no snapd, no Firefox snap, no cloud-init).
+
+## License
+
+Our own code and artwork: **PolyForm Strict License 1.0.0** (see [LICENSE](LICENSE)). You can read it, run it and copy it
+for personal / non-commercial use; you may not distribute it or make changes or new works based on it. This is
+"source-available", not open source. The software CiorbaOS is built on (Ubuntu, GNOME, Calamares, Yaru, ...) keeps its
+own licenses: see [NOTICE.md](NOTICE.md). The license is also installed with the system in `/usr/share/doc/ciorbaos/`.
 
 ## Honest notes
 
@@ -94,19 +202,27 @@ simulation, the gsettings override compiled with `--strict` against real schemas
 files, Calamares YAML (plus the two module schemas that ship with the package), the artwork output (looked at),
 Ciorba Store and Bun venit running under a virtual display, the gauge logic with unit tests.
 
-**Not tested until CI or real hardware runs:** the build itself, booting (BIOS, UEFI, Secure Boot), casper and
-the live session, GDM auto-login and the Bors session, the shell extension inside a real GNOME Shell
-(only syntax-checked), Plymouth, a complete Calamares install, and the Flathub app ids in the store catalog.
+**Covered by CI on every push (amd64 and arm64):** the whole build, GRUB menu, casper live boot, GDM auto-login, the
+Bors session reaching a desktop (screenshots are saved as artifacts), BIOS + UEFI + Secure Boot on amd64 and UEFI on arm64.
+
+**Not tested until real hardware or a hand-run VM exists:** a complete Calamares install to disk (including the app
+presets and the proprietary-driver option), the installed system's first boot, installing apps from Ciorba Store
+(apt through pkexec, Flatpak through Flathub), printing, VMware/VirtualBox guest integration, the update
+notification inside a real GNOME Shell, the Plymouth logo position on VMware, and anything arm64 beyond the QEMU boot.
 
 ## Repo map
 
 ```
 assets/     supplied brand images (logo, wallpapers, photo, avatar)
 artwork/    generate.py (build-time rendering), prepare_assets.py (one-off import of the supplied images)
-build/      host-side pipeline; chroot/setup.sh runs inside the image; ci/boot-test.py is the QEMU smoke test
+build/      host-side pipeline (ARCH=amd64|arm64); chroot/setup.sh runs inside the image; ci/boot-test.py is the QEMU smoke test
 overlay/    files copied into the image (mirrors the root filesystem), including all app code
 tests/      quick local checks (see tests/README.md)
 AGENTS.md   handoff log + style guide for whoever continues the work (human or AI)
 ```
 
-No license file has been chosen yet.
+License: [PolyForm Strict 1.0.0](LICENSE), see [NOTICE.md](NOTICE.md).
+
+---
+
+CiorbaOS is an independent project based on Ubuntu 24.04 LTS. It is not an official Ubuntu or Canonical product. See [NOTICE.md](NOTICE.md) for trademarks and where to get the source of the GPL parts.

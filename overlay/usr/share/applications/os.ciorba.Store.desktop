@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Ciorba Store
-GenericName=Aplicații
+GenericName=Magazin de aplicații
 Comment=Caută, instalează și actualizează aplicații. Servite fierbinți, zero snap-uri.
 Keywords=software;apps;store;install;packages;apt;flatpak;flathub;updates;ciorba;aplicații;magazin;instalare;programe;actualizări;
 Exec=ciorba-store

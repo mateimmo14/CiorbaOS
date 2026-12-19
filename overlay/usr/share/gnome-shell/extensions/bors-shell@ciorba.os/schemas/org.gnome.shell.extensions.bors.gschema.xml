@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: PolyForm-Strict-1.0.0 -->
+<!-- SPDX-FileCopyrightText: 2026 mateimmo14 -->
+<!-- Settings of the Bors Desktop shell extension. Other CiorbaOS apps may use the same key names.
+     setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.bors" path="/org/gnome/shell/extensions/bors/">
+    <key name="boiling-animation" type="b">
+      <default>false</default>
+      <summary>Show bubbles while the gauge is hot</summary>
+    </key>
+    <key name="soup-events-enabled" type="b">
+      <default>true</default>
+      <summary>Soup events</summary>
+      <description>Tell the user (in Romanian) when the disk is nearly full or the battery is nearly empty.</description>
+    </key>
+    <key name="lunch-break-enabled" type="b">
+      <default>true</default>
+      <summary>Daily soup break from 13:30 to 14:30 local time</summary>
+    </key>
+    <key name="break-reminder-enabled" type="b">
+      <default>false</default>
+      <summary>Break reminder ("Pauza de ciorbă")</summary>
+      <description>Remind the user to take a break after break-minutes of active work.</description>
+    </key>
+    <key name="break-minutes" type="u">
+      <range min="10" max="180"/>
+      <default>50</default>
+      <summary>Minutes of work between breaks</summary>
+      <description>Active (not idle) minutes before the break reminder appears.</description>
+    </key>
+    <key name="auto-theme-enabled" type="b">
+      <default>false</default>
+      <summary>Automatic day/night look</summary>
+      <description>Switch between the light (Ciorba) and dark (Ciorba-dark) look when the day starts and ends.</description>
+    </key>
+    <key name="day-starts-hour" type="u">
+      <range min="0" max="23"/>
+      <default>7</default>
+      <summary>Hour when the day look starts</summary>
+      <description>Local hour (0-23) at which the light look is applied.</description>
+    </key>
+    <key name="night-starts-hour" type="u">
+      <range min="0" max="23"/>
+      <default>19</default>
+      <summary>Hour when the night look starts</summary>
+      <description>Local hour (0-23) at which the dark look is applied.</description>
+    </key>
+    <key name="accent-color" type="s">
+      <default>'#E2552B'</default>
+      <summary>Accent colour (#rrggbb)</summary>
+      <description>The accent colour picked in Bun venit / Gusturi, as #rrggbb. The extension uses it for the running-app dots of the dock and for the whole shell (quick settings toggles, focus rings, app grid hover, sliders, switches; written as a runtime stylesheet). Invalid values fall back to tomato.</description>
+    </key>
+    <key name="app-grid-animations" type="b">
+      <default>true</default>
+      <summary>Animate the app grid</summary>
+      <description>When the app grid opens, its icons rise and fade in one after the other, and an icon grows a little under the pointer. Nothing is animated when the system setting enable-animations is off.</description>
+    </key>
+    <key name="animation-speed" type="d">
+      <range min="0.5" max="2.0"/>
+      <default>1.0</default>
+      <summary>Animation speed</summary>
+      <description>Speed of all shell animations, relative to the CiorbaOS default: 1.0 = default (already 20% faster than GNOME), 2.0 = twice as fast, 0.5 = twice as slow. The extension sets the shell slow-down factor to 0.8 / animation-speed.</description>
+    </key>
+  </schema>
+</schemalist>

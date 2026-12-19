@@ -1,0 +1,18 @@
+[Unit]
+Description=Count pending package updates (for the Bors update notification)
+Documentation=file:///usr/lib/ciorba/update-check
+After=apt-daily.service apt-daily-upgrade.service
+# Not on the live ISO (it has no apt lists and nothing to update).
+ConditionKernelCommandLine=!boot=casper
+ConditionPathExists=/usr/lib/ciorba/update-check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/ciorba/update-check
+StateDirectory=ciorba
+StateDirectoryMode=0755
+Nice=15
+IOSchedulingClass=idle
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes

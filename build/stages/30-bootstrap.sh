@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Create a minimal Ubuntu root filesystem.
 set -euo pipefail
 source "$ROOT/build/config.env"

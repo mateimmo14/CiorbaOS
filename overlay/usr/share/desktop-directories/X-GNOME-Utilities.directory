@@ -1,0 +1,11 @@
+[Desktop Entry]
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Romanian name for GNOME Shell's stock "Utilities" folder. CiorbaOS defines its own folders
+# (/etc/dconf/db/local.d/10-ciorba-app-folders), but a profile that logged in before those
+# existed already holds GNOME's default folder, whose name is this file id; without this file
+# the grid shows the raw "X-GNOME-Utilities.directory". (gnome-menus ships the same file; if it
+# is ever installed it replaces this one with its own translated name, which is fine.)
+Type=Directory
+Name=Sertarul cu unelte
+Comment=Unelte de sistem: discuri, arhive, copii de rezervă, jurnale, caractere, fonturi
+Icon=applications-utilities

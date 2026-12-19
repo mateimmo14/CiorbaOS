@@ -1,15 +1,44 @@
-/* CiorbaOS: warm "broth" surfaces for libadwaita apps in dark mode. */
+/* CiorbaOS: the dark look ("Ciorbă caldă") as plain values.
+ * NOTE: libadwaita 1.5 (Ubuntu 24.04) never reads this file; the real colours come from gtk.css, whose
+ * palette block carries both looks. This copy is kept because Bun venit / Gusturi also keep their accent
+ * block here, and for GTK/libadwaita versions that do read gtk-dark.css. Same table: artwork/gtk4palette.py. */
+@define-color window_bg_color #241406;
+@define-color window_fg_color #FFF1D9;
+@define-color view_bg_color #1C0F06;
+@define-color view_fg_color #FFF1D9;
+@define-color headerbar_bg_color #3C1F0C;
+@define-color headerbar_fg_color #FFF1D9;
+@define-color headerbar_border_color #FFF1D9;
+@define-color headerbar_backdrop_color #241406;
+@define-color sidebar_bg_color #301A0A;
+@define-color sidebar_fg_color #FFF1D9;
+@define-color sidebar_backdrop_color #2A1608;
+@define-color secondary_sidebar_bg_color #2B1709;
+@define-color secondary_sidebar_fg_color #FFF1D9;
+@define-color secondary_sidebar_backdrop_color #271508;
+@define-color card_bg_color #352112;
+@define-color card_fg_color #FFF1D9;
+@define-color dialog_bg_color #301B0D;
+@define-color dialog_fg_color #FFF1D9;
+@define-color popover_bg_color #3C2515;
+@define-color popover_fg_color #FFF1D9;
+@define-color thumbnail_bg_color #352112;
+@define-color destructive_bg_color #C0301D;
+@define-color destructive_fg_color #FFFFFF;
+@define-color destructive_color #FF8C72;
+@define-color error_bg_color #C0301D;
+@define-color error_fg_color #FFFFFF;
+@define-color error_color #FF8C72;
+@define-color success_bg_color #3F7A2A;
+@define-color success_fg_color #FFFFFF;
+@define-color success_color #8CC76A;
+@define-color warning_bg_color #F2C14E;
+@define-color warning_fg_color #2B1810;
+@define-color warning_color #F2C14E;
+
+/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */
+/* ciorba-accent: tomato */
 @define-color accent_color #FF7A52;
-@define-color window_bg_color #231510;
-@define-color window_fg_color #FFF4DE;
-@define-color view_bg_color #1B100C;
-@define-color view_fg_color #FFF4DE;
-@define-color headerbar_bg_color #2B1810;
-@define-color headerbar_fg_color #FFF4DE;
-@define-color headerbar_border_color #4A2418;
-@define-color card_bg_color #33201A;
-@define-color card_fg_color #FFF4DE;
-@define-color popover_bg_color #33201A;
-@define-color popover_fg_color #FFF4DE;
-@define-color sidebar_bg_color #2B1913;
-@define-color sidebar_fg_color #FFF4DE;
+@define-color accent_bg_color #E2552B;
+@define-color accent_fg_color #FFFFFF;
+/* <<< CiorbaOS accent */

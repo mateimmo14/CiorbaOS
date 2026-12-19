@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # Re-applies CiorbaOS identity. Idempotent and cheap.
 #
 # Why this exists: /usr/lib/os-release, /etc/lsb-release and the Ubuntu session
@@ -66,4 +68,8 @@ done
 if [ -x /usr/lib/ciorba/rename-apps.py ]; then
   python3 /usr/lib/ciorba/rename-apps.py || true
 fi
+# --- missing Romanian translations (Ubuntu's own panels, dock prefs, ...) --------
+# Merges /usr/share/ciorba/translations/<lang>/<domain>.json into the language
+# pack catalogs; never overwrites a translation that already exists.
+[ -x /usr/lib/ciorba/langpatch.py ] && /usr/lib/ciorba/langpatch.py || true
 exit 0

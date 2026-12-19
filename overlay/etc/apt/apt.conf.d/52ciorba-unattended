@@ -1,0 +1,25 @@
+// CiorbaOS: security updates install themselves, nothing else does, and the computer never reboots
+// on its own. (Ciorba Store shows and installs every other update; the Bors shell extension tells
+// the user once a day when some are waiting.)
+//
+// This file has its own name on purpose: 20auto-upgrades and 50unattended-upgrades are owned by the
+// unattended-upgrades package (ucf) and would clash with an overlay copy. Later files win, and
+// "#clear" empties the list the package file filled before this one is read.
+
+// Refresh the package lists daily and run unattended-upgrades daily (apt-daily*.timer drive this;
+// they are inactive on the live ISO, see /usr/lib/systemd/system/apt-daily*.d).
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+
+// Only the Ubuntu security pocket. Literal names (not ${distro_id}/${distro_codename}) so that the
+// CiorbaOS rebranding of os-release can never make this match nothing (lsb-release keeps "Ubuntu").
+#clear Unattended-Upgrade::Allowed-Origins;
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+    "origin=Ubuntu,archive=noble-security";
+};
+
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";

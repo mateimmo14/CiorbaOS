@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+#
+# App folders in the overview grid (compiled by `dconf update` in build/chroot/setup.sh).
+#
+# Why dconf and not the gsettings override: each folder lives at its own path under the
+# *relocatable* schema org.gnome.desktop.app-folders.folder, and a .gschema.override can only
+# set one default for every instance of a relocatable schema (all folders would get the same
+# name). dconf is keyed by path, so it can describe each folder.
+#
+# Why this is needed at all: when folder-children is empty, GNOME Shell 46 writes its own
+# DEFAULT_FOLDERS on first login (js/ui/appDisplay.js `_ensureDefaultFolders`): a "Utilities"
+# folder whose name is the file id 'X-GNOME-Utilities.directory' with translate=true, resolved
+# through /usr/share/desktop-directories (gnome-menus, not installed here), so the raw id showed
+# in the grid. A non-empty folder-children here stops that; names are plain Romanian
+# (translate=false, so the name is shown as written). For profiles that already got the old
+# folder, /usr/share/desktop-directories/X-GNOME-Utilities.directory gives it a Romanian name.
+#
+# An app may only be listed in one folder; apps of category X-GNOME-Utilities installed later
+# land in the drawer automatically (that is what GNOME does for its own Utilities folder).
+
+[org/gnome/desktop/app-folders]
+folder-children=['ciorba-sertar', 'ciorba-condimente']
+
+[org/gnome/desktop/app-folders/folders/ciorba-sertar]
+name='Sertarul cu unelte'
+translate=false
+categories=['X-GNOME-Utilities']
+apps=['org.gnome.DiskUtility.desktop', 'org.gnome.FileRoller.desktop', 'org.gnome.DejaDup.desktop', 'org.gnome.Logs.desktop', 'htop.desktop', 'org.gnome.Characters.desktop', 'org.gnome.font-viewer.desktop']
+excluded-apps=['nm-connection-editor.desktop']
+
+[org/gnome/desktop/app-folders/folders/ciorba-condimente]
+name='Raftul cu condimente'
+translate=false
+apps=['org.gnome.tweaks.desktop', 'org.gnome.Extensions.desktop', 'software-properties-drivers.desktop', 'software-properties-gtk.desktop', 'gnome-language-selector.desktop', 'nm-connection-editor.desktop']

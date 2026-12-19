@@ -1,66 +1,8 @@
-/* Bors Desktop: shell styling. Loaded automatically with the extension.
- * Palette: broth #2B1810, tomato #E2552B, paprika #B8321E, sour cream #FFF4DE. */
-
-#panel {
-  background-color: rgba(43, 24, 16, 0.94);
-  font-weight: bold;
-  box-shadow: 0 1px 0 0 rgba(226, 85, 43, 0.65);
-}
-
-#panel .panel-button:hover,
-#panel .panel-button:focus,
-#panel .panel-button:active,
-#panel .panel-button:checked {
-  background-color: rgba(226, 85, 43, 0.30);
-}
-
-#panel .panel-button.clock-display .clock { color: #FFF4DE; }
-
-.bors-icon { icon-size: 18px; color: #FFF4DE; }
-.bors-title { font-weight: bold; color: #E2552B; }
-
-.popup-menu-content,
-.candidate-popup-content,
-.message-list-popup-content {
-  border-radius: 14px;
-}
-
-.popup-menu-item:active,
-.popup-menu-item:focus,
-.popup-menu-item.selected {
-  background-color: rgba(226, 85, 43, 0.35);
-}
-
-/* quick settings toggles in tomato when on */
-.quick-toggle:checked,
-.quick-toggle:checked:hover,
-.quick-toggle-arrow:checked {
-  background-color: #E2552B;
-  color: #FFFFFF;
-}
-
-.slider { color: #E2552B; -barlevel-active-background-color: #E2552B; }
-
-/* ---- motion: 150 ms colour transitions on everything you can hover ---------
- * transition-duration is St's own CSS property (milliseconds). It is skipped
- * automatically when enable-animations is off. */
-#panel .panel-button,
-.popup-menu-item,
-.quick-toggle,
-.quick-toggle-arrow,
-.quick-slider .slider,
-.message,
-.calendar-day,
-.dash-item-container .app-well-app,
-#dash .overview-icon,
-.search-provider-icon,
-.app-well-app .overview-icon,
-.page-navigation-arrow {
-  transition-duration: 150ms;
-}
-
-/* ---- ciorba temperature (top bar) ---------------------------------------- */
-.bors-gauge { font-weight: bold; padding: 0 4px; transition-duration: 250ms; }
-.bors-gauge-hot     { color: #FF8A5C; }   /* tomato, bright enough for the dark panel */
-.bors-gauge-cold    { color: #9CC9F0; }   /* icy */
-.bors-gauge-perfect { color: #8FD16A; }   /* parsley */
+/* SPDX-License-Identifier: PolyForm-Strict-1.0.0 */
+/* SPDX-FileCopyrightText: 2026 mateimmo14 */
+/* Bors Desktop: shell styling, fallback entry point.
+ * GNOME Shell 46 tries, in order, <session-mode>-<variant>.css, stylesheet-<variant>.css, <session-mode>.css and
+ * stylesheet.css (js/ui/extensionSystem.js _loadExtensionStylesheet), with variant = dark/light from the colour
+ * scheme. So on CiorbaOS stylesheet-dark.css or stylesheet-light.css is used; this file only matters for a
+ * session mode without a colour-scheme variant, and then it gives the dark look. */
+@import url("stylesheet-dark.css");

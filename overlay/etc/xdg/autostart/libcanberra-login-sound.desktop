@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Sunet de autentificare
+Exec=canberra-gtk-play -i desktop-login
+OnlyShowIn=GNOME;
+NoDisplay=true

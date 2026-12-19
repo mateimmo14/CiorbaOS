@@ -83,10 +83,13 @@
       "name": "Thunderbird",
       "category": "internet",
       "source": "flatpak",
-      "ref": "org.mozilla.Thunderbird",
+      "ref": "org.mozilla.thunderbird",
       "icon": "thunderbird",
       "summary": "Email, calendar and contacts from Mozilla.",
-      "featured": true
+      "featured": true,
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "evolution",
@@ -122,7 +125,10 @@
       "source": "flatpak",
       "ref": "com.discordapp.Discord",
       "icon": "discord",
-      "summary": "Voice, video and text chat for communities."
+      "summary": "Voice, video and text chat for communities.",
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "transmission",
@@ -157,6 +163,7 @@
       "category": "office",
       "source": "apt",
       "ref": "libreoffice",
+      "extras": ["libreoffice-l10n-ro"],
       "icon": "libreoffice-startcenter",
       "summary": "O suită de birou completă: text, calcul tabelar, prezentări și multe altele.",
       "featured": true
@@ -296,7 +303,10 @@
       "source": "flatpak",
       "ref": "com.spotify.Client",
       "icon": "spotify-client",
-      "summary": "Music streaming."
+      "summary": "Music streaming.",
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "rhythmbox",
@@ -315,7 +325,10 @@
       "ref": "com.valvesoftware.Steam",
       "icon": "steam",
       "summary": "Valve's game store and launcher.",
-      "featured": true
+      "featured": true,
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "lutris",
@@ -324,7 +337,10 @@
       "source": "flatpak",
       "ref": "net.lutris.Lutris",
       "icon": "net.lutris.Lutris",
-      "summary": "One launcher for all your games, native and Windows."
+      "summary": "One launcher for all your games, native and Windows.",
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "prism",
@@ -481,15 +497,6 @@
       "summary": "O interfață prietenoasă pentru paravanul de protecție (firewall)."
     },
     {
-      "id": "cups",
-      "name": "Suport pentru imprimare",
-      "category": "system",
-      "source": "apt",
-      "ref": "cups",
-      "icon": "printer",
-      "summary": "Drivere de imprimantă și sistemul de imprimare (nu e preinstalat, ca să păstrăm imaginea ușoară)."
-    },
-    {
       "id": "synaptic",
       "name": "Synaptic",
       "category": "system",
@@ -523,7 +530,10 @@
       "source": "flatpak",
       "ref": "com.usebottles.bottles",
       "icon": "com.usebottles.bottles",
-      "summary": "Run Windows software in tidy little bottles."
+      "summary": "Run Windows software in tidy little bottles.",
+      "arches": [
+        "x86_64"
+      ]
     },
     {
       "id": "gnome-calendar",

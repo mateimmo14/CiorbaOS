@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Despre CiorbaOS
+GenericName=Informații sistem
+Exec=ciorba-info
+Icon=ciorba-logo
+Terminal=false
+Categories=GTK;Utility;
+StartupWMClass=os.ciorba.About

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
 // Run: node tests/gauge-logic.test.mjs   (pure logic of the "ciorba temperature" panel gauge)
 import {parseCpuStat, cpuPercent, classify, pickMessage, MESSAGES} from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/gauge-logic.js';
 import fs from 'fs';

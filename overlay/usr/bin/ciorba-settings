@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Noble's System panel looks up update-manager on PATH. Scope this to Settings.
+export PATH="/usr/lib/ciorba/settings:$PATH"
+exec /usr/bin/gnome-control-center "$@"

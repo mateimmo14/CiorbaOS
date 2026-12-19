@@ -1,0 +1,7 @@
+
+/* ===== CiorbaOS: light look ("Smântână") for plain GTK4 apps ====================================
+ * The two "probe" colours that the palette in ~/.config/gtk-4.0/gtk.css uses to tell the looks apart
+ * (libadwaita defines them itself; a plain GTK4 app only gets them from here). */
+@define-color scrollbar_outline_color #FFFFFF;
+@define-color thumbnail_fg_color rgba(0, 0, 0, 0.8);
+@define-color accent_color #B0401C;

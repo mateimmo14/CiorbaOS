@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Override Casper's automatic swapon in the live initrd only. A swap partition
+# in use makes Calamares suppress "Erase disk" on an otherwise idle drive.
+exit 0

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
 // Bors Desktop - the CiorbaOS shell extension (GNOME Shell 46, ES modules).
 //
 // What it does:
@@ -5,24 +7,41 @@
 //     Settings; lock the screen; get a spoonful of wisdom),
 //   * shows the "ciorba temperature" in the top bar: CPU load and temperature decide
 //     whether the soup is too hot, frozen or perfect (see gauge-logic.js),
-//   * makes shell animations ~20% faster (St slow-down-factor 0.8; windows,
-//     overview and menus are all eased in shell JS, so they follow it),
-//   * ships stylesheet.css, which gnome-shell loads automatically and which gives
-//     the shell its warm broth-and-tomato look.
+//   * tells the user once a day (in Romanian) that updates are waiting, with a button that opens
+//     Ciorba Store (count from /var/lib/ciorba/updates-count, see update-logic.js),
+//   * "soup events" (disk nearly full, battery nearly empty), the opt-in break reminder "Pauza de ciorbă" and an
+//     opt-in automatic day/night look; all three are switched in the Bors menu and stored in the
+//     org.gnome.shell.extensions.bors schema (soup-logic.js, break-logic.js, theme-logic.js hold the decisions),
+//   * keeps the look consistent: gtk-theme follows color-scheme (so GNOME Settings > Appearance works) and the
+//     Ubuntu dock changes colour with the look (look-logic.js),
+//   * makes shell animations ~20% faster (St slow-down-factor 0.8 / bors animation-speed; windows,
+//     overview and menus are all eased in shell JS, so they follow it) and brings the app grid to life
+//     (staggered rise-and-fade of the icons, a small hover lift; shell-look.js),
+//   * ships stylesheet-dark.css / stylesheet-light.css (+ ciorba-shell.css), which gnome-shell loads by colour
+//     scheme: the Ciorba Shell look (broth or sour-cream top bar, warm overview, cream folder "bowls", ...), and
+//     a runtime stylesheet that paints the shell in the accent colour picked in Bun venit / Gusturi.
 // It deliberately touches nothing else, so a bug here can never lock you out.
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import * as Gauge from './gauge-logic.js';
+import * as Updates from './update-logic.js';
+import * as Soup from './soup-logic.js';
+import * as Break from './break-logic.js';
+import * as Theme from './theme-logic.js';
+import * as Look from './look-logic.js';
+import * as ShellLook from './shell-look.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -35,21 +54,42 @@ const WISDOM = [
     'Nu există dependență circulară pe care o oală bună să n-o rezolve.',
     'Ce e în terminal rămâne în terminal.',
     'Lămâie la final, commit la început.',
+    'Un tab în plus e ca o lingură în plus: mai încape, dar oala dă pe dinafară.',
+    'Actualizează cât e ciorba caldă.',
+    'Parola bună e ca sarea: nu o spui nimănui, nu o refolosești.',
+    'Cine se grăbește strică ciorba. Cine face commit des, o salvează.',
+    'Primul gust e al terminalului, al doilea al interfeței grafice.',
+    'O pauză de ciorbă nu a stricat niciodată un proiect.',
 ];
 
 function launchDesktopApp(id) {
     const app = Gio.DesktopAppInfo.new(id);
     if (app) {
-        app.launch([], null);
+        // The shell's own launch context: proper startup notification, the new window gets focus.
+        let context = null;
+        try {
+            context = global.create_app_launch_context(global.get_current_time(), -1);
+        } catch (_e) {
+            context = null;
+        }
+        app.launch([], context);
     } else {
         Main.notify('Bors Desktop', `Nu găsesc ${id} în cămară (aplicația nu este instalată).`);
     }
 }
 
+// Menu section with the switches for the settings schema (see settings keys in schemas/).
+// Labels that mention hours/minutes follow the settings, so the menu never lies.
+function pad2(n) {
+    return String(n).padStart(2, '0');
+}
+
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension) {
+    _init(extension, settings) {
         super._init(0.0, 'Meniul Bors');
+        this._settings = settings;
+        this._settingsIds = [];
 
         const gicon = Gio.icon_new_for_string(`${extension.path}/icons/bors-symbolic.svg`);
         this.add_child(new St.Icon({gicon, style_class: 'system-status-icon bors-icon'}));
@@ -62,8 +102,9 @@ class BorsButton extends PanelMenu.Button {
         const entries = [
             ['Ciorba Store', 'os.ciorba.Store.desktop'],
             ['Bun venit', 'os.ciorba.Welcome.desktop'],
-            ['Condimente (Setări)', 'org.gnome.Settings.desktop'],
-            ['Oala (Terminal)', 'org.gnome.Terminal.desktop'],
+            ['Gusturi (aspect și setări rapide)', 'os.ciorba.Gusturi.desktop'],
+            ['Condimente', 'org.gnome.Settings.desktop'],
+            ['Oala (Terminal)', 'kitty.desktop'],
         ];
         for (const [label, id] of entries) {
             const item = new PopupMenu.PopupMenuItem(label);
@@ -72,6 +113,8 @@ class BorsButton extends PanelMenu.Button {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        if (settings)
+            this._addHabitSwitches(settings);
 
         const wisdom = new PopupMenu.PopupMenuItem('O lingură de înțelepciune');
         wisdom.connect('activate', () => {
@@ -89,6 +132,43 @@ class BorsButton extends PanelMenu.Button {
             }
         });
         this.menu.addMenuItem(lock);
+        this.connect('destroy', () => {
+            for (const id of this._settingsIds)
+                this._settings.disconnect(id);
+            this._settingsIds = [];
+        });
+    }
+
+    _addHabitSwitches(settings) {
+        const heading = new PopupMenu.PopupMenuItem('Obiceiuri de bucătar', {reactive: false});
+        heading.add_style_class_name('bors-title');
+        this.menu.addMenuItem(heading);
+
+        // [settings key, function that builds the label]
+        const switches = [
+            ['soup-events-enabled', () => 'Avertismente: disc plin, baterie slabă'],
+            ['break-reminder-enabled', () => `Pauza de ciorbă, la ${Break.minutesPhrase(Break.clampBreakMinutes(settings.get_uint('break-minutes')))}`],
+            ['auto-theme-enabled', () => `Zi și noapte automat (${pad2(settings.get_uint('day-starts-hour'))}:00–${pad2(settings.get_uint('night-starts-hour'))}:00)`],
+        ];
+        for (const [key, labelFor] of switches) {
+            const item = new PopupMenu.PopupSwitchMenuItem(labelFor(), settings.get_boolean(key));
+            item.connect('toggled', (_item, state) => {
+                if (settings.get_boolean(key) !== state)
+                    settings.set_boolean(key, state);
+            });
+            this._settingsIds.push(settings.connect(`changed::${key}`, () => {
+                if (item.state !== settings.get_boolean(key))
+                    item.setToggleState(settings.get_boolean(key));
+            }));
+            // the labels show the interval/hours, so refresh them when those change
+            for (const k of ['break-minutes', 'day-starts-hour', 'night-starts-hour']) {
+                this._settingsIds.push(settings.connect(`changed::${k}`, () => {
+                    item.label.text = labelFor();
+                }));
+            }
+            this.menu.addMenuItem(item);
+        }
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
     }
 });
 
@@ -124,8 +204,10 @@ function readTemperature() {
 
 const CiorbaGauge = GObject.registerClass(
 class CiorbaGauge extends PanelMenu.Button {
-    _init() {
+    _init(settings) {
         super._init(0.0, 'Temperatura ciorbei');
+        this._settings = settings;
+        this._bubbleTimer = 0;
         this._label = new St.Label({text: 'Ciorbă …', y_align: Clutter.ActorAlign.CENTER, style_class: 'bors-gauge'});
         this.add_child(this._label);
 
@@ -133,6 +215,16 @@ class CiorbaGauge extends PanelMenu.Button {
         this._headline.add_style_class_name('bors-title');
         this._meaning = new PopupMenu.PopupMenuItem('Se măsoară…', {reactive: false});
         this._details = new PopupMenu.PopupMenuItem('', {reactive: false});
+        // The plain-language lines are long: let them wrap inside a fixed menu width instead of
+        // stretching the menu (the width itself comes from .bors-wrap in stylesheet.css).
+        for (const item of [this._headline, this._meaning]) {
+            item.label.add_style_class_name('bors-wrap');
+            item.label.clutter_text.set({
+                line_wrap: true,
+                line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+                ellipsize: Pango.EllipsizeMode.NONE,
+            });
+        }
         this.menu.addMenuItem(this._headline);
         this.menu.addMenuItem(this._meaning);
         this.menu.addMenuItem(this._details);
@@ -147,6 +239,20 @@ class CiorbaGauge extends PanelMenu.Button {
             this._tick();
             return GLib.SOURCE_CONTINUE;
         });
+        // Stop the timer whenever the actor goes away, not only when disable() calls destroy() on it.
+        this.connect('destroy', () => {
+            this._stopBubbles();
+            if (this._timer) {
+                GLib.source_remove(this._timer);
+                this._timer = 0;
+            }
+        });
+    }
+
+    _stopBubbles() {
+        if (this._bubbleTimer)
+            GLib.source_remove(this._bubbleTimer);
+        this._bubbleTimer = 0;
     }
 
     _tick() {
@@ -177,8 +283,86 @@ class CiorbaGauge extends PanelMenu.Button {
                 Main.notify('Ciorba', `${this._message}\n${Gauge.MEANING.hot}`);
             }
         }
-        this._label.text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
+        const text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
+        this._stopBubbles();
+        this._label.text = text;
+        const enabled = () => this._settings?.get_boolean('boiling-animation') && St.Settings.get().enable_animations;
+        if (next === 'hot' && enabled()) {
+            const frames = ['· °', '° o', 'o °', '° ·'];
+            let frame = 0;
+            this._bubbleTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 380, () => {
+                if (!enabled()) {
+                    this._label.text = text;
+                    this._bubbleTimer = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._label.text = text + '  ' + frames[frame++ % frames.length];
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
         this._details.label.text = `Procesor ${Math.round(cpu)}%` + (temp === null ? '' : ` · ${Math.round(temp)}°C`);
+    }
+
+});
+
+// ---- "updates are ready" notification --------------------------------------------------
+// /var/lib/ciorba/updates-count is written by the root service ciorba-update-check (every 6 h, and after
+// every apt run). We only READ it: a handful of bytes, so a plain synchronous read every 30 minutes
+// cannot stall the shell (the gauge above already reads /proc every 5 s the same way).
+const UPDATES_FILE = '/var/lib/ciorba/updates-count';
+const UPDATES_FIRST_CHECK_S = 2 * 60;        // ~2 min after login (the desktop is busy before that)
+const UPDATES_CHECK_INTERVAL_S = 30 * 60;
+
+class UpdateNotifier {
+    constructor() {
+        this._stateFile = GLib.build_filenamev([GLib.get_user_state_dir(), 'ciorba', 'update-notified']);
+        this._source = null;
+        this._timer = 0;
+        this._schedule(UPDATES_FIRST_CHECK_S);
+    }
+
+    _schedule(seconds) {
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+            this._timer = 0;
+            try {
+                this._check();
+            } catch (e) {
+                logError(e, 'bors-shell: update check failed');
+            }
+            this._schedule(UPDATES_CHECK_INTERVAL_S);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _check() {
+        const count = Updates.parseCount(readText(UPDATES_FILE) ?? '');
+        const last = Updates.parseTimestamp(readText(this._stateFile) ?? '');
+        const now = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
+        if (!Updates.shouldNotify(count, last, now))
+            return;
+        this._notify(count);
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(this._stateFile), 0o755);
+            GLib.file_set_contents(this._stateFile, String(now));
+        } catch (e) {
+            logError(e, 'bors-shell: could not remember the update notification time');
+        }
+    }
+
+    _notify(count) {
+        const {title, body} = Updates.notificationText(count);
+        this._source?.destroy();                      // an unread one from yesterday is replaced
+        const source = new MessageTray.Source({title: 'Actualizări', iconName: 'software-update-available-symbolic'});
+        source.connect('destroy', () => {
+            if (this._source === source)
+                this._source = null;
+        });
+        this._source = source;
+        Main.messageTray.add(source);
+        const notification = new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')});
+        notification.addAction('Deschide Ciorba Store', () => launchDesktopApp('os.ciorba.Store.desktop'));
+        notification.connect('activated', () => launchDesktopApp('os.ciorba.Store.desktop'));
+        source.addNotification(notification);
     }
 
     destroy() {
@@ -186,24 +370,458 @@ class CiorbaGauge extends PanelMenu.Button {
             GLib.source_remove(this._timer);
             this._timer = 0;
         }
-        super.destroy();
+        this._source?.destroy();
+        this._source = null;
     }
-});
+}
 
-// 1.0 = GNOME default, below 1.0 = faster. Anything near 0 feels broken, so stay mild.
-const SLOW_DOWN_FACTOR = 0.8;
+// ---- shared: our own notification source ------------------------------------------------
+// One MessageTray source per feature; a newer notification of the same feature replaces an unread old one.
+class NoticeBoard {
+    constructor() {
+        this._sources = new Map();
+    }
+
+    post(key, sourceTitle, iconName, title, body) {
+        this._sources.get(key)?.destroy();
+        const source = new MessageTray.Source({title: sourceTitle, iconName});
+        source.connect('destroy', () => {
+            if (this._sources.get(key) === source)
+                this._sources.delete(key);
+        });
+        this._sources.set(key, source);
+        Main.messageTray.add(source);
+        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')}));
+    }
+
+    destroy() {
+        for (const source of [...this._sources.values()])
+            source.destroy();
+        this._sources.clear();
+    }
+}
+
+// ---- soup events: disk nearly full, battery nearly empty ---------------------------------------
+// Decisions (thresholds, hysteresis, cooldown, warm-up) live in soup-logic.js. Last notification times are
+// remembered in $XDG_STATE_HOME/ciorba/soup-events.json, so a re-login does not repeat a popup within its cooldown.
+const SOUP_INTERVAL_S = 60;
+const UPOWER_DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
+
+class SoupEvents {
+    constructor(settings, board) {
+        this._settings = settings;
+        this._board = board;
+        this._stateFile = GLib.build_filenamev([GLib.get_user_state_dir(), 'ciorba', 'soup-events.json']);
+        this._state = Soup.parseState(readText(this._stateFile) ?? '');
+        this._startedAt = GLib.get_monotonic_time();
+        this._diskHigh = false;
+        this._batteryLow = false;
+        this._ramHigh = false;
+        this._upower = null;
+        this._cancellable = new Gio.Cancellable();
+        // UPower's display device = the combined battery state the shell's own power indicator uses.
+        // On a desktop PC (no battery) or without UPower this simply stays null.
+        Gio.DBusProxy.new_for_bus(Gio.BusType.SYSTEM, Gio.DBusProxyFlags.NONE, null,
+            'org.freedesktop.UPower', UPOWER_DISPLAY_DEVICE, 'org.freedesktop.UPower.Device',
+            this._cancellable, (_obj, res) => {
+                try {
+                    this._upower = Gio.DBusProxy.new_for_bus_finish(res);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        log(`bors-shell: UPower not available (${e.message})`);
+                }
+            });
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, SOUP_INTERVAL_S, () => {
+            try {
+                this._tick();
+            } catch (e) {
+                logError(e, 'bors-shell: soup events check failed');
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _tick() {
+        if (!this._settings.get_boolean('soup-events-enabled'))
+            return;
+        const sinceStartMs = (GLib.get_monotonic_time() - this._startedAt) / 1000;
+        const nowMs = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
+
+        const usedPct = this._readDiskPercent();
+        const disk = Soup.diskDecision({
+            wasHigh: this._diskHigh, usedPct, lastMs: this._state.disk, nowMs, sinceStartMs,
+        });
+        this._diskHigh = disk.high;
+        if (disk.notify) {
+            const {title, body} = Soup.diskText(usedPct);
+            this._board.post('disk', 'Cămara', 'drive-harddisk-symbolic', title, body);
+            this._remember('disk', nowMs);
+        }
+
+        const ramPct = this._readRamPercent();
+        const ram = Soup.ramDecision({
+            wasHigh: this._ramHigh, usedPct: ramPct, lastMs: this._state.ram, nowMs, sinceStartMs,
+        });
+        this._ramHigh = ram.high;
+        if (ram.notify) {
+            const {title, body} = Soup.ramText(ramPct);
+            this._board.post('ram', 'Oala', 'computer-symbolic', title, body);
+            this._remember('ram', nowMs);
+        }
+
+        const battery = this._readBattery();
+        const bat = Soup.batteryDecision({
+            wasLow: this._batteryLow, battery, lastMs: this._state.battery, nowMs, sinceStartMs,
+        });
+        this._batteryLow = bat.low;
+        if (bat.notify) {
+            const {title, body} = Soup.batteryText(battery.percent);
+            this._board.post('battery', 'Focul', 'battery-level-10-symbolic', title, body);
+            this._remember('battery', nowMs);
+        }
+    }
+
+    _readDiskPercent() {
+        try {
+            const info = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
+            return Soup.diskUsedPercent(
+                info.get_attribute_uint64('filesystem::size'), info.get_attribute_uint64('filesystem::free'));
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    _readRamPercent() {
+        try {
+            return Soup.ramUsedPercent(readText('/proc/meminfo') ?? '');
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    _readBattery() {
+        if (!this._upower)
+            return null;
+        const get = name => this._upower.get_cached_property(name)?.unpack();
+        return Soup.parseBattery(get('IsPresent'), get('Percentage'), get('State'));
+    }
+
+    _remember(key, nowMs) {
+        this._state[key] = nowMs;
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(this._stateFile), 0o755);
+            GLib.file_set_contents(this._stateFile, Soup.serializeState(this._state));
+        } catch (e) {
+            logError(e, 'bors-shell: could not remember the soup event time');
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._cancellable.cancel();
+        this._upower = null;
+    }
+}
+
+// ---- "Pauza de ciorbă": opt-in break reminder ----------------------------------------------------
+class BreakReminder {
+    constructor(settings, board) {
+        this._settings = settings;
+        this._board = board;
+        this._state = {workedMs: 0};
+        this._last = GLib.get_monotonic_time();
+        this._wasEnabled = false;
+        this._idle = global.backend.get_core_idle_monitor();
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Break.TICK_MS, () => {
+            try {
+                this._tick();
+            } catch (e) {
+                logError(e, 'bors-shell: break reminder failed');
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _tick() {
+        const now = GLib.get_monotonic_time();
+        const elapsedMs = (now - this._last) / 1000;
+        this._last = now;
+        const day = Break.lunchDay(new Date());
+        if (day && this._settings.get_boolean('lunch-break-enabled')) {
+            this._wasEnabled = false;
+            if (day !== this._lastLunch) {
+                this._lastLunch = day;
+                this._board.post('lunch', 'Guvernul Ciorbei', 'alarm-symbolic',
+                    'Pauza obligatorie de ciorbă', 'E timpul pentru ciorbă. Pauza se încheie la 14:30.');
+            }
+            return;
+        }
+        const enabled = this._settings.get_boolean('break-reminder-enabled');
+        if (!enabled) {
+            this._wasEnabled = false;
+            return;
+        }
+        if (!this._wasEnabled) {                       // just switched on: start counting from now
+            this._wasEnabled = true;
+            this._state = {workedMs: 0};
+            return;
+        }
+        const result = Break.breakTick(this._state, {
+            idleMs: this._idle.get_idletime(),
+            elapsedMs,
+            breakMinutes: this._settings.get_uint('break-minutes'),
+        });
+        this._state = result.state;
+        if (result.remind) {
+            const {title, body} = Break.breakText(result.minutes);
+            this._board.post('break', 'Pauza de ciorbă', 'alarm-symbolic', title, body);
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        this._idle = null;
+    }
+}
+
+// ---- one look: gtk-theme follows color-scheme, the dock follows the look ----------------------------
+// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme and the dock colours. It runs
+// at start-up, after every (debounced) change of color-scheme / gtk-theme / icon-theme / accent-color, and when
+// AutoTheme has just flipped the look. It only writes values that differ, so its own writes settle on the
+// first pass (the changed:: signals they cause find nothing left to do). Decisions: look-logic.js.
+const LOOK_DEBOUNCE_MS = 300;
+const LOOK_NOTICE_DELAY_S = 4;           // the tray is not ready right at login
+
+class LookKeeper {
+    constructor(settings, board) {
+        this._settings = settings;           // org.gnome.shell.extensions.bors, may be null (accent = tomato)
+        this._board = board;
+        this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._dock = this._openDock();
+        this._writing = false;
+        this._noticed = false;               // the "Yaru colours" notification: once per session
+        this._timer = 0;
+        this._noticeTimer = 0;
+        this._ids = [];
+        for (const key of ['color-scheme', 'gtk-theme', 'icon-theme'])
+            this._ids.push([this._interface, this._interface.connect(`changed::${key}`, () => this._schedule())]);
+        if (settings)
+            this._ids.push([settings, settings.connect('changed::accent-color', () => this._schedule())]);
+        this.applyNow();                      // a profile that does not match the look is fixed at login
+    }
+
+    // The Ubuntu dock's settings, only if its schema is installed and has the keys we need.
+    _openDock() {
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(Look.DOCK_SCHEMA, true);
+            if (!schema)
+                return null;
+            const keys = Look.DOCK_KEYS.filter(k => schema.has_key(k));
+            if (keys.length === 0)
+                return null;
+            return {settings: new Gio.Settings({settings_schema: schema}), keys};
+        } catch (e) {
+            logError(e, 'bors-shell: dock settings not available');
+            return null;
+        }
+    }
+
+    _schedule() {
+        if (this._writing || !this._interface)
+            return;
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LOOK_DEBOUNCE_MS, () => {
+            this._timer = 0;
+            this.applyNow();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    applyNow() {
+        if (!this._interface)
+            return;
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        try {
+            const step = Look.lookStep({
+                colorScheme: this._interface.get_string('color-scheme'),
+                gtkTheme: this._interface.get_string('gtk-theme'),
+                iconTheme: this._interface.get_string('icon-theme'),
+            });
+            this._writing = true;
+            try {
+                for (const [key, value] of Object.entries(step.writes))
+                    this._interface.set_string(key, value);
+                this._applyDock(step.look);
+            } finally {
+                this._writing = false;
+            }
+            if (step.yaruRevert)
+                this._notifyYaru();
+        } catch (e) {
+            this._writing = false;
+            logError(e, 'bors-shell: could not apply the look');
+        }
+    }
+
+    _applyDock(look) {
+        if (!this._dock)
+            return;
+        const {settings, keys} = this._dock;
+        const current = {};
+        for (const key of keys) {
+            const want = Look.dockTable(look, Look.DEFAULT_ACCENT)[key];
+            if (typeof want === 'boolean')
+                current[key] = settings.get_boolean(key);
+            else if (typeof want === 'number')
+                current[key] = settings.get_double(key);
+            else
+                current[key] = settings.get_string(key);
+        }
+        const accent = this._settings?.get_string('accent-color');
+        for (const [key, value] of Object.entries(Look.dockWrites(look, accent, current))) {
+            if (typeof value === 'boolean')
+                settings.set_boolean(key, value);
+            else if (typeof value === 'number')
+                settings.set_double(key, value);
+            else
+                settings.set_string(key, value);
+        }
+    }
+
+    _notifyYaru() {
+        if (this._noticed || !this._board)
+            return;
+        this._noticed = true;
+        this._noticeTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, LOOK_NOTICE_DELAY_S, () => {
+            this._noticeTimer = 0;
+            try {
+                this._board.post('look', 'Aspect', 'preferences-desktop-appearance-symbolic',
+                    Look.YARU_NOTICE.title, Look.YARU_NOTICE.body);
+            } catch (e) {
+                logError(e, 'bors-shell: look notification failed');
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    destroy() {
+        for (const id of ['_timer', '_noticeTimer']) {
+            if (this[id]) {
+                GLib.source_remove(this[id]);
+                this[id] = 0;
+            }
+        }
+        for (const [obj, id] of this._ids)
+            obj.disconnect(id);
+        this._ids = [];
+        this._interface = null;
+        this._dock = null;
+        this._settings = null;
+        this._board = null;
+    }
+}
+
+// ---- automatic day/night look ---------------------------------------------------------------
+// Writes org.gnome.desktop.interface only at the moment the period flips (and once after enable / after the
+// settings changed), so a look picked by hand stays until the next flip. Values: see theme-logic.js.
+const THEME_INTERVAL_S = 60;
+
+class AutoTheme {
+    constructor(settings, look) {
+        this._settings = settings;
+        this._look = look;                            // LookKeeper: the one place that settles gtk-theme and the dock
+        this._lastPeriod = null;
+        this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._ids = [];
+        for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour']) {
+            this._ids.push(settings.connect(`changed::${key}`, () => {
+                this._lastPeriod = null;                  // settings changed: apply the right look once
+                this._check();
+            }));
+        }
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, THEME_INTERVAL_S, () => {
+            this._check();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._check();
+    }
+
+    _check() {
+        try {
+            if (!this._settings.get_boolean('auto-theme-enabled')) {
+                this._lastPeriod = null;
+                return;
+            }
+            const hour = GLib.DateTime.new_now_local().get_hour();
+            const period = Theme.periodFor(hour,
+                this._settings.get_uint('day-starts-hour'), this._settings.get_uint('night-starts-hour'));
+            const step = Theme.themeStep(this._lastPeriod, period, {
+                scheme: this._interface.get_string('color-scheme'),
+                theme: this._interface.get_string('gtk-theme'),
+            });
+            this._lastPeriod = step.period;
+            for (const [key, value] of Object.entries(step.writes))
+                this._interface.set_string(key, value);
+            if (Object.keys(step.writes).length > 0)
+                this._look?.applyNow();               // dock colours follow the new look right away
+        } catch (e) {
+            logError(e, 'bors-shell: automatic day/night look failed');
+        }
+    }
+
+    destroy() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
+        this._interface = null;
+        this._look = null;
+    }
+}
 
 export default class BorsShellExtension extends Extension {
     enable() {
-        // Remember what was set (e.g. by GNOME_SHELL_SLOWDOWN_FACTOR) and hand it back on disable.
+        // Without the compiled schema (build step missing) the three habit features just stay off.
         try {
-            const settings = St.Settings.get();
-            this._oldSlowDown = settings.slow_down_factor;
-            settings.slow_down_factor = SLOW_DOWN_FACTOR;
+            this._settings = this.getSettings();
+        } catch (e) {
+            logError(e, 'bors-shell: settings schema not available');
+            this._settings = null;
+        }
+        // Shell animation speed (0.8 / animation-speed); the previous factor is handed back on disable.
+        try {
+            this._speed = new ShellLook.AnimationSpeed(this._settings);
         } catch (e) {
             logError(e, 'bors-shell: could not tune animation speed');
+            this._speed = null;
         }
-        this._button = new BorsButton(this);
+        // The accent colour all over the shell (runtime stylesheet) and the living app grid.
+        try {
+            this._accentStyle = new ShellLook.AccentStyle(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: accent stylesheet failed to start');
+            this._accentStyle = null;
+        }
+        try {
+            this._gridAnimator = new ShellLook.AppGridAnimator(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: app grid animations failed to start');
+            this._gridAnimator = null;
+        }
+        this._button = new BorsButton(this, this._settings);
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {
@@ -212,22 +830,50 @@ export default class BorsShellExtension extends Extension {
                     Main.overview.hide();
             });
         }
-        this._gauge = new CiorbaGauge();
+        this._gauge = new CiorbaGauge(this._settings);
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
+        this._updates = new UpdateNotifier();
+        this._board = new NoticeBoard();
+        // gtk-theme/icon-theme follow color-scheme and the dock follows the look (works without the bors schema too)
+        try {
+            this._look = new LookKeeper(this._settings, this._board);
+        } catch (e) {
+            logError(e, 'bors-shell: look keeper failed to start');
+            this._look = null;
+        }
+        if (this._settings) {
+            this._soup = new SoupEvents(this._settings, this._board);
+            this._break = new BreakReminder(this._settings, this._board);
+            this._autoTheme = new AutoTheme(this._settings, this._look);
+        }
     }
 
     disable() {
-        try {
-            if (this._oldSlowDown !== undefined)
-                St.Settings.get().slow_down_factor = this._oldSlowDown;
-        } catch (e) {
-            logError(e, 'bors-shell: could not restore animation speed');
+        for (const key of ['_gridAnimator', '_accentStyle', '_speed']) {
+            try {
+                this[key]?.destroy();
+            } catch (e) {
+                logError(e, `bors-shell: could not stop ${key}`);
+            }
+            this[key] = null;
         }
-        this._oldSlowDown = undefined;
         if (this._startupId) {
             Main.layoutManager.disconnect(this._startupId);
             this._startupId = 0;
         }
+        this._autoTheme?.destroy();
+        this._autoTheme = null;
+        this._break?.destroy();
+        this._break = null;
+        this._soup?.destroy();
+        this._soup = null;
+        this._look?.destroy();
+        this._look = null;
+        this._board?.destroy();
+        this._board = null;
+        this._settings = null;
+        this._updates?.destroy();
+        this._updates = null;
         this._gauge?.destroy();
         this._gauge = null;
         this._button?.destroy();

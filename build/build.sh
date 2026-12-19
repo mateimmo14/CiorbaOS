@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 # CiorbaOS ISO builder.  Run as root on Ubuntu 24.04 (the GitHub workflow does
 # exactly this; see .github/workflows/build-iso.yml).
 #

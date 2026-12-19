@@ -3,24 +3,45 @@
 Window.SetBackgroundTopColor(0.17, 0.09, 0.06);
 Window.SetBackgroundBottomColor(0.29, 0.14, 0.09);
 
-screen_w = Window.GetWidth();
-screen_h = Window.GetHeight();
-
-# --- logo ---------------------------------------------------------------------
+# --- layout -------------------------------------------------------------------
+# Why this is a function: the screen size is not fixed at start. VMware (vmwgfx), EFI
+# framebuffers and multi-head setups often start on a small fallback mode and switch later,
+# and Window.GetWidth()/GetHeight() with no argument span ALL heads, so the area can start
+# at a non-zero GetX()/GetY(). We therefore centre inside that area (like the stock "script"
+# theme) and redo the layout whenever the size changes, instead of computing it once.
 logo_image = Image("logo.png");
 logo_sprite = Sprite(logo_image);
-logo_x = screen_w / 2 - logo_image.GetWidth() / 2;
-logo_y = screen_h / 2 - logo_image.GetHeight() / 2 - 40;
-logo_sprite.SetPosition(logo_x, logo_y, 10);
 
-# --- spinner ------------------------------------------------------------------
 for (i = 0; i < 8; i++)
     spinner_frames[i] = Image("spinner-" + i + ".png");
-
 spinner_sprite = Sprite();
-spinner_x = screen_w / 2 - 32;
-spinner_y = logo_y + logo_image.GetHeight() + 36;
-spinner_sprite.SetPosition(spinner_x, spinner_y, 10);
+
+GAP = 36;      # logo -> spinner
+layout_key = "";
+
+fun layout() {
+    area_w = Window.GetWidth();
+    area_h = Window.GetHeight();
+    area_x = Window.GetX();
+    area_y = Window.GetY();
+    key = area_x + "," + area_y + "," + area_w + "," + area_h;
+    if (key == layout_key)
+        return;
+    layout_key = key;
+    screen_cx = area_x + area_w / 2;
+    screen_cy = area_y + area_h / 2;
+    spinner_h = spinner_frames[0].GetHeight();
+    # the logo and the spinner under it are centred as one block
+    block_h = logo_image.GetHeight() + GAP + spinner_h;
+    logo_x = Math.Int(screen_cx - logo_image.GetWidth() / 2);
+    logo_y = Math.Int(screen_cy - block_h / 2);
+    spinner_x = Math.Int(screen_cx - spinner_frames[0].GetWidth() / 2);
+    spinner_y = logo_y + logo_image.GetHeight() + GAP;
+    logo_sprite.SetPosition(logo_x, logo_y, 10);
+    spinner_sprite.SetPosition(spinner_x, spinner_y, 10);
+    screen_bottom = area_y + area_h;
+}
+layout();
 
 # Everything fades in over ~0.6 s (refresh runs ~50x/s), then the logo breathes gently.
 logo_sprite.SetOpacity(0);
@@ -29,6 +50,7 @@ FADE_FRAMES = 30;
 
 frame_counter = 0;
 fun refresh_callback() {
+    layout();    # no-op unless the resolution / head layout changed
     frame_counter++;
     spinner_sprite.SetImage(spinner_frames[Math.Int(frame_counter / 4) % 8]);
     if (frame_counter <= FADE_FRAMES) {
@@ -48,9 +70,10 @@ prompt_sprite = Sprite();
 bullets_sprite = Sprite();
 
 fun display_password_callback(prompt, bullets) {
+    layout();
     prompt_image = Image.Text(prompt, 1.0, 0.96, 0.87);
     prompt_sprite.SetImage(prompt_image);
-    prompt_sprite.SetPosition(screen_w / 2 - prompt_image.GetWidth() / 2, spinner_y + 90, 20);
+    prompt_sprite.SetPosition(screen_cx - prompt_image.GetWidth() / 2, spinner_y + 90, 20);
     dots = "";
     for (i = 0; i < bullets; i++)
         dots = dots + "*";
@@ -58,7 +81,7 @@ fun display_password_callback(prompt, bullets) {
         dots = " ";
     bullets_image = Image.Text(dots, 0.89, 0.33, 0.17);
     bullets_sprite.SetImage(bullets_image);
-    bullets_sprite.SetPosition(screen_w / 2 - bullets_image.GetWidth() / 2, spinner_y + 125, 20);
+    bullets_sprite.SetPosition(screen_cx - bullets_image.GetWidth() / 2, spinner_y + 125, 20);
     prompt_sprite.SetOpacity(1);
     bullets_sprite.SetOpacity(1);
 }
@@ -74,8 +97,9 @@ Plymouth.SetDisplayNormalFunction(display_normal_callback);
 # --- messages (e.g. "Checking disk") -------------------------------------------------
 message_sprite = Sprite();
 fun message_callback(text) {
+    layout();
     message_image = Image.Text(text, 1.0, 0.96, 0.87);
     message_sprite.SetImage(message_image);
-    message_sprite.SetPosition(screen_w / 2 - message_image.GetWidth() / 2, screen_h - 60, 20);
+    message_sprite.SetPosition(screen_cx - message_image.GetWidth() / 2, screen_bottom - 60, 20);
 }
 Plymouth.SetMessageFunction(message_callback);

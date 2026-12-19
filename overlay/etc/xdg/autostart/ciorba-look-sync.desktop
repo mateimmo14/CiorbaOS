@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aspectul CiorbaOS pentru aplicațiile mai vechi și Oala
+Comment=Ține culorile aplicațiilor GTK3 și ale terminalului în pas cu aspectul ales
+Exec=/usr/lib/ciorba/look-sync
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=Applications
+NoDisplay=true

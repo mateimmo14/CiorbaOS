@@ -10,10 +10,20 @@ color-scheme='prefer-dark'
 font-name='Ubuntu Sans 11'
 monospace-font-name='Ubuntu Sans Mono 13'
 enable-hot-corners=false
+show-battery-percentage=true
+clock-show-weekday=true
 enable-animations=true
 
+[org.gnome.desktop.peripherals.touchpad]
+tap-to-click=true
+
+# "Lumina de lumânare": warmer screen in the evening (automatic from the location/time zone, user can turn it off)
+[org.gnome.settings-daemon.plugins.color]
+night-light-enabled=true
+night-light-schedule-automatic=true
+
 [org.gnome.desktop.sound]
-theme-name='Yaru'
+theme-name='Ciorba'
 
 [org.gnome.desktop.background]
 picture-uri='file:///usr/share/backgrounds/ciorba/smantana.jpg'
@@ -32,14 +42,14 @@ session-name='bors'
 button-layout=':minimize,maximize,close'
 
 [org.gnome.shell]
-favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Terminal.desktop', 'os.ciorba.Store.desktop', 'org.gnome.Settings.desktop', 'os.ciorba.Welcome.desktop']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Epiphany.desktop', 'org.gnome.TextEditor.desktop', 'kitty.desktop', 'os.ciorba.Store.desktop', 'org.gnome.Settings.desktop', 'os.ciorba.Gusturi.desktop']
 enabled-extensions=['bors-shell@ciorba.os']
 
 [org.gnome.shell.extensions.dash-to-dock]
 dock-position='BOTTOM'
 extend-height=false
-dock-fixed=false
-intellihide=true
+dock-fixed=true
+intellihide=false
 dash-max-icon-size=48
 show-trash=false
 # dock motion: snappier than the 0.2 / 0.25 / 0.20 defaults
@@ -57,7 +67,7 @@ search-engines=[('DuckDuckGo', 'https://duckduckgo.com/?q=%s', '!ddg'), ('Google
 # Login screen (GDM runs as its own desktop called GNOME-Greeter; these sections
 # keep their suffix and are not duplicated).
 [org.gnome.login-screen]
-logo='/usr/share/ciorba/logo-256.png'
+logo='/usr/share/ciorba/logo-login.png'
 
 [org.gnome.desktop.interface:GNOME-Greeter]
 gtk-theme='Ciorba-dark'
@@ -71,3 +81,7 @@ picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
 picture-options='zoom'
 primary-color='#2B1810'
+
+[org.gnome.desktop.default-applications.terminal]
+exec='kitty'
+exec-arg=''

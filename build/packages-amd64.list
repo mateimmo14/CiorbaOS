@@ -1,0 +1,18 @@
+# Extra packages for the amd64 image (added on top of packages.list).
+
+## --- CPU microcode (x86 only) ----------------------------------------------
+intel-microcode
+amd64-microcode
+
+## --- bootloader pieces: BIOS + UEFI + Secure Boot ---------------------------
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+
+## --- VirtualBox guest tools (no arm64 build exists) -------------------------
+# Tiny (~3 MB), the services only start inside VirtualBox (ConditionVirtualization=oracle; the
+# X session hook checks for the VirtualBox PCI device). The kernel already ships vboxguest/vboxsf/vboxvideo,
+# so no DKMS package is needed. multiverse.
+virtualbox-guest-utils
+virtualbox-guest-x11

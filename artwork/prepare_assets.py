@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 """One-off (but rerunnable) import of the brand images into the repo.
 
     prepare_assets.py --logo LOGO.jpg --photo PHOTO.webp --dark DARK.webp --light LIGHT.webp
@@ -7,8 +9,8 @@ Produces:
   assets/logo.svg                     the logo as an SVG (see note below)
   assets/logo-original.jpg            the untouched file you supplied
   assets/ciorbafetch-source.png       the full photo, lossless
-  assets/wallpaper-dark.png           2000x1125 originals, lossless
-  assets/wallpaper-light.png
+  assets/wallpaper-dark.webp          full-resolution originals, copied byte for byte
+  assets/wallpaper-light.webp
   overlay/usr/share/ciorba/ciorbafetch.png   centred square crop, 600x600, size-optimised
 
 NOTE on the logo: a true vector logo was not available (the supplied file is a
@@ -100,10 +102,14 @@ def write_avatar(src):
 
 
 def write_wallpaper(src, name):
-    im = Image.open(src).convert("RGB")
+    # Full resolution, no recompression: a WEBP source is copied as is (the owner's
+    # 8000x4500 dark one is ~4.5 MB; the same pixels as PNG would be ~30 MB).
     dst = os.path.join(ASSETS, name)
-    im.save(dst, optimize=True)
-    print(name, im.size, os.path.getsize(dst) // 1024, "KiB")
+    if src.lower().endswith(".webp") and name.endswith(".webp"):
+        shutil.copyfile(src, dst)
+    else:
+        Image.open(src).convert("RGB").save(dst, **({"lossless": True, "method": 6} if name.endswith(".webp") else {"optimize": True}))
+    print(name, Image.open(dst).size, os.path.getsize(dst) // 1024, "KiB")
 
 
 def main():
@@ -117,8 +123,8 @@ def main():
     os.makedirs(ASSETS, exist_ok=True)
     if a.logo: write_logo(a.logo)
     if a.photo: write_photo(a.photo)
-    if a.dark: write_wallpaper(a.dark, "wallpaper-dark.png")
-    if a.light: write_wallpaper(a.light, "wallpaper-light.png")
+    if a.dark: write_wallpaper(a.dark, "wallpaper-dark.webp")
+    if a.light: write_wallpaper(a.light, "wallpaper-light.webp")
     if a.avatar: write_avatar(a.avatar)
 
 
