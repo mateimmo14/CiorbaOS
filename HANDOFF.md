@@ -6,6 +6,7 @@ Next: Once the owner tests the arm64 feature-branch ISO (#50514383306) in Virtua
 ## Installed VM bug list (v0.6.x, owner testing 2026-12-19)
 1. ~~Wallpaper is off-center~~ — NOT a bug (owner confirmed it was just VirtualBox window scaling + 4:3 resolution).
 2. Wallpaper sometimes gets stuck on the previous choice: screenshot shows Gusturi -> Culoare with Lămâie selected and toast "Culoare schimbată la Lămâie. Vrei și fundalul potrivit? [Pune și fundalul]" while the desktop wallpaper stays on Pătrunjel de Seară (the previous accent; also exhibits the same off-center border crop as #1). Check accent-toast "Pune și fundalul" callback / `apply_accent_wallpaper` / `set_wallpaper` in `overlay/usr/lib/ciorba/ciorba_look.py` and `overlay/usr/bin/ciorba-gusturi` (and whether stale toast signals or `picture-uri`/`picture-uri-dark` updates race or apply the prior accent).
+3. Dock icons look ugly when hovered/selected/focused: screenshot shows a sharp, unrounded full-height accent-tinted rectangle stacking behind the inner rounded highlight on hovered dock icons (Oala), plus clunky washed-out grey rounded-square backgrounds on focused/active icons (Gusturi) and the Show Apps bowl button. Inspect `bors-shell@ciorba.os` `stylesheet-{dark,light}.css` and `shell-look-logic.js` rules for `#dashtodockContainer` / `.dash-item-container` / `.overview-icon` / `.show-apps` hover/focus/checked/selected states.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
