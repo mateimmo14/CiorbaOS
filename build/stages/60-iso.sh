@@ -19,7 +19,11 @@ cp "$WORK/filesystem.manifest"         "$ISO_DIR/casper/filesystem.manifest"
 cp "$WORK/filesystem.size"             "$ISO_DIR/casper/filesystem.size"
 
 # ---- disc identity (GRUB finds the disc via /.disk/info) -----------------------
-echo "$OS_NAME $OS_VERSION \"$OS_CODENAME\" - Release $ARCH ($(date -u +%Y%m%d))" > "$ISO_DIR/.disk/info"
+disc_name="$OS_NAME $OS_VERSION"
+if [ -n "$OS_CODENAME" ]; then
+  disc_name="$disc_name \"$OS_CODENAME\""
+fi
+echo "$disc_name - Release $ARCH ($(date -u +%Y%m%d))" > "$ISO_DIR/.disk/info"
 echo "full_cd/single" > "$ISO_DIR/.disk/cd_type"
 touch "$ISO_DIR/ciorbaos"
 

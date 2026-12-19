@@ -67,8 +67,10 @@ headerbar.flat, .titlebar headerbar.flat, dialog headerbar, window.dialog header
 sheet headerbar, .osd headerbar, headerbar.osd { background-image: none; }
 /* selected sidebar rows (Cămara's places, Setări de sistem's panels) take the accent, softly */
 .navigation-sidebar > row:selected, .navigation-sidebar > row:selected:hover {
-  background-color: alpha(@accent_bg_color, 0.28);
+  background-color: mix(@sidebar_bg_color, @accent_bg_color, 0.22);
+  color: @sidebar_fg_color;
 }
+.navigation-sidebar > row { border-radius: 8px; transition: background-color 180ms ease-out; }
 .navigation-sidebar > row:selected:focus-visible { box-shadow: inset 0 0 0 2px alpha(@accent_bg_color, 0.6); }
 /* the text cursor in the accent (a drop of paprika in the soup) */
 text, textview > text { caret-color: @accent_bg_color; }

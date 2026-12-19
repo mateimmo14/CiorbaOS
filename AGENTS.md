@@ -37,6 +37,35 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**v0.7.0 „Leuștean” (2026-12-19, merged to `main` and released on `deploy`).**
+Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. The three
+new Gusturi recipes use the shipped lemon, parsley and beet wallpapers with matching accents. The Gusturi
+animation demo fits inside a narrow window so the header controls stay reachable. Ubuntu Dock uses a
+single rounded highlight, a keyboard focus ring and short hover/focus motion. Oala uses XWayland for Mutter's window
+controls with Ubuntu Noble's Kitty 0.32. The CPU gauge burns above 90% load, or above 70% on Intel. The Bors bowl menu
+has **La foc mic**, a local countdown and completion notification. The branch includes the Calamares missing-by-id guard
+from the 0.6.2 patch. The legacy handoff stays on its separate branch. See its v0.7 entry for build status.
+**Mese de lucru** in the Bors menu adds Programare, Birou and Lectură. Presets launch installed apps with GNOME Shell's
+normal workspace and new-window APIs. They use an existing matching or empty workspace when available, falling back to
+the current workspace and leaving existing windows in place.
+The visual pass uses warm, flat app surfaces with thin borders and a single accent line. Bors menus, overview, dock
+and GTK controls use smaller corner radii. Keep circular switches, icons and focus indicators where they aid recognition.
+Gusturi recipes have wallpaper thumbnails. Ciorba Store has a more compact introduction and quieter unselected categories.
+Dark overview folders use the same warm dark surfaces as the rest of Bors. The active workspace uses the accent focus ring.
+The redrawn CiorbaOS logo is a flat vector bowl with three steam curls and a cream textile diamond. The artwork
+generator uses it for app badges, the login and boot graphics, and the installer. Bors uses a matching symbolic bowl.
+Material You direction uses the chosen Ciorba accent for tonal controls and selected rows. First-party apps, stock
+GTK themes, Bors quick settings and Calamares share this treatment. Desktop motion keeps the existing style and speed
+control, with eased hover and press feedback and a shorter gap between app-grid reveals. Keep reduced motion working.
+Verified locally with all Node and Python test scripts (GTK apps under Xvfb), shell syntax, strict Bors schema
+compilation and actionlint. The signed APT smoke test passed on amd64 and arm64 with a temporary local archive.
+Verify the dock and timer in a real Bors session and the bootloader in an arm64 VM install.
+
+**v0.6.2 „Piper” (2026-12-19, feature branch `feature/fix-bootloader-by-id`, NOT released).** Fixed Calamares `bootloader/main.py` crashing right after `grub-install` succeeded (`FileNotFoundError: [Errno 2] ... '/dev/disk/by-id'`, shown in Romanian as `"Fișierul script principal este prost"`).
+Root cause: Ubuntu 24.04's `calamares 3.3.5-0ubuntu4` carries `debian/patches/grub-debconf-config.patch`, which calls `os.listdir("/dev/disk/by-id")` unconditionally inside `get_disk_id()`. In VirtualBox arm64 (and any environment without `/dev/disk/by-id`), that aborts `bootloader/main.py` before installing the EFI fallback (`EFI/BOOT/bootaa64.efi`) and running `grub-mkconfig`.
+Fix: added `build/chroot/patch-calamares-bootloader.py` (copied by `build/stages/40-customize.sh` and executed during `build/chroot/setup.sh` after apt install) to guard `get_disk_id()` with `if not device_name or not os.path.isdir(by_id_path): return None`, extended `tests/target-test.py`, and bumped version strings to `0.6.2` (owner wrote `0.5.2`, referring to `0.6.2`).
+Local checks pass; real install + boot on arm64/amd64 is untested until CI builds the feature branch ISO and a VM install succeeds.
+
 **v0.6.1 „Piper” patch (2026-12-19).** Fixed Calamares automatic partitioning skipping `/` on Ubuntu 24.04 (`"Partiția rădăcină (/) nu este montată."` caught by `ciorbatarget`).
 Root cause: Ubuntu 24.04's `calamares 3.3.5-0ubuntu4` carries `debian/patches/enable-only-present-with-encryption-partitions.patch`, which adds `bool partOnlyPresentWithEncryption;` to `PartitionLayout::PartitionEntry` without a default initializer or initializing it in the 5-argument constructor used when `partitionLayout` is omitted. With encryption off, uninitialized stack memory makes `PartitionLayout::createPartitions()` skip creating `/`, while EFI and swap are still created.
 Fix: added an explicit `partitionLayout` entry for `/` (`filesystem: "unknown"`, `onlyPresentWithEncryption: false`, `size: "100%"`) in `overlay/etc/calamares/modules/partition.conf`, added English diagnostic logging (`rootMountPoint` + `partitions`) in `overlay/usr/lib/ciorba/calamares-modules/ciorbatarget/main.py`, added a regression check in `tests/target-test.py`, and bumped full version strings to `0.6.1`.
@@ -160,7 +189,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 
 ### Decisions the user should know about
 * Third wallpaper "Borș Verde" **dropped** (two supplied photo wallpapers only); the green scene survives only as installer slide 3.
-* The supplied "SVG" logo was really a 512x512 JPEG on white; it is masked and wrapped as `assets/logo.svg`. A true vector would help.
+* The supplied 512×512 logo upload remains at `assets/logo-original.jpg`. The current `assets/logo.svg` is a vector design.
 * Wallpapers (since 0.4) are the owner's real upscaled sources, stored at 3840x2160.
 
 ## 2. UI style guide (CiorbaOS look & feel)
@@ -180,7 +209,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | Lemon | `#F2C14E` | highlights |
 | Carrot | `#F08A24` | secondary highlight |
 
-**Default look:** dark ("Ciorbă caldă": `Ciorba-dark`, `color-scheme=prefer-dark`, dark wallpaper). Light variant "Smântână" (`Ciorba`, light wallpaper). Rounded corners (10 px controls, 14 px windows, 20–26 px cards/hero), no pure black/white.
+**Default look:** dark ("Ciorbă caldă": `Ciorba-dark`, `color-scheme=prefer-dark`, dark wallpaper). Light variant "Smântână" (`Ciorba`, light wallpaper). Use 5–6 px corners on controls, 8 px on cards and menus, and 10–12 px on larger surfaces. Keep surfaces warm and use color sparingly for emphasis.
 
 **Names** (keep jokes consistent; the real function must stay findable via GenericName/Keywords)
 
@@ -227,8 +256,8 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 
 | Where | Joke line | Plain line / action |
 |---|---|---|
-| Store hero | „Servește-te cu aplicații!" | „Mii de aplicații din Ubuntu și Flathub. Zero snap-uri, extra smântână." |
-| Store eyebrow / shelf | „SERVIT FIERBINTE" / „Recomandate" | category chips (Toate, Internet, Birou, Grafică, Audio și video, Jocuri, Dezvoltare, Sistem, Utilitare, Educație, Știință, Sănătate), „Arată mai multe" |
+| Store introduction | „Aplicații pentru CiorbaOS” | „Descoperă și instalează aplicații din Ubuntu și Flathub.” |
+| Store shelf | „Meniul zilei” | category chips (Toate, Internet, Birou, Grafică, Audio și video, Jocuri, Dezvoltare, Sistem, Utilitare, Educație, Știință, Sănătate), „Arată mai multe” |
 | Store states | „Se încălzește ciorba…" (loading), „Nu am găsit nimic în oală" (no results), „Cămara e goală" (apt lists empty) | button: „Instalează" → „Se lucrează…" → „Instalat ✓"; toast „{App} e pe masă!" / „Am eliminat {App}."; failure: „Nu a mers pentru {App}." + „Detalii" |
 | Welcome | „Bun venit în CiorbaOS", „Alege-ți zeama", „Începe de aici" („Aplicațiile de bază, cu nume de bucătărie.") | „Gata de instalare?" + „Instalează CiorbaOS" / „Continuă să o încerc" |
 | Installer slides | „Bors Desktop: Un desktop cald și rapid, construit pe GNOME. Proaspăt din oală." / „Ciorba Store: … Fără snap-uri, cu extra smântână." | „Aproape gata: Se copiază fișierele și se configurează sistemul. Poate dura câteva minute." |
@@ -251,7 +280,7 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 6. **Respect the system.** `enable-animations`, dark/light preference, locale. Never promise per-effect compositor animations (GNOME has no such knobs).
 7. **Don't hand-roll what libadwaita has.** `Adw.ToolbarView`, `Adw.StatusPage` (empty states), `Adw.AlertDialog`, `Adw.AboutDialog`, `Adw.SwitchRow`, `Adw.ActionRow`, toasts for outcomes.
 
-**Shared UI patterns** (CSS in `overlay/usr/share/ciorba/ciorba-ui.css`): hero banner = gradient `120deg #F0703F → #E2552B → #B8321E`, radius 26 px, cream text, soft paprika shadow; category chips = pills, selected chip in accent; cards = radius ~20 px, subtle surface, app logo left, source badge („FLATHUB" green pill, apt badge), action button bottom-right; accent button class `suggested-action`/`get-button`; installed button `installed-button`; letter-avatar fallback while a logo downloads; toasts (5 s) for results; `Adw.StatusPage` with a food pun for empty/offline states.
+**Shared UI patterns** live in `overlay/usr/share/ciorba/ciorba-ui.css`. Use a warm surface with a narrow accent rule for banners. Cards and category buttons have small corners and clear edges. Keep labels readable and use the accent for selected categories and primary actions. Use the existing letter-avatar fallback while a logo downloads, toasts for results and `Adw.StatusPage` for empty or offline states.
 
 ### Themes and the boot-to-desktop look
 
@@ -275,7 +304,8 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 ## 3. Images: what is supplied vs. drawn from code
 
 **Supplied by the user (source of truth, in `assets/`):**
-- `logo.svg`: the brand logo. NOTE: the user's file was a 512×512 **JPEG** on white, so `prepare_assets.py` cut the disc out with a circular mask and wrapped the pixels in an SVG. If a true vector arrives, just replace `assets/logo.svg`; `generate.py` nests whatever viewBox it has. `logo-original.jpg` is the untouched upload.
+- `logo-original.jpg`: the unmodified original logo upload. The current mark is an original vector in `logo.svg`.
+  Leave out `prepare_assets.py --logo` when importing other images so the vector stays in place.
 - `wallpaper-dark.webp` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.webp` (desktop `picture-uri`), full-resolution WEBP files (owner-upscaled since 0.4: 8000×4500 both, ~4.5 MB each); `generate.py` writes 3840×2160 JPEG q90.
 - Six accent-matched photo wallpapers (added in 0.6 „Piper”, all full-resolution **8192×4608** WEBP, 23.21 MiB total in `assets/`, raw ISO growth 10.33 MiB as 4K JPEGs + 480×270 previews):
   - `wallpaper-patrunjel-dark.webp` (3.28 MiB → `patrunjel-de-seara.jpg`, „Pătrunjel de Seară”) and `wallpaper-patrunjel-light.webp` (3.64 MiB → `patrunjel-de-zi.jpg`, „Pătrunjel de Zi”)
@@ -332,9 +362,14 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 ## 6. The owner: standing decisions, do and don't
 
 **Standing decisions (all given by the owner, still in force)**
+* Before v1.0, CiorbaOS focuses on theming, polish and small fun features on stock Ubuntu and GNOME. Prefer native
+  APIs, installed apps and working upstream defaults. Compatibility comes first. Broader custom OS features are for after v1.0.
+* Use Material 3 / Material You as visual direction. Keep Ciorba's warm themes and recognizable motion, with tonal
+  accent surfaces and deliberate transitions across UI that CiorbaOS controls.
 * ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
 * Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
-* Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The wallpapers are the owner's upscaled 3840×2160 versions (same file names, PNG); `generate.py` resizes to 3840×2160 (no-op).
+* Preserve supplied wallpapers, the ciorbafetch photo, the avatar and the original logo upload. Render the current vector
+  logo and other original artwork through the normal build pipeline.
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others). New files get the SPDX header.
 * Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
@@ -377,7 +412,9 @@ CiorbaOS has no database. State is plain files and settings:
 
 ## 8. Roadmap, naming, ideas not done yet
 
-**Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4: **0.4 Cimbru** (thyme). Unused good ones: Leuștean (lovage, the herb that makes ciorbă taste like ciorbă), Pătrunjel, Mărar, Tarhon, Usturoi, Smântână, Ardei, Țelină, Păstârnac, Cartof.
+**Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4 onward: 0.4 Cimbru,
+0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Unused names include Leuștean, Pătrunjel, Mărar,
+Usturoi, Smântână, Ardei, Țelină, Păstârnac and Cartof.
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.

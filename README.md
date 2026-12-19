@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/logo.png" width="148" alt="CiorbaOS logo: a steaming bowl of ciorbă">
+<img src="assets/logo.svg" width="148" alt="CiorbaOS logo: a steaming bowl of ciorbă">
 
 # CiorbaOS 🍲
 
@@ -17,12 +17,21 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.6 "Piper" in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: 0.7 in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
 
-## What's new in Piper
+## What's new in 0.7
+
+* **Gusturi → Culoare** keeps the matching day and night wallpapers one click away. The Fundal page follows the current light or dark look.
+* The dock uses rounded accent highlights and eases icons up on hover and keyboard focus when animations are enabled.
+* **Oala** uses the GNOME window frame with its standard controls. The rest of the session stays on Wayland.
+* The CPU gauge shows **Ciorbă arsă** above 90% load, or above 70% on Intel CPUs.
+* Open the Bors bowl menu and choose **La foc mic** for a 5-, 15-, or 25-minute timer with a panel countdown and a notification at the end.
+* **Mese de lucru** in the same menu opens a set of installed apps for **Programare**, **Birou** or **Lectură** using GNOME's existing workspaces.
+
+## What shipped in Piper
 
 * **Condimente → Sistem → Actualizări software** opens the same update page as Ciorba Store.
   **Actualizează tot** refreshes APT and updates CiorbaOS, Ubuntu packages and Flatpaks in both scopes.

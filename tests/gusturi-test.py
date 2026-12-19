@@ -505,7 +505,7 @@ def wallpaper_cards_and_custom_picture():
 
 
 @test
-def accent_toast_offers_matching_wallpaper_pair():
+def accent_picker_applies_the_current_matching_wallpaper_pair():
     s = iface()
     bg = look.background_settings()
     default_light = os.path.join(WALLS, "smantana.jpg")
@@ -514,26 +514,34 @@ def accent_toast_offers_matching_wallpaper_pair():
     look.apply_look(s, "prefer-dark", "Ciorba-dark")
     look.write_accent("tomato")
 
-    # Gusturi: picking parsley does NOT silently change the wallpaper; toast offers "Pune și fundalul"
+    # Colors leave the wallpaper alone until the user applies the current pair.
     app, win = gusturi_window("culoare")
-    win.accent_picker._accent_buttons["parsley"].set_active(True)
+    picker = win.accent_picker
+    picker._accent_buttons["lemon"].set_active(True)
+    picker._accent_buttons["parsley"].set_active(True)
     assert look.current_wallpaper_path(bg, False) == default_light
     assert look.current_wallpaper_path(bg, True) == default_dark
-    toast = win.accent_picker._last_wallpaper_toast
-    assert toast is not None and toast.get_button_label() == "Pune și fundalul"
-    assert "Pătrunjel" in toast.get_title()
-    toast.emit("button-clicked")
+    assert picker.wallpaper_button.get_sensitive()
+    assert "Pătrunjel" in picker.wallpaper_row.get_subtitle()
+    picker.wallpaper_button.emit("clicked")
     pump()
     p_light, p_dark = look.accent_wallpaper_pair("parsley")
     assert look.current_wallpaper_path(bg, False) == p_light
     assert look.current_wallpaper_path(bg, True) == p_dark
+    assert not picker.wallpaper_button.get_sensitive()
     assert win.wallpaper_picker.buttons[p_dark].get_active()
     look.apply_look(s, "prefer-light", "Ciorba")
-    win.wallpaper_picker.refresh()
+    pump()
     assert win.wallpaper_picker.buttons[p_light].get_active()
+    assert not look.set_wallpaper_pair(bg, default_light, "/missing-wallpaper.png")
+    assert look.current_wallpaper_path(bg, False) == p_light
+    assert win.use_wallpaper(OWN_PICTURE)
+    assert picker.wallpaper_button.get_sensitive()
+    picker.wallpaper_button.emit("clicked")
+    pump()
     win.close()
 
-    # Bun venit: picking lemon does NOT silently change the wallpaper; toast sets lemon day/night pair
+    # Bun venit uses the same action and settings.
     wapp = welcome.WelcomeApp(False)
     wapp.register(None)
     wapp.do_startup()
@@ -544,10 +552,9 @@ def accent_toast_offers_matching_wallpaper_pair():
     wpicker._accent_buttons["lemon"].set_active(True)
     assert look.current_wallpaper_path(bg, False) == p_light
     assert look.current_wallpaper_path(bg, True) == p_dark
-    wtoast = wpicker._last_wallpaper_toast
-    assert wtoast is not None and wtoast.get_button_label() == "Pune și fundalul"
-    assert "Lămâie" in wtoast.get_title()
-    wtoast.emit("button-clicked")
+    assert wpicker.wallpaper_button.get_sensitive()
+    assert "Lămâie" in wpicker.wallpaper_row.get_subtitle()
+    wpicker.wallpaper_button.emit("clicked")
     pump()
     l_light, l_dark = look.accent_wallpaper_pair("lemon")
     assert look.current_wallpaper_path(bg, False) == l_light
@@ -566,17 +573,25 @@ def desktop_recipe():
     try:
         app, win = gusturi_window("aspect")
         win.iface.set_boolean("enable-animations", False)
-        row = next(w for w in descendants(win.stack.get_child_by_name("aspect"))
-                   if isinstance(w, Adw.ActionRow) and w.get_title() == "La munte")
-        row.emit("activated")
-        pump()
-        assert look.current_wallpaper_path(win.background, True) == path
-        assert look.read_accent(HOME_CFG) == "beet"
-        assert look.schema_settings(gusturi.DOCK_SCHEMA).get_string("dock-position") == "LEFT"
-        assert win.bors.get_double("animation-speed") == 0.8
+        page = win.stack.get_child_by_name("aspect")
+        dock = look.schema_settings(gusturi.DOCK_SCHEMA)
+        for title, image, mode, accent, side, speed in [
+            ("La munte", "iarna.jpg", "dark", "beet", "LEFT", 0.8),
+            ("Lămâie de vară", "lamaie-de-zi.jpg", "light", "lemon", "BOTTOM", 1.0),
+            ("Smântână cu verdeață", "patrunjel-de-zi.jpg", "light", "parsley", "LEFT", 0.8),
+            ("Seară cu sfeclă", "sfecla-de-seara.jpg", "dark", "beet", "BOTTOM", 0.8),
+        ]:
+            row, = find_rows(page, title)
+            row.emit("activated")
+            pump()
+            assert look.current_wallpaper_path(win.background, mode == "dark") == os.path.join(WALLS, image)
+            assert win.iface.get_string("color-scheme") == f"prefer-{mode}"
+            assert look.read_accent(HOME_CFG) == accent
+            assert dock.get_string("dock-position") == side
+            assert win.bors.get_double("animation-speed") == speed
+            assert not win.iface.get_boolean("enable-animations")
         win.bors.reset("animation-speed")
-        look.schema_settings(gusturi.DOCK_SCHEMA).reset("dock-position")
-        assert not win.iface.get_boolean("enable-animations")
+        dock.reset("dock-position")
         win.iface.set_boolean("enable-animations", True)
         win.close()
     finally:
@@ -672,9 +687,14 @@ def navigation_and_all_settings_row():
 
 @test
 def narrow_window_collapses():
-    app, win = gusturi_window(width=380)
+    app, win = gusturi_window("culoare", width=360)
+    win.split.set_show_content(True)
     pump(200)
-    assert win.split.get_collapsed() is True, "at 380 px the sidebar and the page must not sit side by side"
+    assert win.split.get_collapsed() is True, "at 360 px the sidebar and the page must not sit side by side"
+    assert win.toasts.get_width() <= win.get_width(), "page must fit so the header's close button stays visible"
+    win.show_page("aspect", reveal=True)
+    pump(200)
+    assert win.toasts.get_width() <= win.get_width(), "recipe thumbnails must fit in the narrow page"
     win.close()
 
 

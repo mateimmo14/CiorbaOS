@@ -6,9 +6,17 @@
 @define-color accent_fg_color #FFFFFF;
 
 selection { background-color: @accent_bg_color; color: @accent_fg_color; }
-window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
+window.csd, window.csd decoration { border-radius: 10px 10px 0 0; }
 window.csd.maximized, window.csd.maximized decoration, window.csd.tiled decoration { border-radius: 0; }
-button, entry, spinbutton { border-radius: 10px; }
+button, entry, spinbutton { border-radius: 6px; }
+.navigation-sidebar > row, placessidebar row {
+  border-radius: 8px;
+  transition: background-color 180ms ease-out;
+}
+.navigation-sidebar > row:selected, placessidebar row:selected {
+  background-color: mix(@theme_bg_color, @accent_bg_color, 0.22);
+  color: @theme_fg_color;
+}
 headerbar {
   background-image: url("file:///usr/share/ciorba/rhombi.svg");
   background-repeat: repeat-x;

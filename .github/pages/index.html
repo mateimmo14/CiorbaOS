@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CiorbaOS — Sistem de operare cu gust de acasă</title>
-<meta name="description" content="CiorbaOS 0.4 „Cimbru” — sistem de operare românesc gratuit, rapid și fără reclame, cu Bors Desktop, Ciorba Store și totul pregătit din prima. Realizat de Guvernul Ciorbei.">
+<meta name="description" content="CiorbaOS — sistem de operare românesc gratuit, rapid și fără reclame, cu Bors Desktop, Ciorba Store și totul pregătit din prima. Realizat de Guvernul Ciorbei.">
 <meta name="theme-color" content="#2B1810" id="meta-theme-color">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ro_RO">
@@ -12,7 +12,7 @@
 <meta property="og:description" content="Îți face atât de poftă, încât te oprești din muncă. Sistem de operare românesc gratuit, rapid și fără reclame, gata de folosit din prima zi.">
 <meta property="og:image" content="https://raw.githubusercontent.com/mateimmo14/CiorbaOS/main/.github/pages/img/desktop.jpg">
 <link rel="preload" as="image" type="image/webp" href="img/wallpaper-dark.webp">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232B1810'/%3E%3Cpath d='M23 19c-2-3 2-5 0-8M32 17c-2-3 2-5 0-8M41 19c-2-3 2-5 0-8' fill='none' stroke='%23F2C14E' stroke-width='2.6' stroke-linecap='round' opacity='.9'/%3E%3Cpath d='M10 28c0 15 9 24 22 24s22-9 22-24z' fill='%23FFF4DE'/%3E%3Cpath d='M13.5 34h37v6h-37z' fill='%23E2552B'/%3E%3Cpath d='M22 37l3-3 3 3-3 3zm10 0l3-3 3 3-3 3zm10 0l3-3 3 3-3 3z' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='22' ry='6.5' fill='%23FFF4DE'/%3E%3Cellipse cx='32' cy='28' rx='18.5' ry='4.3' fill='%23E2552B'/%3E%3Cellipse cx='35' cy='27.5' rx='3.4' ry='1.5' fill='%235B9A3C'/%3E%3Ccircle cx='25' cy='28' r='1.8' fill='%23F2C14E'/%3E%3Crect x='22' y='51' width='20' height='4' rx='2' fill='%23E6CFA3'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="img/logo.svg">
 <script>
 (function(){var t='dark';try{var s=localStorage.getItem('ciorbaos-theme');if(s==='light'||s==='dark')t=s;else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='light'?'#FFF4DE':'#2B1810')})();
 </script>
@@ -39,7 +39,7 @@ a:hover{color:var(--highlight-text)}
 .header-inner{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:58px;padding-block:7px}
 .brand{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;white-space:nowrap;flex-shrink:0}
 .brand:hover{color:var(--accent-text)}
-.brand svg{width:26px;height:26px;flex-shrink:0}
+.brand img{width:26px;height:26px;flex-shrink:0}
 .site-nav{display:none;align-items:center;gap:4px}
 .site-nav a{color:var(--text-muted);text-decoration:none;font-weight:600;font-size:0.92rem;padding:7px 11px;border-radius:var(--radius-ctrl);white-space:nowrap;transition:background-color 150ms ease,color 150ms ease}
 .site-nav a:hover{background-color:var(--card);color:var(--text)}
@@ -159,10 +159,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 .step-card p{margin:0;color:var(--text-muted);font-size:0.94rem}
 .req-box{padding:13px 16px;border-radius:var(--radius-ctrl);background-color:var(--card);border:1px solid var(--border);font-size:0.95rem;color:var(--text)}
 .req-box strong{color:var(--highlight-text)}
-.honest-box{background-color:var(--card);border:1px solid var(--border-strong);border-left:6px solid var(--carrot);border-radius:var(--radius-card);padding:22px;box-shadow:0 10px 26px -18px var(--shadow)}
-.honest-box h2{margin:0 0 10px;font-size:clamp(1.4rem,2.8vw,1.85rem);font-weight:800;color:var(--text)}
-.honest-box p{margin:0 0 10px;color:var(--text);font-size:0.98rem;max-width:74ch}
-.honest-box p:last-child{margin-bottom:0}
 .site-footer{padding-block:30px 36px;background-color:var(--bg-elev)}
 .footer-grid{display:flex;flex-direction:column;gap:16px}
 .footer-top{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
@@ -181,7 +177,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 @media (min-width:580px){.container{padding-inline:20px}.hero-grid{padding:32px 28px 34px}.hero-logo{width:70px;height:70px}.hero-actions{flex-direction:row;flex-wrap:wrap}.arch-actions .btn{width:auto}.theme-label-short{display:none}.theme-label-full{display:inline}}
 @media (min-width:640px){:root{--edge-w:18px;--top-band:16px}.section{padding-block:50px}.footer-top{flex-direction:row;align-items:center;justify-content:space-between}}
 @media (min-width:720px){.features-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.feature-card.is-wide{grid-column:1 / -1}.wide-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery-item.is-lead{grid-column:1 / -1}.gallery-item.is-lead .gallery-stage{aspect-ratio:16 / 9}.download-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
-@media (min-width:860px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{padding:24px}.honest-box{padding:26px 28px}}
+@media (min-width:860px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{padding:24px}}
 @media (min-width:920px){.hero-banner{border-radius:var(--radius-hero)}.hero-grid{grid-template-columns:minmax(0,1.06fr) minmax(0,0.94fr);gap:28px;padding:38px 36px 40px}}
 @media (min-width:960px){.site-nav{display:flex}.header-download-mobile{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none !important;animation:none !important}.has-reveal .reveal{opacity:1 !important;transform:none !important}.feature-card:hover,.gallery-item:hover,.hero-preview-btn:hover,.btn:active{transform:none !important}}
@@ -195,16 +191,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <header class="site-header">
 <div class="container header-inner">
 <a class="brand" href="#sus" aria-label="CiorbaOS — Înapoi sus">
-<svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
-<path d="M23 19c-2-3 2-5 0-8M32 17c-2-3 2-5 0-8M41 19c-2-3 2-5 0-8" fill="none" stroke="#F08A24" stroke-width="3" stroke-linecap="round"/>
-<path d="M9 28c0 15 9.5 25 23 25s23-10 23-25z" fill="#FFF4DE" stroke="#B8321E" stroke-width="2"/>
-<path d="M12.5 34.5h39v6h-39z" fill="#E2552B"/>
-<path d="M22 37.5l3-3 3 3-3 3zm10 0l3-3 3 3-3 3zm10 0l3-3 3 3-3 3z" fill="#FFF4DE"/>
-<ellipse cx="32" cy="28" rx="23" ry="6.5" fill="#FFF4DE" stroke="#B8321E" stroke-width="2"/>
-<ellipse cx="32" cy="28" rx="18.5" ry="4" fill="#E2552B"/>
-<ellipse cx="35.5" cy="27.5" rx="3.4" ry="1.4" fill="#5B9A3C"/>
-<circle cx="25" cy="28" r="1.8" fill="#F2C14E"/>
-</svg>
+<img src="img/logo.svg" width="26" height="26" alt="">
 <span>CiorbaOS</span>
 </a>
 <nav class="site-nav" aria-label="Navigare principală">
@@ -212,7 +199,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <a href="#imagini">Imagini</a>
 <a href="#descarca">Descarcă</a>
 <a href="#cum-o-incerci">Cum o încerci</a>
-<a href="#sinceritate">Sinceritate</a>
 </nav>
 <div class="header-actions">
 <a class="btn btn-primary btn-compact header-download-mobile" href="#descarca">Descarcă</a>
@@ -234,25 +220,10 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <div class="hero-grid">
 <div class="hero-copy">
 <div class="hero-top">
-<svg class="hero-logo" viewBox="0 0 96 96" width="70" height="70" aria-hidden="true">
-<path d="M35 28c-3-4.5 3-7.5 0-12M48 25c-3-4.5 3-7.5 0-12M61 28c-3-4.5 3-7.5 0-12" fill="none" stroke="#F2C14E" stroke-width="3.6" stroke-linecap="round" opacity="0.9"/>
-<ellipse cx="48" cy="80" rx="22" ry="5" fill="#1F110B" opacity="0.5"/>
-<rect x="31" y="73" width="34" height="7" rx="3.5" fill="#E6CFA3"/>
-<path d="M14 40c0 22 14 36 34 36s34-14 34-36z" fill="#FFF4DE"/>
-<path d="M18.5 50h59v9.5h-59z" fill="#E2552B"/>
-<path d="M19.5 62.5h57v3h-57z" fill="#B8321E"/>
-<path d="M26 54.75l4-4 4 4-4 4zm14 0l4-4 4 4-4 4zm14 0l4-4 4 4-4 4zm14 0l4-4 4 4-4 4z" fill="#FFF4DE"/>
-<path d="M30 54.75l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6zm14 0l1.6-1.6 1.6 1.6-1.6 1.6z" fill="#5B9A3C"/>
-<ellipse cx="48" cy="40" rx="34" ry="10" fill="#FFF4DE"/>
-<ellipse cx="48" cy="40" rx="28.5" ry="6.8" fill="#E2552B"/>
-<ellipse cx="48" cy="39.6" rx="20" ry="3.8" fill="#F08A24" opacity="0.55"/>
-<ellipse cx="53" cy="39.5" rx="5" ry="2.2" fill="#5B9A3C"/>
-<circle cx="38" cy="40" r="2.7" fill="#F2C14E"/>
-<circle cx="46" cy="42" r="1.8" fill="#FFF4DE" opacity="0.8"/>
-</svg>
+<img class="hero-logo" src="img/logo.svg" width="70" height="70" alt="">
 <h1 id="hero-heading" class="hero-title">CiorbaOS</h1>
 </div>
-<p class="hero-meta">Versiunea 0.4 „Cimbru” · Gratuit, fără reclame · 100% în română</p>
+<p class="hero-meta">Gratuit, fără reclame · În limba română</p>
 <p class="hero-tagline">Îți face atât de poftă, încât te oprești din muncă.</p>
 <p class="hero-lead">Un sistem de operare românesc rapid și prietenos — fără reclame, fără reporniri forțate și gata de folosit din prima clipă.</p>
 <div class="hero-actions">
@@ -267,7 +238,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <div class="hero-media">
 <button type="button" class="hero-preview-btn gallery-trigger" data-index="0" aria-label="Deschide captura Bors Desktop mărită">
 <img src="img/desktop.webp" width="1280" height="800" decoding="async" alt="Desktopul CiorbaOS cu Bors Desktop, bara superioară și aplicația Bun venit">
-<span class="hero-preview-bar"><span><strong>Bors Desktop</strong> — sesiunea live</span><span class="hero-preview-hint">Mărește</span></span>
+<span class="hero-preview-bar"><span><strong>Bors Desktop</strong> — captură dintr-o versiune anterioară</span><span class="hero-preview-hint">Mărește</span></span>
 </button>
 </div>
 </div>
@@ -308,7 +279,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></div>
 <h3>Merge din prima — fără alergătură</h3>
 </div>
-<p>Filmele, muzica, Wi-Fi-ul, Bluetooth-ul, imprimantele, scanerele și plăcile video sunt pregătite de la început, fără ore pierdute căutând drivere.</p>
+<p>Sistemul vine pregătit pentru utilizarea de zi cu zi. Compatibilitatea cu Wi-Fi, Bluetooth, imprimante și plăci video depinde de hardware; încearcă sesiunea live înainte de instalare.</p>
 </article>
 <article class="card feature-card reveal">
 <div class="feature-top">
@@ -361,7 +332,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <div class="container">
 <div class="section-head">
 <h2 id="imagini-heading">Imagini</h2>
-<p>Capturi reale din desktop, aplicații și meniul de pornire. Apasă pe orice imagine ca să o vezi mai mare.</p>
+<p>Capturi dintr-o versiune anterioară a desktopului, aplicațiilor și meniului de pornire; aspectul actual poate fi diferit. Apasă pe orice imagine ca să o vezi mai mare.</p>
 </div>
 <div class="gallery-grid">
 <figure class="gallery-item is-lead reveal">
@@ -421,7 +392,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 </div>
 <p class="release-meta" id="release-meta" aria-live="polite">
 <span class="dot" aria-hidden="true"></span>
-<span id="release-meta-text">Versiune curentă: 0.4 „Cimbru” · Imagine ISO: aproximativ 1,7 GB</span>
+<span id="release-meta-text">Ultima versiune publicată: 0.6.1 „Piper” · 19 decembrie 2026</span>
 </p>
 <div class="download-grid">
 <article class="card arch-card reveal">
@@ -429,10 +400,10 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <h3>amd64</h3>
 <span class="arch-tag">PC-uri și laptopuri</span>
 </div>
-<p class="arch-desc"><strong>PC-uri, laptopuri și mașini virtuale.</strong> Pentru majoritatea calculatoarelor obișnuite (Intel sau AMD) și mașini virtuale. Dimensiune: aproximativ 1,7 GB.</p>
-<ul class="assets-list" id="assets-amd64" aria-label="Fișiere de descărcare pentru amd64"></ul>
+<p class="arch-desc"><strong>PC-uri, laptopuri și mașini virtuale.</strong> Pentru majoritatea calculatoarelor obișnuite (Intel sau AMD) și mașini virtuale.</p>
+<ul class="assets-list" id="assets-amd64" aria-label="Fișiere de descărcare pentru amd64"><li><a class="asset-link is-primary" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-amd64.iso"><span class="asset-name">ciorbaos-0.6.1-amd64.iso</span><span class="asset-size">1,92 GB</span></a></li><li><a class="asset-link" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-amd64.iso.sha256"><span class="asset-name">ciorbaos-0.6.1-amd64.iso.sha256</span><span class="asset-size"></span></a></li><li><a class="asset-link" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-amd64.iso.manifest"><span class="asset-name">ciorbaos-0.6.1-amd64.iso.manifest</span><span class="asset-size"></span></a></li></ul>
 <div class="arch-actions">
-<a class="btn btn-primary" id="fallback-amd64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru amd64 (Releases)</a>
+<a class="btn btn-primary" id="fallback-amd64" href="https://github.com/mateimmo14/CiorbaOS/releases">Toate versiunile pe GitHub</a>
 </div>
 </article>
 <article class="card arch-card reveal">
@@ -440,10 +411,10 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <h3>arm64</h3>
 <span class="arch-tag">ARM · Doar UEFI</span>
 </div>
-<p class="arch-desc"><strong>ARM, UEFI.</strong> Pentru calculatoare și mașini virtuale cu procesoare ARM pe 64 de biți (UEFI). Dimensiune: aproximativ 1,7 GB.</p>
-<ul class="assets-list" id="assets-arm64" aria-label="Fișiere de descărcare pentru arm64"></ul>
+<p class="arch-desc"><strong>ARM, UEFI.</strong> Pentru calculatoare și mașini virtuale cu procesoare ARM pe 64 de biți (UEFI).</p>
+<ul class="assets-list" id="assets-arm64" aria-label="Fișiere de descărcare pentru arm64"><li><a class="asset-link is-primary" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-arm64.iso"><span class="asset-name">ciorbaos-0.6.1-arm64.iso</span><span class="asset-size">1,79 GB</span></a></li><li><a class="asset-link" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-arm64.iso.sha256"><span class="asset-name">ciorbaos-0.6.1-arm64.iso.sha256</span><span class="asset-size"></span></a></li><li><a class="asset-link" href="https://github.com/mateimmo14/CiorbaOS/releases/download/v0.6.1/ciorbaos-0.6.1-arm64.iso.manifest"><span class="asset-name">ciorbaos-0.6.1-arm64.iso.manifest</span><span class="asset-size"></span></a></li></ul>
 <div class="arch-actions">
-<a class="btn btn-primary" id="fallback-arm64" href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Descarcă pentru arm64 (Releases)</a>
+<a class="btn btn-primary" id="fallback-arm64" href="https://github.com/mateimmo14/CiorbaOS/releases">Toate versiunile pe GitHub</a>
 </div>
 </article>
 </div>
@@ -474,16 +445,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 </li>
 </ol>
 <p class="req-box reveal"><strong>Cerințe minime:</strong> 4 GB RAM, ~25 GB spațiu pe disc.</p>
-</div>
-</section>
-<div class="folk-divider" role="presentation" aria-hidden="true"></div>
-<section id="sinceritate" class="section" aria-labelledby="sinceritate-heading">
-<div class="container">
-<div class="honest-box reveal">
-<h2 id="sinceritate-heading">Sinceritate</h2>
-<p>Imaginea ISO este construită și testată la pornire în mod automat prin GitHub Actions: BIOS, UEFI și Secure Boot pe amd64; UEFI pe arm64.</p>
-<p>O instalare completă pe disc și rularea pe hardware real nu au fost testate încă. Folosește mai întâi o mașină virtuală sau un calculator la care nu ții.</p>
-</div>
 </div>
 </section>
 </main>
@@ -621,12 +582,12 @@ lightbox.addEventListener('close',function(){if(lastTrigger&&typeof lastTrigger.
 }
 function formatSize(bytes){
 if(typeof bytes!=='number'||!isFinite(bytes)||bytes<0)return'';
-if(bytes>=1073741824)return(bytes/1073741824).toFixed(2).replace('.',',')+' GB';
-if(bytes>=1048576)return(bytes/1048576).toFixed(1).replace('.',',')+' MB';
-if(bytes>=1024)return Math.round(bytes/1024)+' KB';
+if(bytes>=1000000000)return(bytes/1000000000).toFixed(2).replace('.',',')+' GB';
+if(bytes>=1000000)return(bytes/1000000).toFixed(1).replace('.',',')+' MB';
+if(bytes>=1000)return Math.round(bytes/1000)+' KB';
 return bytes+' B';
 }
-function isDownloadAsset(name){return/\.iso$/i.test(name)||/\.part\d+$/i.test(name)}
+function isDownloadAsset(name){return/\.iso(?:\.(?:sha256|manifest))?$/i.test(name)||/\.part\d+$/i.test(name)}
 function renderAssets(listEl,fallbackEl,assets){
 if(!listEl||!assets.length)return;
 listEl.textContent='';

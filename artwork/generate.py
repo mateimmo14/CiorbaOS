@@ -7,7 +7,7 @@ root filesystem (the build copies that tree over the rootfs).
 Usage: generate.py <output-root>
 
 Where the pixels come from:
-  assets/logo.svg           the brand logo (supplied)        -> every logo/icon below
+  assets/logo.svg           the vector brand logo           -> full-colour logo variants below
   assets/wallpaper-*.webp   the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
   everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
@@ -221,8 +221,7 @@ def wallpaper(kind, W=3840, H=2160):
 
 # ------------------------------------------------------------- logo/icons --
 def logo_parts():
-    """Read assets/logo.svg -> (viewBox, inner markup). Works for any viewBox, so a
-    future true-vector logo can simply replace the file."""
+    """Read the logo viewBox and SVG markup for embedding in app badges."""
     with open(os.path.join(ASSETS, "logo.svg"), encoding="utf-8") as f:
         text = f.read()
     root = re.search(r"<svg\b([^>]*)>", text, re.S)
@@ -248,18 +247,23 @@ def logo_parts():
 
 
 def badge_icon(glyph):
-    """Our own apps: same tile as the stock-app icons (appicons.py), with the supplied logo
+    """Our own apps: same tile as the stock-app icons (appicons.py), with the vector logo
     nested in a viewBox'd <svg> (so any logo size fits) and a small glyph badge."""
     viewbox, inner = logo_parts()
     return appicons.brand_badge(glyph, viewbox, inner)
 
 
 def symbolic_svg():
-    """Monochrome 16x16 symbolic icon (panel menu button)."""
-    return ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
-            '<path fill="#bebebe" d="M1.5 8.5h13c0 3.2-2.2 5.5-6.5 5.5S1.5 11.700 1.500 8.500Z"/>'
-            '<path fill="none" stroke="#bebebe" stroke-width="1.200" stroke-linecap="round" '
-            'd="M5 6.500c-1-1.300 1-2 0-3.300M8 6.500c-1-1.300 1-2 0-3.300M11 6.500c-1-1.300 1-2 0-3.300"/></svg>')
+    """Monochrome bowl for the panel, with the textile diamond cut out."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 64 64">'
+            '<g fill="#bebebe">'
+            '<path d="M32 24C18 15 36 11 32 2C46 11 28 15 32 24Z '
+            'M18 24C6 18 20 14 17 8C30 15 16 18 18 24Z '
+            'M46 24C34 18 48 14 45 8C58 15 44 18 46 24Z"/>'
+            '<rect x="2" y="27" width="60" height="8" rx="4"/>'
+            '<path fill-rule="evenodd" d="M4 32H60C60 44 52 54 42 57V58Q42 61 39 61H25'
+            'Q22 61 22 58V57C12 54 4 44 4 32Z M32 37L39 44L32 51L25 44Z"/>'
+            '</g></svg>')
 
 
 # ------------------------------------------------------------- photo wallpapers --
@@ -416,7 +420,7 @@ def main(out):
     # GDM puts the logo under the password box at its natural size; 256 px sat on top of the box (seen in 0.4)
     render(logo_svg_path, os.path.join(out, sh, "ciorba/logo-login.png"), w=72, h=72)
 
-    # --- plymouth boot splash (logo from the supplied SVG, spinner hand-drawn) ---------------
+    # --- plymouth boot splash (vector logo, spinner hand-drawn) ----------------------------
     ply = os.path.join(out, sh, "plymouth/themes/ciorba")
     render(logo_svg_path, os.path.join(ply, "logo.png"), w=240, h=240)
     for i in range(0, 8):  # spinner frames: a ring of dots
