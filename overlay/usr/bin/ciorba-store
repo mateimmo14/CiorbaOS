@@ -27,7 +27,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -40,7 +40,7 @@ API_TTL = 3600          # seconds an API answer is considered fresh
 PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
 ICON_WORKERS = 6
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
-USER_AGENT = "CiorbaStore/0.4 (+https://github.com/mateimmo14/CiorbaOS)"
+USER_AGENT = "CiorbaStore/0.5 (+https://github.com/mateimmo14/CiorbaOS)"
 
 # Our category ids -> Flathub main categories (the API takes lower-case ids).
 CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",

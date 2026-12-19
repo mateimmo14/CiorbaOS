@@ -21,16 +21,21 @@ import tempfile
 
 os.environ["GSETTINGS_BACKEND"] = "memory"  # never touch a real dconf
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIB = os.path.join(ROOT, "overlay/usr/lib/ciorba")
+os.environ["CIORBA_LIB_DIR"] = LIB  # ciorba-welcome imports ciorba_look from here instead of /usr/lib/ciorba
+sys.path.insert(0, LIB)
 WELCOME = os.path.join(ROOT, "overlay/usr/bin/ciorba-welcome")
 UI_CSS = os.path.join(ROOT, "overlay/usr/share/ciorba/ciorba-ui.css")
 SKEL = os.path.join(ROOT, "overlay/etc/skel/.config/gtk-4.0")
 KITTY = os.path.join(ROOT, "overlay/etc/xdg/kitty")
 BORS_SCHEMAS = os.path.join(ROOT, "overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas")
 
+import ciorba_look as cw  # the shared logic (since 0.5 it lives in ciorba_look.py; Bun venit and Gusturi import it)
+
 loader = importlib.machinery.SourceFileLoader("ciorba_welcome", WELCOME)
 spec = importlib.util.spec_from_loader("ciorba_welcome", loader)
-cw = importlib.util.module_from_spec(spec)
-loader.exec_module(cw)
+welcome = importlib.util.module_from_spec(spec)
+loader.exec_module(welcome)
 
 TESTS = []
 
@@ -55,6 +60,16 @@ def contrast(a, b):
 def read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
+
+
+# --- Bun venit still exposes what it always did -----------------------------------------------------------
+@test
+def welcome_uses_the_shared_module():
+    for name in ("ACCENTS", "LOOKS", "write_accent", "read_accent", "bors_settings", "minutes_ro", "launch_desktop", "interface_settings"):
+        assert getattr(welcome, name) is getattr(cw, name), name
+    assert "ciorba_look" in read(WELCOME) and "class WelcomeWindow" in read(WELCOME)
+    for gone in ("ACCENT_START", "def write_accent", "def bors_settings", "LOOKS = ["):
+        assert gone not in read(WELCOME), f"{gone} should live in ciorba_look.py only"
 
 
 # --- the accent table ----------------------------------------------------------------------------

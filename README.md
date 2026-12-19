@@ -17,7 +17,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: release 0.4 "Cimbru"** (published as v0.4.0). Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: release 0.4 "Cimbru"** (published as v0.4.0; 0.5 "Sare" is in the works). Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
@@ -33,7 +33,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 <td colspan="2"><img src="docs/img/store.png" alt="Ciorba Store showing Flathub apps with their logos"><br><sub><b>Ciorba Store.</b> Ubuntu's archive and all of Flathub, with real logos, categories and search. Zero snaps, extra smântână.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/img/icons.png" alt="The hand-drawn app icons: Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, ..."><br><sub><b>Every default app has a drawn icon</b> (Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, Cămara, Condimente, Lingura, Televizorul, Vitrina, Mirodenii, ...). Drawn from code, no stock art.</sub></td>
+<td colspan="2"><img src="docs/img/icons.png" alt="The hand-drawn app icons: Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, ..."><br><sub><b>Every default app has a drawn icon</b> (Cuptor, Oala, Abac, Frigider, Gustă, Rețetar, Borcan, Cămara, Gusturi, Lingura, Televizorul, Vitrina, Mirodenii, ...). Drawn from code, no stock art.</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/img/wallpapers.jpg" alt="The two wallpapers: Ciorbă de Seară (dark) and Smântână (light)"><br><sub><b>Two wallpapers:</b> <i>Ciorbă de Seară</i> (dark, the default) and <i>Smântână</i> (light).</sub></td>
@@ -49,7 +49,8 @@ its own app store and an installer. The jokes live in the names, never in the er
 | First-run window | **Bun venit** | pick dark/light, shortcuts, "Install CiorbaOS" on the live ISO |
 | Installer | **Instalează CiorbaOS** | [Calamares](https://calamares.io), BIOS + UEFI |
 | Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / kitty / Text Editor |
-| Settings / System monitor | Condimente / Cuptor | GNOME Settings / System Monitor |
+| Settings / System monitor | Setări de sistem / Cuptor | GNOME Settings / System Monitor |
+| Quick settings (ours) | Gusturi | look, accent, wallpaper, dock |
 | Browser / Calculator | Gustă / Abac | Epiphany / Calculator |
 | Disks / Archives / Videos | Frigider / Borcan / Televizorul | Disks / File Roller / Totem |
 | Terminal (shows images) | **Oala** | kitty, the only terminal; `ciorbafetch` prints system info next to a photo of ciorbă |

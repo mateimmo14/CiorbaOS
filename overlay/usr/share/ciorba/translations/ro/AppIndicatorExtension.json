@@ -1,0 +1,17 @@
+{
+ "Enable Legacy Tray Icons support": "Activează suportul pentru pictogramele vechi din zona de notificare",
+ "Opacity (min: 0, max: 255)": "Opacitate (min: 0, max: 255)",
+ "Desaturation (min: 0.0, max: 1.0)": "Desaturare (min: 0,0, max: 1,0)",
+ "Brightness (min: -1.0, max: 1.0)": "Luminozitate (min: -1,0, max: 1,0)",
+ "Contrast (min: -1.0, max: 1.0)": "Contrast (min: -1,0, max: 1,0)",
+ "Icon size (min: 0, max: 96)": "Dimensiunea pictogramelor (min: 0, max: 96)",
+ "Tray horizontal alignment": "Alinierea orizontală a zonei de notificare",
+ "Center": "Centru",
+ "Left": "Stânga",
+ "Right": "Dreapta",
+ "Indicator ID": "ID indicator",
+ "Icon Name": "Numele pictogramei",
+ "Attention Icon Name": "Numele pictogramei de atenție",
+ "Preferences": "Preferințe",
+ "Custom Icons": "Pictograme personalizate"
+}

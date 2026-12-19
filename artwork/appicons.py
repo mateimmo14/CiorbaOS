@@ -247,6 +247,27 @@ def drivers():
         f'<circle cx="352" cy="160" r="9" fill="{TOMATO}"/>'), "dr")
 
 
+def gusturi():
+    """Gusturi (quick settings): a salt shaker ("pune sare după gust") with a few falling grains and a heart."""
+    holes = "".join(f'<circle cx="{x}" cy="{y}" r="7" fill="{BROTH}" opacity=".5"/>'
+                    for x, y in ((226, 138), (256, 138), (286, 138), (241, 160), (271, 160)))
+    heart = ("M256 384C218 356 218 318 244 318C252 318 256 324 256 329C256 324 260 318 268 318C294 318 294 356 256 384Z")
+    shaker = (
+        f'<g transform="translate(2 -24) scale(1.1) translate(-32 -4) rotate(22 256 300)">'
+        f'<path d="M196 196H316L350 372a28 28 0 0 1-28 32H190a28 28 0 0 1-28-32Z" fill="{CREAM}"/>'
+        f'<path d="M178 292H334L350 372a28 28 0 0 1-28 32H190a28 28 0 0 1-28-32Z" fill="{CREAM_2}"/>'
+        f'<rect x="182" y="170" width="148" height="30" rx="15" fill="{CREAM}"/>'
+        f'<path d="M198 176V150a58 38 0 0 1 116 0V176Z" fill="{CREAM_2}"/>'
+        f'<path d="M198 176V150a58 38 0 0 1 116 0V176Z" fill="#fff" opacity=".18"/>'
+        + holes +
+        f'<path d="{heart}" fill="{TOMATO}"/>'
+        f'<path d="M188 222L178 330" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".6"/>'
+        f'</g>')
+    grains = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{CREAM}"/>'
+                     for x, y, r in ((392, 128, 9), (424, 172, 8), (404, 220, 10), (436, 256, 7), (414, 306, 9), (380, 176, 6), (444, 214, 6)))
+    return tile("#EC8DA8", "#A93A66", shaker + grains, "gu")
+
+
 def games():
     return tile("#6FB04C", "#336B22", (
         f'<path d="M150 170H362a68 68 0 0 1 66 54l24 100a46 46 0 0 1-80 40l-30-44H170l-30 44a46 46 0 0 1-80-40l24-100a68 68 0 0 1 66-54Z" fill="{CREAM}"/>'
@@ -296,6 +317,7 @@ APP_ICONS = {
     "org.gnome.Logs": logs,
     "jockey": drivers,      # "Drivere" (Additional Drivers)
     "org.gnome.DejaDup": backups,   # "Murături" (Déjà Dup backups)
+    "os.ciorba.Gusturi": gusturi,   # "Gusturi" (our own quick settings)
 }
 
 

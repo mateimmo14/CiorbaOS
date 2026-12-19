@@ -22,7 +22,7 @@ DST = "/usr/local/share/applications"
 RENAMES = {
     "org.gnome.Nautilus.desktop":      ("Cămara", "Fișiere", "files;folders;file manager;nautilus;pantry;fișiere;foldere;dosare;manager de fișiere"),
     "org.gnome.TextEditor.desktop":    ("Lingura", "Editor de text", "text;editor;notepad;spoon;notițe;scris"),
-    "org.gnome.Settings.desktop":      ("Condimente", "Setări", "settings;preferences;control center;config;seasoning;setări;preferințe;configurare"),
+    "org.gnome.Settings.desktop":      ("Setări de sistem", "Setări", "settings;preferences;control center;config;system settings;wifi;display;sound;setări;preferințe;configurare;condimente"),
     "org.gnome.SystemMonitor.desktop": ("Cuptor", "Monitor de sistem", "task manager;processes;cpu;memory;oven;procese;procesor;memorie;temperatură"),
     "org.gnome.Epiphany.desktop":      ("Gustă", "Browser web", "web;browser;internet;epiphany;taste;navigator;navigare"),
     "org.gnome.Calculator.desktop":    ("Abac", "Calculator", "calculator;math;abacus;calcule;matematică"),

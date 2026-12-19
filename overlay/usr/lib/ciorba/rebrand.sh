@@ -68,4 +68,8 @@ done
 if [ -x /usr/lib/ciorba/rename-apps.py ]; then
   python3 /usr/lib/ciorba/rename-apps.py || true
 fi
+# --- missing Romanian translations (Ubuntu's own panels, dock prefs, ...) --------
+# Merges /usr/share/ciorba/translations/<lang>/<domain>.json into the language
+# pack catalogs; never overwrites a translation that already exists.
+[ -x /usr/lib/ciorba/langpatch.py ] && /usr/lib/ciorba/langpatch.py || true
 exit 0

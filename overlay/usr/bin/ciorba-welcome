@@ -8,22 +8,26 @@ Installed system: shows the look picker and shortcuts; `--autostart` only
 opens it while "show at login" is still on.
 """
 import os
-import re
-import subprocess
 import sys
-import tempfile
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+# The look/accent/extension logic and widgets are shared with Gusturi (ciorba-gusturi).
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_look as look  # noqa: E402
+from ciorba_look import (  # noqa: E402,F401  (re-exported: tests/welcome-accent-test.py and old callers use these names)
+    ACCENTS, DEFAULT_ACCENT, LOOKS, PREVIEW_DIR, AccentPicker, LookPicker, accent_block, accent_by_id, accent_css,
+    apply_accent_block, bors_settings, desktop_info, interface_settings, launch_desktop, minutes_ro, more_switches_group,
+    read_accent, read_accent_id, section_header, write_accent)
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
-PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))
 SKIP_FLAG = os.path.join(STATE_DIR, "welcome-skip")
 MISSING_APPS = "/var/lib/ciorba/apps-not-installed"  # written by the installer job (ciorbaapps)
@@ -31,164 +35,8 @@ DRIVERS_MARK = "drivere"  # line in that file when the installer's proprietary-d
 DRIVERS_DESKTOP = "software-properties-drivers.desktop"  # "Additional Drivers", renamed Drivere
 DRIVERS_FALLBACK = ["software-properties-gtk", "--open-tab=4"]
 BACKUP_DESKTOP = "org.gnome.DejaDup.desktop"  # "Murături" (Déjà Dup)
-OPTIONAL_DESKTOPS = (BACKUP_DESKTOP,)  # shortcut rows that disappear when the app is not installed
-
-# (title, subtitle, colour-scheme, gtk-theme, preview file)
-LOOKS = [
-    ("Ciorbă caldă", "Întunecată, cea implicită", "prefer-dark", "Ciorba-dark", "ciorba-de-seara.jpg"),
-    ("Smântână", "Luminoasă și cremoasă", "prefer-light", "Ciorba", "smantana.jpg"),
-]
-
-# --- "Condimentul tău": the accent colour of libadwaita apps ------------------------------------
-# Every libadwaita/GTK4 app reads ~/.config/gtk-4.0/gtk.css (light) or gtk-dark.css (dark) at USER priority,
-# which beats the application CSS of the app itself (checked on GTK 4.14: the USER define-color wins whatever
-# the insertion order). So one managed block in those two files recolours all of them the next time they start.
-# bg/fg = button colours (fg picked for contrast on bg); text_light/text_dark = the accent when used as TEXT
-# (links, eyebrows) on a light or on a dark window.
-ACCENTS = [
-    # id, Romanian name, bg, fg, text on light, text on dark
-    ("tomato", "Roșie", "#E2552B", "#FFFFFF", "#C8431B", "#FF7A52"),
-    ("parsley", "Pătrunjel", "#5B9A3C", "#2B1810", "#3F7A2A", "#8CC76A"),
-    ("lemon", "Lămâie", "#F2C14E", "#2B1810", "#8A6100", "#F2C14E"),
-    ("beet", "Sfeclă", "#A8366E", "#FFFFFF", "#A8366E", "#E08AB8"),
-]
-DEFAULT_ACCENT = "tomato"
-ACCENT_START = "/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */"
-ACCENT_END = "/* <<< CiorbaOS accent */"
-_ACCENT_BLOCK_RE = re.compile(r"/\* >>> CiorbaOS accent[^\n]*\*/\n.*?/\* <<< CiorbaOS accent \*/[ \t]*\n?", re.S)
-_ACCENT_STRAY_RE = re.compile(r"^[ \t]*/\* (?:>>>|<<<) CiorbaOS accent[^\n]*\*/[ \t]*\n?", re.M)
-_ACCENT_ID_RE = re.compile(r"/\* ciorba-accent: ([a-z]+) \*/")
-GTK4_FILES = (("gtk.css", False), ("gtk-dark.css", True))  # (file name, dark?)
-
-
-def accent_by_id(accent_id):
-    for a in ACCENTS:
-        if a[0] == accent_id:
-            return a
-    return None
-
-
-def accent_css(accent_id, dark):
-    """The three colour definitions of an accent, for the light or the dark file."""
-    _id, _name, bg, fg, text_light, text_dark = accent_by_id(accent_id) or accent_by_id(DEFAULT_ACCENT)
-    return (f"@define-color accent_color {text_dark if dark else text_light};\n"
-            f"@define-color accent_bg_color {bg};\n"
-            f"@define-color accent_fg_color {fg};\n")
-
-
-def accent_block(accent_id, dark):
-    accent_id = accent_id if accent_by_id(accent_id) else DEFAULT_ACCENT
-    return f"{ACCENT_START}\n/* ciorba-accent: {accent_id} */\n{accent_css(accent_id, dark)}{ACCENT_END}\n"
-
-
-def apply_accent_block(text, accent_id, dark):
-    """Return `text` with the managed block set to `accent_id`; everything outside the markers is kept."""
-    block = accent_block(accent_id, dark)
-    m = _ACCENT_BLOCK_RE.search(text)
-    if m:  # replace the first block in place, drop any duplicates
-        rest = _ACCENT_BLOCK_RE.sub("", text[m.end():])
-        return text[:m.start()] + block + rest
-    text = _ACCENT_STRAY_RE.sub("", text)  # a marker line whose partner was deleted by hand
-    if text.strip():
-        return text.rstrip("\n") + "\n\n" + block
-    return block
-
-
-def read_accent_id(text):
-    """The accent stored in the managed block, or DEFAULT_ACCENT when there is none (older profiles)."""
-    m = _ACCENT_BLOCK_RE.search(text)
-    if not m:
-        return DEFAULT_ACCENT
-    found = _ACCENT_ID_RE.search(m.group(0))
-    if found and accent_by_id(found.group(1)):
-        return found.group(1)
-    bg = re.search(r"@define-color accent_bg_color\s+(#[0-9A-Fa-f]{6})", m.group(0))
-    if bg:
-        for a in ACCENTS:
-            if a[2].lower() == bg.group(1).lower():
-                return a[0]
-    return DEFAULT_ACCENT
-
-
-def gtk4_user_dir():
-    return os.environ.get("CIORBA_GTK4_CONFIG_DIR") or os.path.join(GLib.get_user_config_dir(), "gtk-4.0")
-
-
-def gtk4_skel_dir():
-    return os.environ.get("CIORBA_SKEL_GTK4_DIR") or "/etc/skel/.config/gtk-4.0"
-
-
-def _read_text(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
-    except FileNotFoundError:
-        return None
-
-
-def _atomic_write(path, text):
-    """Write next to the target and rename over it, so a crash never leaves a half-written gtk.css."""
-    target = os.path.realpath(path)  # a symlinked gtk.css (dotfile managers) keeps pointing where it did
-    directory = os.path.dirname(target)
-    os.makedirs(directory, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".ciorba-accent-", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, target)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-def write_accent(accent_id, user_dir=None, skel_dir=None):
-    """Store the accent in the user's gtk.css and gtk-dark.css (created from /etc/skel when missing)."""
-    if accent_by_id(accent_id) is None:
-        raise ValueError(accent_id)
-    user_dir = user_dir or gtk4_user_dir()
-    skel_dir = skel_dir or gtk4_skel_dir()
-    for name, dark in GTK4_FILES:
-        text = _read_text(os.path.join(user_dir, name))
-        if text is None:
-            text = _read_text(os.path.join(skel_dir, name)) or ""
-        _atomic_write(os.path.join(user_dir, name), apply_accent_block(text, accent_id, dark))
-
-
-def read_accent(user_dir=None):
-    text = _read_text(os.path.join(user_dir or gtk4_user_dir(), "gtk.css"))
-    return read_accent_id(text) if text else DEFAULT_ACCENT
-
-
-# --- "Mai multă ciorbă": switches bound to the settings of the Bors shell extension -------------
-BORS_SCHEMA = "org.gnome.shell.extensions.bors"
-BORS_SCHEMA_DIR = "/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas"
-
-
-def bors_settings():
-    """Gio.Settings of the extension, or None when it is not installed (the section then stays hidden)."""
-    directory = os.environ.get("CIORBA_BORS_SCHEMA_DIR") or BORS_SCHEMA_DIR
-    default = Gio.SettingsSchemaSource.get_default()
-    schema = None
-    try:
-        schema = Gio.SettingsSchemaSource.new_from_directory(directory, default, False).lookup(BORS_SCHEMA, False)
-    except GLib.Error:
-        pass
-    if schema is None and default is not None:  # installed system-wide some day
-        schema = default.lookup(BORS_SCHEMA, True)
-    return Gio.Settings.new_full(schema, None, None) if schema is not None else None
-
-
-def minutes_ro(n):
-    """Romanian plural of 'minute': 1 minut, 2-19 minute, 20+ de minute."""
-    if n == 1:
-        return "1 minut"
-    return f"{n} minute" if 0 < n % 100 < 20 else f"{n} de minute"
+GUSTURI_DESKTOP = "os.ciorba.Gusturi.desktop"
+OPTIONAL_DESKTOPS = (BACKUP_DESKTOP, GUSTURI_DESKTOP)  # shortcut rows that disappear when the app is not installed
 
 
 def is_live():
@@ -199,38 +47,6 @@ def is_live():
             return "boot=casper" in f.read().split()
     except OSError:
         return False
-
-
-def interface_settings():
-    src = Gio.SettingsSchemaSource.get_default()
-    if src is None or src.lookup("org.gnome.desktop.interface", True) is None:
-        return None
-    return Gio.Settings.new("org.gnome.desktop.interface")
-
-
-def desktop_info(desktop_id):
-    """Gio.DesktopAppInfo or None (PyGObject raises TypeError when the .desktop file does not exist)."""
-    try:
-        return Gio.DesktopAppInfo.new(desktop_id)
-    except TypeError:
-        return None
-
-
-def launch_desktop(desktop_id, fallback_cmd=None):
-    info = desktop_info(desktop_id)
-    if info is not None:
-        try:
-            info.launch([], None)
-            return True
-        except GLib.Error:
-            pass
-    if fallback_cmd:
-        try:
-            subprocess.Popen(fallback_cmd, start_new_session=True)
-            return True
-        except OSError:
-            pass
-    return False
 
 
 class WelcomeWindow(Adw.ApplicationWindow):
@@ -285,7 +101,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
         hero.append(title)
-        sub = Gtk.Label(label="Bors Desktop · versiunea 0.4 „Cimbru”")
+        sub = Gtk.Label(label="Bors Desktop · versiunea 0.5 „Sare”")
         sub.add_css_class("section-sub")
         hero.append(sub)
         col.append(hero)
@@ -317,47 +133,24 @@ class WelcomeWindow(Adw.ApplicationWindow):
             card.append(row)
             col.append(card)
 
-        # --- look picker -------------------------------------------------------
+        # --- look picker (shared with Gusturi; here only the two looks, the day/night switch is below) ---
         if self.settings is not None and os.path.isdir(PREVIEW_DIR):
-            col.append(self._section("Alege-ți zeama", "Întunecat sau luminos: fundalul și tema se potrivesc singure. "
-                                                       "Oala (terminalul) rămâne întunecată în ambele, ca să se vadă bine."))
-            picks = Gtk.Box(spacing=14, homogeneous=True)
-            dark_now = self.settings.get_string("color-scheme") == "prefer-dark"
-            group = None
-            for name, desc, scheme, theme, preview in LOOKS:
-                btn = Gtk.ToggleButton()
-                btn.add_css_class("wallpaper-choice")
-                inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-                pic = Gtk.Picture.new_for_filename(os.path.join(PREVIEW_DIR, preview))
-                pic.set_content_fit(Gtk.ContentFit.COVER)
-                pic.set_size_request(-1, 120)
-                pic.set_can_shrink(True)
-                inner.append(pic)
-                lab = Gtk.Label(label=name)
-                lab.add_css_class("heading")
-                inner.append(lab)
-                d = Gtk.Label(label=desc)
-                d.add_css_class("section-sub")
-                inner.append(d)
-                btn.set_child(inner)
-                if group is None:
-                    group = btn
-                else:
-                    btn.set_group(group)
-                btn.set_active((scheme == "prefer-dark") == dark_now)
-                btn.connect("toggled", self._look_toggled, scheme, theme)
-                picks.append(btn)
-            col.append(picks)
+            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul și tema se potrivesc singure. "
+                                                        "Oala (terminalul) rămâne întunecată în ambele, ca să se vadă bine."))
+            col.append(LookPicker(self.settings, PREVIEW_DIR))
 
         # --- accent colour -------------------------------------------------------
-        col.append(self._accent_section())
+        col.append(section_header("Condimentul tău", "Culoarea butoanelor și a selecției în aplicațiile Bors Desktop."))
+        self._bors = bors_settings()
+        col.append(AccentPicker(self.toasts, self._bors))
 
         # --- shortcuts ---------------------------------------------------------
-        col.append(self._section("Începe de aici", "Aplicațiile de bază, cu nume de bucătărie."))
+        col.append(section_header("Începe de aici", "Aplicațiile de bază, cu nume de bucătărie."))
         shortcuts = Adw.PreferencesGroup()
         for label, sub_, icon, desktop in [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
-            ("Condimente", "Setări: rețea, ecran, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
+            ("Gusturi", "Aspect, culoare, fundal și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
+            ("Setări de sistem", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
             ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Murături", "Copii de rezervă ale fișierelor tale", ("org.gnome.DejaDup", "drive-harddisk-symbolic"), BACKUP_DESKTOP),
             ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),
@@ -378,9 +171,12 @@ class WelcomeWindow(Adw.ApplicationWindow):
         col.append(shortcuts)
 
         # --- the shell extension's switches (hidden when the extension is not installed) ----------
-        more = self._more_section()
+        more = more_switches_group(self._bors)
         if more is not None:
-            col.append(more)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+            box.append(section_header("Mai multă ciorbă", "Mici obiceiuri ale Bors Desktop. Le pornești și le oprești oricând."))
+            box.append(more)
+            col.append(box)
 
         # --- show at login (installed system only) ----------------------------------
         if not live:
@@ -414,117 +210,6 @@ class WelcomeWindow(Adw.ApplicationWindow):
         return GLib.SOURCE_REMOVE
 
     @staticmethod
-    def _section(title, sub):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        t = Gtk.Label(label=title, xalign=0)
-        t.add_css_class("section-title")
-        box.append(t)
-        s = Gtk.Label(label=sub, xalign=0, wrap=True)
-        s.add_css_class("section-sub")
-        box.append(s)
-        return box
-
-    # --- accent colour ("Condimentul tău") ------------------------------------------------------
-    def _accent_section(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.append(self._section("Condimentul tău", "Culoarea butoanelor și a selecției în aplicațiile Bors Desktop."))
-        row = Gtk.Box(spacing=20, halign=Gtk.Align.START)
-        current = self._saved_accent = read_accent()
-        self._accent_reverting = False
-        self._accent_buttons = {}
-        group = None
-        for accent_id, name, *_rest in ACCENTS:
-            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER)
-            btn = Gtk.ToggleButton(halign=Gtk.Align.CENTER, tooltip_text=name)
-            btn.add_css_class("accent-swatch")
-            btn.add_css_class(f"swatch-{accent_id}")
-            btn.set_child(Gtk.Image.new_from_icon_name("object-select-symbolic"))
-            btn.update_property([Gtk.AccessibleProperty.LABEL], [f"Condiment: {name}"])
-            if group is None:
-                group = btn
-            else:
-                btn.set_group(group)
-            btn.set_active(accent_id == current)
-            btn.connect("toggled", self._accent_toggled, accent_id)
-            self._accent_buttons[accent_id] = btn
-            cell.append(btn)
-            cell.append(Gtk.Label(label=name, css_classes=["caption"]))
-            row.append(cell)
-        box.append(row)
-        # Honest about the limits: the shell theme and GTK3 themes are not recoloured.
-        note = Gtk.Label(label="Se schimbă aici, imediat, și în aplicațiile pe care le deschizi de acum. Cele deja deschise "
-                               "o iau după ce le închizi și le pornești din nou. Bara de sus, dock-ul și aplicațiile mai vechi "
-                               "(GTK3) rămân roșii-tomată.", xalign=0, wrap=True, css_classes=["caption", "section-sub"])
-        box.append(note)
-        self._runtime_accent = None
-        self._accent_provider = Gtk.CssProvider()
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self._accent_provider,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
-        Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._refresh_accent_provider())
-        return box
-
-    def _refresh_accent_provider(self):
-        if self._runtime_accent is None:
-            return  # nothing chosen in this window: GTK already loaded the user's files at startup
-        css = accent_css(self._runtime_accent, Adw.StyleManager.get_default().get_dark())
-        if hasattr(self._accent_provider, "load_from_string"):
-            self._accent_provider.load_from_string(css)
-        else:
-            self._accent_provider.load_from_data(css.encode())
-
-    def _accent_toggled(self, btn, accent_id):
-        if not btn.get_active() or self._accent_reverting:
-            return
-        try:
-            write_accent(accent_id)
-        except OSError:
-            self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea. Verifică dacă îți poți scrie în folderul personal."))
-            self._accent_reverting = True  # put the check mark back on the colour that is really saved
-            self._accent_buttons[self._saved_accent].set_active(True)
-            self._accent_reverting = False
-            return
-        self._saved_accent = accent_id
-        self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
-        self._refresh_accent_provider()
-
-    # --- "Mai multă ciorbă": switches for the Bors shell extension ----------------------------------
-    def _more_section(self):
-        bors = bors_settings()
-        if bors is None:
-            return None
-        schema = bors.props.settings_schema
-        rows = [
-            ("soup-events-enabled", "Întâmplări din oală", "Avertizări despre disc plin și baterie slabă"),
-            ("break-reminder-enabled", "Pauza de ciorbă", "O pauză la fiecare ~{minutes} de lucru"),
-            ("auto-theme-enabled", "Zi și noapte", "Tema se schimbă singură seara și dimineața"),
-        ]
-        group = Adw.PreferencesGroup()
-        added = 0
-        for key, title, sub_ in rows:
-            if not schema.has_key(key):
-                continue
-            if "{minutes}" in sub_:
-                n = bors.get_uint("break-minutes") if schema.has_key("break-minutes") else 50
-                sub_ = sub_.format(minutes=minutes_ro(n))
-            row = Adw.SwitchRow(title=title, subtitle=sub_)
-            bors.bind(key, row, "active", Gio.SettingsBindFlags.DEFAULT)
-            group.add(row)
-            added += 1
-        if not added:
-            return None
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.append(self._section("Mai multă ciorbă", "Mici obiceiuri ale Bors Desktop. Le pornești și le oprești oricând."))
-        box.append(group)
-        self._bors = bors  # keep the settings object alive for the bindings
-        return box
-
-    def _look_toggled(self, btn, scheme, theme):
-        if not btn.get_active() or self.settings is None:
-            return
-        self.settings.set_string("gtk-theme", theme)
-        self.settings.set_string("color-scheme", scheme)
-
-    @staticmethod
     def _show_toggled(row, _pspec):
         try:
             if row.get_active():
@@ -548,16 +233,7 @@ class WelcomeApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        prov = Gtk.CssProvider()
-        try:
-            prov.load_from_path(UI_CSS)
-            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
-                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        except GLib.Error:
-            pass
-        extra = os.environ.get("CIORBA_ICON_PATH")
-        if extra:
-            Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(extra)
+        look.load_app_css(UI_CSS)
 
     def do_activate(self):
         live = is_live()

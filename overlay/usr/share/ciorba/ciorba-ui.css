@@ -1,4 +1,4 @@
-/* Shared look of the CiorbaOS apps (Ciorba Store, Ciorba Welcome).
+/* Shared look of the CiorbaOS apps (Ciorba Store, Ciorba Welcome, Gusturi).
  * Built on libadwaita named colours, so it follows light/dark automatically.
  * Palette: tomato #E2552B, paprika #B8321E, broth #2B1810, cream #FFF4DE, parsley #5B9A3C */
 
@@ -125,3 +125,6 @@ button.swatch-tomato  { background-color: #E2552B; color: #FFFFFF; }
 button.swatch-parsley { background-color: #5B9A3C; color: #2B1810; }
 button.swatch-lemon   { background-color: #F2C14E; color: #2B1810; }
 button.swatch-beet    { background-color: #A8366E; color: #FFFFFF; }
+
+/* ---- Gusturi ("Automat (zi/noapte)" card: a sun and a moon over the two halves of the preview) ----- */
+.look-badge { margin: 8px; padding: 5px; border-radius: 99px; background-color: alpha(#2B1810, 0.62); color: #FFF4DE; -gtk-icon-size: 14px; }

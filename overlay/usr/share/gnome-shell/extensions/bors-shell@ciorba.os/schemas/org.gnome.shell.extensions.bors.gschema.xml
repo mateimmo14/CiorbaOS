@@ -38,5 +38,10 @@
       <summary>Hour when the night look starts</summary>
       <description>Local hour (0-23) at which the dark look is applied.</description>
     </key>
+    <key name="accent-color" type="s">
+      <default>'#E2552B'</default>
+      <summary>Accent colour (#rrggbb)</summary>
+      <description>The accent colour picked in Bun venit / Gusturi, as #rrggbb. The extension uses it for the running-app dots of the dock. Invalid values fall back to tomato.</description>
+    </key>
   </schema>
 </schemalist>

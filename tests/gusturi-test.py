@@ -1,0 +1,603 @@
+#!/usr/bin/python3.12
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Checks for Gusturi (ciorba-gusturi), the shared module ciorba_look.py and their packaging.
+
+Pure logic first, then a scripted run of the real windows (Gusturi and Bun venit) under a virtual display with
+an in-memory gsettings backend, so nothing ever touches the real dconf or ~/.config.
+
+  xvfb-run -a /usr/bin/python3.12 -I tests/gusturi-test.py
+
+Optional environment:
+  CIORBA_TEST_SCHEMAS=/dir/with/*.gschema.xml   real GNOME schemas (desktop, dash-to-dock, ...); without it the
+                                                test compiles small stand-ins with the same key names and types
+  CIORBA_TEST_PREVIEWS=/dir                     Welcome's previews/ (ciorba-de-seara.jpg, smantana.jpg) for screenshots
+  CIORBA_TEST_SHOTS=/dir                        write screenshots of the pages (dark + light + narrow) there
+"""
+import glob
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIB = os.path.join(ROOT, "overlay/usr/lib/ciorba")
+BIN = os.path.join(ROOT, "overlay/usr/bin")
+BORS_SCHEMAS = os.path.join(ROOT, "overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas")
+REDUCED = "--reduced" in sys.argv  # child run: no dock/touchpad/colour/extension schemas at all
+SHOTS = "--shots" in sys.argv  # child run: only the screenshots, in a process whose settings were never touched
+
+# ---- environment: set up BEFORE gi is imported so no real settings or files are ever touched --------------
+TMP = tempfile.mkdtemp(prefix="gusturi-test-")
+SCHEMA_DIR = os.path.join(TMP, "schemas")
+os.makedirs(SCHEMA_DIR)
+HOME_CFG = os.path.join(TMP, "gtk-4.0")
+WALLS = os.path.join(TMP, "walls")
+os.makedirs(WALLS)
+os.environ.update({
+    "GSETTINGS_BACKEND": "memory",
+    "GSETTINGS_SCHEMA_DIR": SCHEMA_DIR,
+    "CIORBA_LIB_DIR": LIB,
+    "CIORBA_UI_CSS": os.path.join(ROOT, "overlay/usr/share/ciorba/ciorba-ui.css"),
+    "CIORBA_GTK4_CONFIG_DIR": HOME_CFG,
+    "CIORBA_SKEL_GTK4_DIR": os.path.join(ROOT, "overlay/etc/skel/.config/gtk-4.0"),
+    "CIORBA_BORS_SCHEMA_DIR": os.path.join(TMP, "no-extension-dir"),  # the default schema source is used instead
+    "CIORBA_WALLPAPER_DIR": WALLS,
+    "CIORBA_STATE_DIR": os.path.join(TMP, "state"),
+    "GSK_RENDERER": "cairo",
+    "GDK_BACKEND": "x11",
+    "XDG_CONFIG_HOME": os.path.join(TMP, "config"),
+    "XDG_DATA_HOME": os.path.join(TMP, "data"),
+})
+if os.environ.get("CIORBA_TEST_PREVIEWS"):
+    os.environ["CIORBA_PREVIEW_DIR"] = os.environ["CIORBA_TEST_PREVIEWS"]
+else:
+    os.environ["CIORBA_PREVIEW_DIR"] = os.path.join(TMP, "previews")  # missing: pictures stay blank
+os.environ["PATH"] = os.path.join(TMP, "bin") + os.pathsep + os.environ.get("PATH", "")
+
+
+def _stub(schema_id, path, keys, enums=""):
+    body = "".join(keys)
+    return (f'<schemalist>{enums}<schema id="{schema_id}" path="{path}">{body}</schema></schemalist>')
+
+
+def _key(name, typ, default, extra=""):
+    return f'<key name="{name}" type="{typ}"><default>{default}</default>{extra}<summary>x</summary></key>'
+
+
+def write_stub_schemas(directory, with_desktop_extras=True):
+    """Small stand-ins for the GNOME schemas (same key names and types as the real ones)."""
+    files = {
+        "org.gnome.desktop.interface.gschema.xml": _stub(
+            "org.gnome.desktop.interface", "/org/gnome/desktop/interface/", [
+                _key("color-scheme", "s", "'default'"), _key("gtk-theme", "s", "'Yaru'"), _key("icon-theme", "s", "'Yaru'"),
+                _key("clock-show-weekday", "b", "false"), _key("show-battery-percentage", "b", "false"),
+                _key("enable-hot-corners", "b", "true")]),
+        "org.gnome.desktop.background.gschema.xml": _stub(
+            "org.gnome.desktop.background", "/org/gnome/desktop/background/", [
+                _key("picture-uri", "s", "'file:///usr/share/backgrounds/warty-final-ubuntu.png'"),
+                _key("picture-uri-dark", "s", "'file:///usr/share/backgrounds/warty-final-ubuntu.png'"),
+                _key("picture-options", "s", "'zoom'")]),
+    }
+    if with_desktop_extras:
+        enums = ('<enum id="org.gnome.shell.extensions.dash-to-dock.position"><value value="0" nick="TOP"/>'
+                 '<value value="1" nick="RIGHT"/><value value="2" nick="BOTTOM"/><value value="3" nick="LEFT"/></enum>')
+        files["org.gnome.shell.extensions.dash-to-dock.gschema.xml"] = _stub(
+            "org.gnome.shell.extensions.dash-to-dock", "/org/gnome/shell/extensions/dash-to-dock/", [
+                '<key name="dock-position" enum="org.gnome.shell.extensions.dash-to-dock.position"><default>\'BOTTOM\'</default></key>',
+                _key("dash-max-icon-size", "i", "48"), _key("intellihide", "b", "true"),
+                _key("extend-height", "b", "false"), _key("show-trash", "b", "true")], enums)
+        files["org.gnome.desktop.peripherals.gschema.xml"] = _stub(
+            "org.gnome.desktop.peripherals.touchpad", "/org/gnome/desktop/peripherals/touchpad/", [_key("tap-to-click", "b", "false")])
+        files["org.gnome.settings-daemon.plugins.color.gschema.xml"] = _stub(
+            "org.gnome.settings-daemon.plugins.color", "/org/gnome/settings-daemon/plugins/color/", [_key("night-light-enabled", "b", "false")])
+        shutil.copy(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"), directory)
+    for name, xml in files.items():
+        with open(os.path.join(directory, name), "w", encoding="utf-8") as f:
+            f.write(xml)
+
+
+real = os.environ.get("CIORBA_TEST_SCHEMAS")
+if real and not REDUCED:
+    for f in glob.glob(os.path.join(real, "*.xml")):
+        shutil.copy(f, SCHEMA_DIR)
+    shutil.copy(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"), SCHEMA_DIR)
+else:
+    write_stub_schemas(SCHEMA_DIR, with_desktop_extras=not REDUCED)
+subprocess.run(["glib-compile-schemas", SCHEMA_DIR], check=True)
+
+os.makedirs(os.path.join(TMP, "bin"))
+FAKE_MARK = os.path.join(TMP, "control-center-started")
+fake = os.path.join(TMP, "bin", "gnome-control-center")
+with open(fake, "w", encoding="utf-8") as f:
+    f.write(f"#!/bin/sh\ntouch '{FAKE_MARK}'\n")
+os.chmod(fake, os.stat(fake).st_mode | stat.S_IXUSR)
+
+sys.path.insert(0, LIB)
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+import ciorba_look as look  # noqa: E402
+
+
+def load_script(name):
+    path = os.path.join(BIN, name)
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), path)
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+gusturi = load_script("ciorba-gusturi")
+welcome = load_script("ciorba-welcome")
+
+TESTS = []
+
+
+def test(fn):
+    TESTS.append(fn)
+    return fn
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def pump(ms=60):
+    ctx = GLib.MainContext.default()
+    end = time.monotonic() + ms / 1000
+    while time.monotonic() < end:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.004)
+
+
+def make_jpeg(path, rgb):
+    pix = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 64, 36)
+    pix.fill(rgb)
+    pix.savev(path, "jpeg", [], [])
+
+
+make_jpeg(os.path.join(WALLS, "ciorba-de-seara.jpg"), 0x2B1810FF)
+make_jpeg(os.path.join(WALLS, "smantana.jpg"), 0xFFF4DEFF)
+OWN_PICTURE = os.path.join(TMP, "my picture.jpg")
+make_jpeg(OWN_PICTURE, 0x5B9A3CFF)
+
+def bors():
+    return look.bors_settings()
+
+
+def iface():
+    return look.interface_settings()
+
+
+def descendants(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
+def find_rows(widget, title):
+    return [w for w in descendants(widget) if isinstance(w, Adw.PreferencesRow) and w.get_title() == title]
+
+
+# ------------------------------------------------------------------------------------------------------------
+# pure logic and packaging (nothing here needs the dock/extension schemas)
+# ------------------------------------------------------------------------------------------------------------
+@test
+def module_is_shared_and_welcome_has_no_copy():
+    src = read(os.path.join(BIN, "ciorba-welcome"))
+    assert "import ciorba_look" in src and "def write_accent" not in src and "def bors_settings" not in src
+    gsrc = read(os.path.join(BIN, "ciorba-gusturi"))
+    assert "import ciorba_look as look" in gsrc and "CIORBA_LIB_DIR" in gsrc and "/usr/lib/ciorba" in gsrc
+    assert os.access(os.path.join(BIN, "ciorba-gusturi"), os.X_OK)
+
+
+@test
+def romanian_text_has_no_cedilla():
+    for path in (os.path.join(BIN, "ciorba-gusturi"), os.path.join(LIB, "ciorba_look.py"),
+                 os.path.join(ROOT, "overlay/usr/share/applications/os.ciorba.Gusturi.desktop")):
+        text = read(path)
+        for bad in "şŞţŢ":
+            assert bad not in text, (path, bad)
+
+
+@test
+def desktop_file_and_launcher_wiring():
+    desktop = os.path.join(ROOT, "overlay/usr/share/applications/os.ciorba.Gusturi.desktop")
+    text = read(desktop)
+    for want in ("Name=Gusturi", "GenericName=Aspect și setări rapide", "Exec=ciorba-gusturi", "Icon=os.ciorba.Gusturi",
+                 "StartupWMClass=os.ciorba.Gusturi"):
+        assert want in text, want
+    keywords = [l for l in text.splitlines() if l.startswith("Keywords=")][0]
+    for k in ("temă", "tema", "aspect", "culoare", "accent", "fundal", "dock", "bară", "întunecat", "luminos", "dark", "light",
+              "theme", "appearance", "settings"):
+        assert f"{k};" in keywords, k
+    if shutil.which("desktop-file-validate"):
+        r = subprocess.run(["desktop-file-validate", desktop], capture_output=True, text=True)
+        assert r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr
+    favs = [l for l in read(os.path.join(ROOT, "overlay/usr/share/glib-2.0/schemas/90_ciorba.gschema.override")).splitlines()
+            if l.startswith("favorite-apps=")][0]
+    assert "'org.gnome.Settings.desktop', 'os.ciorba.Gusturi.desktop'" in favs, favs
+    rename = read(os.path.join(ROOT, "overlay/usr/lib/ciorba/rename-apps.py"))
+    row = [l for l in rename.splitlines() if '"org.gnome.Settings.desktop"' in l][0]
+    assert '("Setări de sistem", "Setări"' in row and "Condimente" not in row, row
+    sys.path.insert(0, os.path.join(ROOT, "artwork"))
+    import appicons
+    assert "os.ciorba.Gusturi" in appicons.APP_ICONS and appicons.APP_ICONS["os.ciorba.Gusturi"]().startswith("<svg")
+
+
+@test
+def settings_helpers_tolerate_missing_schemas():
+    assert look.schema_settings("org.example.NoSuchSchema") is None
+    assert look.has_key(None, "x") is False
+    assert gusturi.switch_row(None, "x", "t") is None and gusturi.spin_row(None, "x", "t", None, 0, 1) is None
+    assert gusturi.combo_row_enum(None, "x", "t", None, [("A", "a")]) is None
+    assert look.set_bors_accent(None, "parsley") is False
+    look.apply_look(None, "prefer-dark", "Ciorba-dark")  # must not raise
+    assert look.set_wallpaper(None, "/x.jpg") is False and look.current_wallpaper_path(None, True) is None
+
+
+@test
+def apply_look_writes_the_welcome_values():
+    s = iface()
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    assert (s.get_string("color-scheme"), s.get_string("gtk-theme"), s.get_string("icon-theme")) == ("prefer-dark", "Ciorba-dark", "Ciorba")
+    look.apply_look(s, "prefer-light", "Ciorba")
+    assert (s.get_string("color-scheme"), s.get_string("gtk-theme"), s.get_string("icon-theme")) == ("prefer-light", "Ciorba", "Ciorba")
+    assert [(l[2], l[3]) for l in look.LOOKS] == [("prefer-dark", "Ciorba-dark"), ("prefer-light", "Ciorba")]
+
+
+@test
+def wallpaper_helpers():
+    shown = look.wallpapers()
+    assert [t for t, _p, _n in shown] == ["Ciorbă de Seară", "Smântână"], shown
+    bg = look.background_settings()
+    assert look.set_wallpaper(bg, OWN_PICTURE)
+    uri = Gio.File.new_for_path(OWN_PICTURE).get_uri()
+    assert "%20" in uri and bg.get_string("picture-uri") == uri and bg.get_string("picture-uri-dark") == uri
+    assert look.current_wallpaper_path(bg, True) == OWN_PICTURE and look.current_wallpaper_path(bg, False) == OWN_PICTURE
+    bg.set_string("picture-uri-dark", "")
+    assert look.current_wallpaper_path(bg, True) is None
+
+
+@test
+def bors_accent_key_only_when_present():
+    b = bors()
+    assert b is not None
+    if look.has_key(b, "accent-color"):  # the extension agent's key
+        assert look.set_bors_accent(b, "parsley") and b.get_string("accent-color") == "#5b9a3c"
+        assert look.set_bors_accent(b, "nope") is False
+    else:  # key not in the schema yet: skipped silently
+        assert look.set_bors_accent(b, "parsley") is False
+
+
+@test
+def accent_key_with_a_schema_that_has_it():
+    """The extension schema gains `accent-color` (string, #rrggbb): prove the writer against such a schema."""
+    d = tempfile.mkdtemp(dir=TMP)
+    xml = read(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"))
+    if 'name="accent-color"' not in xml:
+        xml = xml.replace("</schema>", '<key name="accent-color" type="s"><default>\'#e2552b\'</default>'
+                                         '<summary>a</summary></key></schema>')
+    open(os.path.join(d, "org.gnome.shell.extensions.bors.gschema.xml"), "w", encoding="utf-8").write(xml)
+    subprocess.run(["glib-compile-schemas", d], check=True)
+    old = os.environ["CIORBA_BORS_SCHEMA_DIR"]
+    os.environ["CIORBA_BORS_SCHEMA_DIR"] = d
+    try:
+        s = look.bors_settings()
+        for accent_id, _n, bg, *_ in look.ACCENTS:
+            assert look.set_bors_accent(s, accent_id) and s.get_string("accent-color") == bg.lower()
+    finally:
+        os.environ["CIORBA_BORS_SCHEMA_DIR"] = old
+
+
+# ------------------------------------------------------------------------------------------------------------
+# windows
+# ------------------------------------------------------------------------------------------------------------
+def gusturi_window(page=None, width=None):
+    app = gusturi.GusturiApp(page)
+    app.register(None)
+    app.do_startup()
+    win = gusturi.GusturiWindow(app, page)
+    if width:
+        win.set_default_size(width, 640)
+    win.present()
+    pump(150)
+    return app, win
+
+
+@test
+def look_cards_apply_and_follow():
+    app, win = gusturi_window()
+    s, b = iface(), bors()
+    picker = [w for w in descendants(win) if isinstance(w, look.LookPicker)][0]
+    assert sorted(picker.buttons) == ["auto", "dark", "light"], sorted(picker.buttons)
+    picker.buttons["light"].set_active(True)
+    assert (s.get_string("color-scheme"), s.get_string("gtk-theme"), s.get_string("icon-theme")) == ("prefer-light", "Ciorba", "Ciorba")
+    assert b.get_boolean("auto-theme-enabled") is False
+    picker.buttons["dark"].set_active(True)
+    assert (s.get_string("color-scheme"), s.get_string("gtk-theme")) == ("prefer-dark", "Ciorba-dark")
+    # "Automat": only the extension switch; the two interface keys are left to the extension
+    picker.buttons["auto"].set_active(True)
+    assert b.get_boolean("auto-theme-enabled") is True and s.get_string("color-scheme") == "prefer-dark"
+    assert picker.current() == "auto"
+    # the extension (or Settings) changing things from outside moves the cards
+    b.set_boolean("auto-theme-enabled", False)
+    s.set_string("color-scheme", "prefer-light")
+    pump()
+    assert picker.buttons["light"].get_active() and picker.current() == "light"
+    s.set_string("color-scheme", "prefer-dark")
+    pump()
+    assert picker.buttons["dark"].get_active()
+    # the hour rows follow the switch and write the extension keys
+    hours = [g for g in descendants(win) if isinstance(g, Adw.PreferencesGroup) and g.get_title() == "Zi și noapte"][0]
+    assert hours.get_sensitive() is False
+    b.set_boolean("auto-theme-enabled", True)
+    pump()
+    assert hours.get_sensitive() is True and picker.buttons["auto"].get_active()
+    day = find_rows(hours, "Ziua începe la")[0]
+    night = find_rows(hours, "Seara începe la")[0]
+    day.set_value(8)
+    night.set_value(21)
+    assert (b.get_uint("day-starts-hour"), b.get_uint("night-starts-hour")) == (8, 21)
+    b.set_boolean("auto-theme-enabled", False)
+    win.close()
+
+
+@test
+def accent_swatches_write_files_and_bors_key():
+    app, win = gusturi_window("culoare")
+    picker = win.accent_picker
+    assert picker._saved_accent == "tomato"
+    picker._accent_buttons["parsley"].set_active(True)
+    assert look.read_accent(HOME_CFG) == "parsley"
+    assert "ciorba-accent: parsley" in read(os.path.join(HOME_CFG, "gtk-dark.css"))
+    if look.has_key(bors(), "accent-color"):
+        assert bors().get_string("accent-color") == "#5b9a3c"
+    assert "roșii-tomată" in picker.note.get_label()  # the honest limits stay in the text
+    picker._accent_buttons["tomato"].set_active(True)
+    assert look.read_accent(HOME_CFG) == "tomato"
+    win.close()
+
+
+@test
+def welcome_accent_picker_also_writes_the_key():
+    app = welcome.WelcomeApp(False)
+    app.register(None)
+    app.do_startup()
+    win = welcome.WelcomeWindow(app, False)
+    win.present()
+    pump(100)
+    picker = [w for w in descendants(win) if isinstance(w, look.AccentPicker)][0]
+    picker._accent_buttons["beet"].set_active(True)
+    assert look.read_accent(HOME_CFG) == "beet"
+    if look.has_key(bors(), "accent-color"):
+        assert bors().get_string("accent-color") == "#a8366e"
+    looks = [w for w in descendants(win) if isinstance(w, look.LookPicker)]
+    if os.path.isdir(look.PREVIEW_DIR):  # Bun venit only shows the look picker when the previews are installed
+        assert len(looks) == 1 and sorted(looks[0].buttons) == ["dark", "light"], "Bun venit keeps its two cards"
+    look.write_accent("tomato")
+    win.close()
+
+
+@test
+def wallpaper_cards_and_custom_picture():
+    app, win = gusturi_window("fundal")
+    bg = look.background_settings()
+    pick = win.wallpaper_picker
+    assert len(pick.buttons) == 2
+    second = os.path.join(WALLS, "smantana.jpg")
+    pick.buttons[second].set_active(True)
+    assert look.current_wallpaper_path(bg, False) == second and look.current_wallpaper_path(bg, True) == second
+    assert bg.get_string("picture-uri") == bg.get_string("picture-uri-dark") and bg.get_string("picture-uri").startswith("file:///")
+    first = os.path.join(WALLS, "ciorba-de-seara.jpg")
+    pick.buttons[first].set_active(True)
+    assert look.current_wallpaper_path(bg, True) == first
+    assert win.use_wallpaper(OWN_PICTURE) is True  # what the "Alege altă imagine…" dialog calls with the chosen file
+    assert look.current_wallpaper_path(bg, False) == OWN_PICTURE and look.current_wallpaper_path(bg, True) == OWN_PICTURE
+    assert not any(b.get_active() for b in pick.buttons.values()), "a picture of the user's own checks no card"
+    assert "my picture.jpg" in win.custom_row.get_subtitle()
+    assert win.use_wallpaper(None) is False
+    # changed from outside: the cards follow
+    bg.set_string("picture-uri", Gio.File.new_for_path(first).get_uri())
+    bg.set_string("picture-uri-dark", Gio.File.new_for_path(first).get_uri())
+    pump()
+    assert pick.buttons[first].get_active()
+    win.close()
+
+
+@test
+def dock_page_rows_write_keys():
+    app, win = gusturi_window("dock")
+    dock = look.schema_settings(gusturi.DOCK_SCHEMA)
+    assert dock is not None
+    pos = find_rows(win, "Poziția dock-ului")[0]
+    assert pos.get_selected() == 1, "BOTTOM is the default: 'Jos'"
+    pos.set_selected(0)
+    assert dock.get_string("dock-position") == "LEFT"
+    pos.set_selected(2)
+    assert dock.get_string("dock-position") == "RIGHT"
+    dock.set_string("dock-position", "BOTTOM")  # from outside
+    pump()
+    assert pos.get_selected() == 1
+    size = find_rows(win, "Mărimea pictogramelor")[0]
+    assert size.get_value() == 48
+    size.set_value(32)
+    assert dock.get_int("dash-max-icon-size") == 32
+    size.set_value(200)  # the spin row clamps to the range of the key
+    assert 16 <= dock.get_int("dash-max-icon-size") <= 64
+    for title, key, start in (("Ascunde automat dock-ul", "intellihide", True), ("Dock pe toată latura", "extend-height", False),
+                              ("Arată coșul de gunoi", "show-trash", True)):
+        row = find_rows(win, title)[0]
+        assert row.get_active() is start and dock.get_boolean(key) is start
+        row.set_active(not start)
+        assert dock.get_boolean(key) is (not start), key
+    for title, schema, key in (("Ziua săptămânii în ceas", "org.gnome.desktop.interface", "clock-show-weekday"),
+                               ("Procentul bateriei", "org.gnome.desktop.interface", "show-battery-percentage"),
+                               ("Atingere pentru click", "org.gnome.desktop.peripherals.touchpad", "tap-to-click"),
+                               ("Lumină de noapte", "org.gnome.settings-daemon.plugins.color", "night-light-enabled"),
+                               ("Colțul activ", "org.gnome.desktop.interface", "enable-hot-corners")):
+        row = find_rows(win, title)[0]
+        s = Gio.Settings.new(schema)
+        before = s.get_boolean(key)
+        assert row.get_active() is before, title
+        row.set_active(not before)
+        assert s.get_boolean(key) is (not before), title
+    win.close()
+
+
+@test
+def habits_page_binds_the_extension_keys():
+    app, win = gusturi_window("obiceiuri")
+    b = bors()
+    for title, key in (("Întâmplări din oală", "soup-events-enabled"), ("Pauza de ciorbă", "break-reminder-enabled"),
+                       ("Zi și noapte", "auto-theme-enabled")):
+        row = find_rows(win, title)[0]
+        row.set_active(not b.get_boolean(key))
+        assert row.get_active() == b.get_boolean(key), key
+    mins = find_rows(win, "Între pauze")[0]
+    mins.set_value(35)
+    assert b.get_uint("break-minutes") == 35
+    b.set_boolean("auto-theme-enabled", False)
+    win.close()
+
+
+@test
+def navigation_and_all_settings_row():
+    app, win = gusturi_window(width=900)
+    assert [p[0] for p in win.pages] == gusturi.PAGES, win.pages
+    assert win.split.get_collapsed() is False
+    for pid, title, _icon in win.pages:
+        win.show_page(pid)
+        assert win.stack.get_visible_child_name() == pid and win.content_page.get_title() == title
+    # a requested page opens first
+    win.close()
+    app2, win2 = gusturi_window("dock")
+    assert win2.stack.get_visible_child_name() == "dock"
+    # "Toate setările" launches GNOME Settings (here the fake gnome-control-center on PATH)
+    if os.path.exists(FAKE_MARK):
+        os.remove(FAKE_MARK)
+    win2.open_system_settings()
+    for _ in range(40):
+        if os.path.exists(FAKE_MARK):
+            break
+        pump(50)
+    assert os.path.exists(FAKE_MARK), "GNOME Settings was not launched"
+    win2.close()
+
+
+@test
+def narrow_window_collapses():
+    app, win = gusturi_window(width=380)
+    pump(200)
+    assert win.split.get_collapsed() is True, "at 380 px the sidebar and the page must not sit side by side"
+    win.close()
+
+
+# ------------------------------------------------------------------------------------------------------------
+# screenshots (optional)
+# ------------------------------------------------------------------------------------------------------------
+def save_shot(win, path):
+    w, h = win.get_width(), win.get_height()
+    snap = Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(win).snapshot(snap, w, h)
+    node = snap.to_node()
+    texture = win.get_native().get_renderer().render_texture(node, None)
+    texture.save_to_png(path)
+
+
+@test
+def screenshots():
+    out = os.environ.get("CIORBA_TEST_SHOTS")
+    if not out:
+        print("    (skipped: set CIORBA_TEST_SHOTS=/dir to write PNGs)")
+        return
+    os.makedirs(out, exist_ok=True)
+    if not SHOTS:  # the other tests changed settings and the accent: take the pictures in a fresh process
+        r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--shots"], capture_output=True, text=True, env=os.environ)
+        assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+        return
+    sm = Adw.StyleManager.get_default()
+    look.apply_look(iface(), "prefer-dark", "Ciorba-dark")
+    for scheme, tag in ((Adw.ColorScheme.FORCE_DARK, "dark"), (Adw.ColorScheme.FORCE_LIGHT, "light")):
+        sm.set_color_scheme(scheme)
+        for page in ("aspect", "culoare", "fundal", "dock", "obiceiuri"):
+            app, win = gusturi_window(page, width=800)
+            win.set_default_size(800, 620)
+            pump(500)
+            save_shot(win, os.path.join(out, f"gusturi-{page}-{tag}.png"))
+            win.close()
+    sm.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+    for page in ("aspect", "dock"):
+        app, win = gusturi_window(page, width=360)
+        win.set_default_size(360, 640)
+        pump(400)
+        save_shot(win, os.path.join(out, f"gusturi-{page}-narrow-sidebar.png"))
+        win.split.set_show_content(True)
+        pump(500)
+        save_shot(win, os.path.join(out, f"gusturi-{page}-narrow.png"))
+        win.close()
+    sm.set_color_scheme(Adw.ColorScheme.DEFAULT)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# a build without the dock / touchpad / extension schemas: those controls just do not appear
+# ------------------------------------------------------------------------------------------------------------
+@test
+def reduced_run_hides_missing_things():
+    if REDUCED:
+        app, win = gusturi_window()
+        ids = [p[0] for p in win.pages]
+        assert "obiceiuri" not in ids, ids  # no extension schema
+        assert "aspect" in ids and "culoare" in ids and "fundal" in ids, ids
+        picker = [w for w in descendants(win) if isinstance(w, look.LookPicker)][0]
+        assert sorted(picker.buttons) == ["dark", "light"], "no automatic card without the extension schema"
+        assert not find_rows(win, "Poziția dock-ului") and not find_rows(win, "Atingere pentru click")
+        assert find_rows(win, "Colțul activ") or "dock" in ids  # plain interface keys still there
+        assert "Dock-ul se colorează" not in win.accent_picker.note.get_label()
+        win.close()
+        return
+    r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--reduced"], capture_output=True, text=True, env=os.environ)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+
+
+def main():
+    only = [a for a in sys.argv[1:] if not a.startswith("--")]
+    failed = 0
+    ran = 0
+    for fn in TESTS:
+        if REDUCED and fn.__name__ != "reduced_run_hides_missing_things":
+            continue
+        if SHOTS and fn.__name__ != "screenshots":
+            continue
+        if only and fn.__name__ not in only:
+            continue
+        ran += 1
+        try:
+            fn()
+            print(f"ok    {fn.__name__}")
+        except Exception as exc:  # noqa: BLE001 - a test runner
+            import traceback
+            failed += 1
+            print(f"FAIL  {fn.__name__}: {type(exc).__name__}: {exc}")
+            traceback.print_exc()
+    print(f"{ran - failed}/{ran} passed")
+    shutil.rmtree(TMP, ignore_errors=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

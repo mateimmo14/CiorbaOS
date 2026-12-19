@@ -12,6 +12,8 @@
 //   * "soup events" (disk nearly full, battery nearly empty), the opt-in break reminder "Pauza de ciorbă" and an
 //     opt-in automatic day/night look; all three are switched in the Bors menu and stored in the
 //     org.gnome.shell.extensions.bors schema (soup-logic.js, break-logic.js, theme-logic.js hold the decisions),
+//   * keeps the look consistent: gtk-theme follows color-scheme (so GNOME Settings > Appearance works) and the
+//     Ubuntu dock changes colour with the look (look-logic.js),
 //   * makes shell animations ~20% faster (St slow-down-factor 0.8; windows,
 //     overview and menus are all eased in shell JS, so they follow it),
 //   * ships stylesheet.css, which gnome-shell loads automatically and which gives
@@ -36,6 +38,7 @@ import * as Updates from './update-logic.js';
 import * as Soup from './soup-logic.js';
 import * as Break from './break-logic.js';
 import * as Theme from './theme-logic.js';
+import * as Look from './look-logic.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -96,7 +99,8 @@ class BorsButton extends PanelMenu.Button {
         const entries = [
             ['Ciorba Store', 'os.ciorba.Store.desktop'],
             ['Bun venit', 'os.ciorba.Welcome.desktop'],
-            ['Condimente (Setări)', 'org.gnome.Settings.desktop'],
+            ['Gusturi (aspect și setări rapide)', 'os.ciorba.Gusturi.desktop'],
+            ['Setări de sistem', 'org.gnome.Settings.desktop'],
             ['Oala (Terminal)', 'kitty.desktop'],
         ];
         for (const [label, id] of entries) {
@@ -548,14 +552,156 @@ class BreakReminder {
     }
 }
 
+// ---- one look: gtk-theme follows color-scheme, the dock follows the look ----------------------------
+// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme and the dock colours. It runs
+// at start-up, after every (debounced) change of color-scheme / gtk-theme / icon-theme / accent-color, and when
+// AutoTheme has just flipped the look. It only writes values that differ, so its own writes settle on the
+// first pass (the changed:: signals they cause find nothing left to do). Decisions: look-logic.js.
+const LOOK_DEBOUNCE_MS = 300;
+const LOOK_NOTICE_DELAY_S = 4;           // the tray is not ready right at login
+
+class LookKeeper {
+    constructor(settings, board) {
+        this._settings = settings;           // org.gnome.shell.extensions.bors, may be null (accent = tomato)
+        this._board = board;
+        this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._dock = this._openDock();
+        this._writing = false;
+        this._noticed = false;               // the "Yaru colours" notification: once per session
+        this._timer = 0;
+        this._noticeTimer = 0;
+        this._ids = [];
+        for (const key of ['color-scheme', 'gtk-theme', 'icon-theme'])
+            this._ids.push([this._interface, this._interface.connect(`changed::${key}`, () => this._schedule())]);
+        if (settings)
+            this._ids.push([settings, settings.connect('changed::accent-color', () => this._schedule())]);
+        this.applyNow();                      // a profile that does not match the look is fixed at login
+    }
+
+    // The Ubuntu dock's settings, only if its schema is installed and has the keys we need.
+    _openDock() {
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(Look.DOCK_SCHEMA, true);
+            if (!schema)
+                return null;
+            const keys = Look.DOCK_KEYS.filter(k => schema.has_key(k));
+            if (keys.length === 0)
+                return null;
+            return {settings: new Gio.Settings({settings_schema: schema}), keys};
+        } catch (e) {
+            logError(e, 'bors-shell: dock settings not available');
+            return null;
+        }
+    }
+
+    _schedule() {
+        if (this._writing || !this._interface)
+            return;
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, LOOK_DEBOUNCE_MS, () => {
+            this._timer = 0;
+            this.applyNow();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    applyNow() {
+        if (!this._interface)
+            return;
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+        try {
+            const step = Look.lookStep({
+                colorScheme: this._interface.get_string('color-scheme'),
+                gtkTheme: this._interface.get_string('gtk-theme'),
+                iconTheme: this._interface.get_string('icon-theme'),
+            });
+            this._writing = true;
+            try {
+                for (const [key, value] of Object.entries(step.writes))
+                    this._interface.set_string(key, value);
+                this._applyDock(step.look);
+            } finally {
+                this._writing = false;
+            }
+            if (step.yaruRevert)
+                this._notifyYaru();
+        } catch (e) {
+            this._writing = false;
+            logError(e, 'bors-shell: could not apply the look');
+        }
+    }
+
+    _applyDock(look) {
+        if (!this._dock)
+            return;
+        const {settings, keys} = this._dock;
+        const current = {};
+        for (const key of keys) {
+            const want = Look.dockTable(look, Look.DEFAULT_ACCENT)[key];
+            if (typeof want === 'boolean')
+                current[key] = settings.get_boolean(key);
+            else if (typeof want === 'number')
+                current[key] = settings.get_double(key);
+            else
+                current[key] = settings.get_string(key);
+        }
+        const accent = this._settings?.get_string('accent-color');
+        for (const [key, value] of Object.entries(Look.dockWrites(look, accent, current))) {
+            if (typeof value === 'boolean')
+                settings.set_boolean(key, value);
+            else if (typeof value === 'number')
+                settings.set_double(key, value);
+            else
+                settings.set_string(key, value);
+        }
+    }
+
+    _notifyYaru() {
+        if (this._noticed || !this._board)
+            return;
+        this._noticed = true;
+        this._noticeTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, LOOK_NOTICE_DELAY_S, () => {
+            this._noticeTimer = 0;
+            try {
+                this._board.post('look', 'Aspect', 'preferences-desktop-appearance-symbolic',
+                    Look.YARU_NOTICE.title, Look.YARU_NOTICE.body);
+            } catch (e) {
+                logError(e, 'bors-shell: look notification failed');
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    destroy() {
+        for (const id of ['_timer', '_noticeTimer']) {
+            if (this[id]) {
+                GLib.source_remove(this[id]);
+                this[id] = 0;
+            }
+        }
+        for (const [obj, id] of this._ids)
+            obj.disconnect(id);
+        this._ids = [];
+        this._interface = null;
+        this._dock = null;
+        this._settings = null;
+        this._board = null;
+    }
+}
+
 // ---- automatic day/night look ---------------------------------------------------------------
 // Writes org.gnome.desktop.interface only at the moment the period flips (and once after enable / after the
 // settings changed), so a look picked by hand stays until the next flip. Values: see theme-logic.js.
 const THEME_INTERVAL_S = 60;
 
 class AutoTheme {
-    constructor(settings) {
+    constructor(settings, look) {
         this._settings = settings;
+        this._look = look;                            // LookKeeper: the one place that settles gtk-theme and the dock
         this._lastPeriod = null;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._ids = [];
@@ -588,6 +734,8 @@ class AutoTheme {
             this._lastPeriod = step.period;
             for (const [key, value] of Object.entries(step.writes))
                 this._interface.set_string(key, value);
+            if (Object.keys(step.writes).length > 0)
+                this._look?.applyNow();               // dock colours follow the new look right away
         } catch (e) {
             logError(e, 'bors-shell: automatic day/night look failed');
         }
@@ -602,6 +750,7 @@ class AutoTheme {
             this._settings.disconnect(id);
         this._ids = [];
         this._interface = null;
+        this._look = null;
     }
 }
 
@@ -637,11 +786,18 @@ export default class BorsShellExtension extends Extension {
         this._gauge = new CiorbaGauge();
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
         this._updates = new UpdateNotifier();
+        this._board = new NoticeBoard();
+        // gtk-theme/icon-theme follow color-scheme and the dock follows the look (works without the bors schema too)
+        try {
+            this._look = new LookKeeper(this._settings, this._board);
+        } catch (e) {
+            logError(e, 'bors-shell: look keeper failed to start');
+            this._look = null;
+        }
         if (this._settings) {
-            this._board = new NoticeBoard();
             this._soup = new SoupEvents(this._settings, this._board);
             this._break = new BreakReminder(this._settings, this._board);
-            this._autoTheme = new AutoTheme(this._settings);
+            this._autoTheme = new AutoTheme(this._settings, this._look);
         }
     }
 
@@ -663,6 +819,8 @@ export default class BorsShellExtension extends Extension {
         this._break = null;
         this._soup?.destroy();
         this._soup = null;
+        this._look?.destroy();
+        this._look = null;
         this._board?.destroy();
         this._board = null;
         this._settings = null;
