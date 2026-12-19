@@ -204,8 +204,10 @@ function readTemperature() {
 
 const CiorbaGauge = GObject.registerClass(
 class CiorbaGauge extends PanelMenu.Button {
-    _init() {
+    _init(settings) {
         super._init(0.0, 'Temperatura ciorbei');
+        this._settings = settings;
+        this._bubbleTimer = 0;
         this._label = new St.Label({text: 'Ciorbă …', y_align: Clutter.ActorAlign.CENTER, style_class: 'bors-gauge'});
         this.add_child(this._label);
 
@@ -239,11 +241,18 @@ class CiorbaGauge extends PanelMenu.Button {
         });
         // Stop the timer whenever the actor goes away, not only when disable() calls destroy() on it.
         this.connect('destroy', () => {
+            this._stopBubbles();
             if (this._timer) {
                 GLib.source_remove(this._timer);
                 this._timer = 0;
             }
         });
+    }
+
+    _stopBubbles() {
+        if (this._bubbleTimer)
+            GLib.source_remove(this._bubbleTimer);
+        this._bubbleTimer = 0;
     }
 
     _tick() {
@@ -274,7 +283,23 @@ class CiorbaGauge extends PanelMenu.Button {
                 Main.notify('Ciorba', `${this._message}\n${Gauge.MEANING.hot}`);
             }
         }
-        this._label.text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
+        const text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
+        this._stopBubbles();
+        this._label.text = text;
+        const enabled = () => this._settings?.get_boolean('boiling-animation') && St.Settings.get().enable_animations;
+        if (next === 'hot' && enabled()) {
+            const frames = ['· °', '° o', 'o °', '° ·'];
+            let frame = 0;
+            this._bubbleTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 380, () => {
+                if (!enabled()) {
+                    this._label.text = text;
+                    this._bubbleTimer = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._label.text = text + '  ' + frames[frame++ % frames.length];
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
         this._details.label.text = `Procesor ${Math.round(cpu)}%` + (temp === null ? '' : ` · ${Math.round(temp)}°C`);
     }
 
@@ -334,7 +359,7 @@ class UpdateNotifier {
         });
         this._source = source;
         Main.messageTray.add(source);
-        const notification = new MessageTray.Notification({source, title, body});
+        const notification = new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')});
         notification.addAction('Deschide Ciorba Store', () => launchDesktopApp('os.ciorba.Store.desktop'));
         notification.connect('activated', () => launchDesktopApp('os.ciorba.Store.desktop'));
         source.addNotification(notification);
@@ -366,7 +391,7 @@ class NoticeBoard {
         });
         this._sources.set(key, source);
         Main.messageTray.add(source);
-        source.addNotification(new MessageTray.Notification({source, title, body}));
+        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')}));
     }
 
     destroy() {
@@ -795,7 +820,7 @@ export default class BorsShellExtension extends Extension {
                     Main.overview.hide();
             });
         }
-        this._gauge = new CiorbaGauge();
+        this._gauge = new CiorbaGauge(this._settings);
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
         this._updates = new UpdateNotifier();
         this._board = new NoticeBoard();

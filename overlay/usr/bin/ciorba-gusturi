@@ -266,7 +266,8 @@ class GusturiWindow(Adw.ApplicationWindow):
             title="Alege-ți zeama",
             description="Întunecat, luminos sau automat, după ora din zi. Se aplică imediat, fără repornire, "
                         "și Oala (terminalul) se potrivește și ea.")
-        picker_group.add(look.LookPicker(self.iface, look.PREVIEW_DIR, self.bors))
+        self.look_picker = look.LookPicker(self.iface, look.PREVIEW_DIR, self.bors)
+        picker_group.add(self.look_picker)
         hours = None
         if all(look.has_key(self.bors, k) for k in (look.BORS_AUTO_KEY, look.BORS_DAY_KEY, look.BORS_NIGHT_KEY)):
             hours = Adw.PreferencesGroup(title="Zi și noapte",
@@ -278,7 +279,35 @@ class GusturiWindow(Adw.ApplicationWindow):
             self.bors.bind(look.BORS_AUTO_KEY, hours, "sensitive", Gio.SettingsBindFlags.GET)
             self._keep.append(self.bors)
         preview = look.preview_group("Așa arată dock-ul și Oala în aspectul ales, cu condimentul tău.")
-        return self._page(picker_group, preview, hours)
+        recipes = Adw.PreferencesGroup(title="Rețete", description="Aplică imediat o combinație. Animațiile dezactivate rămân oprite.")
+        for title, subtitle, params in [
+            ("La munte", "Întunecat · iarnă · sfeclă · dock la stânga · mișcare lentă",
+             ("dark", "iarna", "beet", "LEFT", 0.8)),
+            ("La iarbă verde", "Luminos · primăvară · pătrunjel · dock jos · mișcare normală",
+             ("light", "primavara", "parsley", "BOTTOM", 1.0)),
+            ("Cu piper", "Întunecat · toamnă · roșie · dock la dreapta · mișcare rapidă",
+             ("dark", "toamna", "tomato", "RIGHT", 1.4)),
+        ]:
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+            row.add_suffix(Gtk.Image.new_from_icon_name("object-select-symbolic"))
+            row.connect("activated", self.apply_recipe, params)
+            recipes.add(row)
+        return self._page(picker_group, recipes, preview, hours)
+
+    def apply_recipe(self, row, params):
+        mode, season, accent, side, speed = params
+        path = os.path.join(look.wallpaper_dir(), season + ".jpg")
+        if not os.path.isfile(path) or self.background is None:
+            self.toasts.add_toast(Adw.Toast(title="Fundalul ales nu este disponibil."))
+            return
+        self.look_picker.buttons[mode].set_active(True)
+        self.accent_picker._accent_buttons[accent].set_active(True)
+        self.use_wallpaper(path)
+        dock = look.schema_settings(DOCK_SCHEMA)
+        if look.has_key(dock, "dock-position"):
+            dock.set_string("dock-position", side)
+        if look.has_key(self.bors, BORS_SPEED_KEY):
+            self.bors.set_double(BORS_SPEED_KEY, speed)
 
     def _page_culoare(self):
         group = Adw.PreferencesGroup(title="Condimentul tău",
@@ -352,6 +381,8 @@ class GusturiWindow(Adw.ApplicationWindow):
         extra = None
         rows = [switch_row(self.bors, BORS_GRID_ANIM_KEY, "Aplicații care intră pe rând",
                            "Pictogramele din lista de aplicații apar una după alta, ca tăiețeii în supă"),
+                switch_row(self.bors, "boiling-animation", "Clocot în bara de sus",
+                           "Când ciorba e fierbinte, apar bule lângă indicator"),
                 self._speed_row()]
         if any(r is not None for r in rows):
             extra = Adw.PreferencesGroup(title="Cât de repede amesteci",

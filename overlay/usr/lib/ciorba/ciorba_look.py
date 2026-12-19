@@ -175,7 +175,9 @@ def wallpaper_dir():
 def wallpapers():
     """[(title, absolute path, preview file name)] of the shipped wallpapers (those that exist)."""
     out = []
-    for title, name in (("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg")):
+    for title, name in (("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
+                        ("Primăvară", "primavara.jpg"), ("Vară", "vara.jpg"),
+                        ("Toamnă", "toamna.jpg"), ("Iarnă", "iarna.jpg")):
         path = os.path.join(wallpaper_dir(), name)
         if os.path.exists(path):
             out.append((title, path, name))

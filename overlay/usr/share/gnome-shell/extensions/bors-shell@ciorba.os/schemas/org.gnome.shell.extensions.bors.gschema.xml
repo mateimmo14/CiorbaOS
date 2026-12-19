@@ -5,6 +5,10 @@
      setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->
 <schemalist>
   <schema id="org.gnome.shell.extensions.bors" path="/org/gnome/shell/extensions/bors/">
+    <key name="boiling-animation" type="b">
+      <default>false</default>
+      <summary>Show bubbles while the gauge is hot</summary>
+    </key>
     <key name="soup-events-enabled" type="b">
       <default>true</default>
       <summary>Soup events</summary>

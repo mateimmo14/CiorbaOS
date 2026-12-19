@@ -23,7 +23,7 @@ night-light-enabled=true
 night-light-schedule-automatic=true
 
 [org.gnome.desktop.sound]
-theme-name='Yaru'
+theme-name='Ciorba'
 
 [org.gnome.desktop.background]
 picture-uri='file:///usr/share/backgrounds/ciorba/smantana.jpg'

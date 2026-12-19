@@ -286,6 +286,62 @@ def grub_background(src, dst):
 
 
 # ------------------------------------------------------------------ main --
+SEASONS = {
+    "primavara": ("Primăvară", "#89c6bd", "#ffedbb", "#88b074", "#39786a", "#19464a"),
+    "vara": ("Vară", "#428cc2", "#ffeaba", "#d0bf54", "#748d40", "#264934"),
+    "toamna": ("Toamnă", "#ac4761", "#ffcc78", "#db7439", "#913837", "#401e34"),
+    "iarna": ("Iarnă", "#22294f", "#e7bce3", "#babddd", "#68769e", "#23304b"),
+}
+
+
+def landscape(sky, horizon, far, near, ink):
+    """Layered Carpathian ridges with a little village and fir silhouettes."""
+    trees = []
+    for i in range(52):
+        x = i * 32
+        y = 735 + 65 * math.sin(x / 300)
+        scale = 0.4 + (i * 37 % 23) / 22
+        trees.append(f'<path transform="translate({x} {y}) scale({scale})" '
+                     'd="M-5 10V-28H-38L-16-65H-30L-12-99H-20L0-153 20-99H12L30-65H16L38-28H5V10Z"/>')
+    ridge = " ".join(f"{x},{734 + 65 * math.sin(x / 300)}" for x in range(0, 1601, 16))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+    <defs><linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="{sky}"/><stop offset="1" stop-color="{horizon}"/></linearGradient></defs>
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <circle cx="1120" cy="324" r="115" fill="#fff4de"/>
+    <path fill="{far}" d="M0 450L350 240 585 432 820 290 1130 480 1430 275 1600 390V900H0Z"/>
+    <path fill="{near}" d="M0 370Q520 730 1050 490T1600 450V900H0Z"/>
+    <g fill="{ink}"><path d="M1030 625V568L1070 530 1110 568V625Z M1090 555V532H1100V565"/>
+    <path fill="#ffe2a1" d="M1050 570h12v17h-12z M1075 570h12v17h-12z"/>
+    <path d="M0 640Q420 770 960 620T1600 590V900H0Z"/>
+    </g><g fill="#130f23" opacity=".35">{''.join(trees)}
+    <polygon points="{ridge} 1600,900 0,900"/></g></svg>"""
+
+
+def sound_theme(root):
+    import struct
+    import wave
+    base = os.path.join(root, "sounds", "Ciorba")
+    os.makedirs(os.path.join(base, "stereo"), exist_ok=True)
+    write(os.path.join(base, "index.theme"),
+          "[Sound Theme]\nName=Ciorba\nInherits=Yaru,freedesktop\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n")
+    # Two inharmonic partials give each strike a ceramic ring.
+    for event, notes in {"desktop-login": (523, 659, 784), "message": (880, 659),
+                         "power-plug": (587, 880), "dialog-error": (440, 330)}.items():
+        with wave.open(os.path.join(base, "stereo", event + ".wav"), "wb") as stream:
+            stream.setparams((1, 2, 24000, 0, "NONE", ""))
+            samples = []
+            for i in range(24000):
+                value = 0
+                for j, hz in enumerate(notes):
+                    t = i / 24000 - j * .135
+                    if t >= 0:
+                        phase = math.tau * hz * t
+                        value += min(1, t * 500) * math.exp(-10*t) * (math.sin(phase) + .27*math.sin(2.71*phase))
+                samples.append(round(6700 * value))
+            stream.writeframes(struct.pack("<24000h", *samples))
+
+
 def main(out):
     import shutil
     tmp = os.path.join(out, ".svg-src")
@@ -298,8 +354,15 @@ def main(out):
     # --- wallpapers (supplied photos) -------------------------------------------------
     wdir = os.path.join(out, sh, "backgrounds/ciorba")
     xml = ['<?xml version="1.0"?>', '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">', "<wallpapers>"]
-    for name, (asset, title) in WALLPAPERS.items():
-        src = os.path.join(ASSETS, asset)
+    sound_theme(os.path.join(out, sh))
+    images = {name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()}
+    for name, (title, *colors) in SEASONS.items():
+        svg = os.path.join(tmp, name + ".svg")
+        write(svg, landscape(*colors))
+        src = os.path.join(tmp, name + ".png")
+        render(svg, src, 3840, 2160)
+        images[name] = (src, title)
+    for name, (src, title) in images.items():
         photo_wallpaper(src, os.path.join(wdir, f"{name}.jpg"))
         photo_wallpaper(src, os.path.join(out, sh, "ciorba-welcome/previews", f"{name}.jpg"), size=(480, 270), quality=85)
         xml.append(f"""  <wallpaper deleted="false"><name>{title}</name>
