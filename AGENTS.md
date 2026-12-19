@@ -14,12 +14,12 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 5. **Models other than Claude work on branch `ai-work` and open PRs** into `claude/laughing-dirac-r8hv8g` (§4 item 10).
 6. **Keep this file current.** Before you stop (or when the owner says "stop"), rewrite §1. Push everything before usage runs out.
 7. **The joke lives in the name, the plain line says what happens.** Never joke in errors that need action or around destructive things (§2 "Tone").
-8. **Keep `HANDOFF.md` current while you work (owner rule, 2026-12-19).** Usage limits can end a session without warning: before each big step update its "Now"/"Next" sections, commit and push (dev branch for Claude, `ai-work` for other models; keep both copies identical). The next agent must be able to continue from that file alone.
+8. **Keep the handoff log current while you work (owner rule, 2026-12-19).** It lives ONLY on its own branch `handoff` (file `HANDOFF.md`), never merged anywhere, so it stays out of code history and releases. Usage limits can end a session without warning: before each big step update its "Now"/"Next" sections, commit and push to `handoff` (read: `git fetch origin handoff && git show origin/handoff:HANDOFF.md`; how to update it is at the top of that file). The next agent must be able to continue from it alone.
 
 **Where to find what**
 | You want | Read |
 |---|---|
-| The live "where exactly are we right now" log | `HANDOFF.md` |
+| The live "where exactly are we right now" log | branch `handoff`, file `HANDOFF.md` |
 | What was done, what is untested, what is next | §1 |
 | Look, voice, mottos, microcopy, UX patterns, themes, icons | §2 |
 | Which images are supplied vs drawn | §3 |
@@ -266,7 +266,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 8. **Overlay mirrors the rootfs** and is rsynced over `/`; keep exec bits. Hand-placed overlay files must win over generated art.
 9. **Calamares runs as root in the live session** (`sudo -E`; casper gives passwordless sudo). Keep module configs minimal; cleanup steps use `|| true`. The Calamares package ships no module `.conf` defaults.
 10. **Branches and PRs (user decision, 2026-12-18).** Other models (Codex, Gemini/Antigravity, ...) work on ONE shared branch, **`ai-work`**, created from the dev branch `claude/laughing-dirac-r8hv8g` (`git fetch origin && git checkout -B ai-work origin/claude/laughing-dirac-r8hv8g` the first time; afterwards `git merge origin/claude/laughing-dirac-r8hv8g` to catch up). Never push directly to the dev branch, `main` or `deploy`; open a **pull request from `ai-work` into the dev branch** and write in its description what you verified (tests/commands run) and what only CI or real hardware can prove. The reviewer (Claude, when the user asks) checks the diff against this file and merges when the user says so. **Only the user pushes to `deploy`** (it publishes a public release). Commits: small and imperative. Claude itself keeps committing on the dev branch directly. If you change what is described here, update §1 in the same PR (expect occasional merge conflicts in this file; resolve them by keeping both sides' facts).
-11. **Update §1 before you stop, and keep `HANDOFF.md` current all the time** (rule 8 in §0).
+11. **Update §1 before you stop, and keep the `handoff` branch's `HANDOFF.md` current all the time** (rule 8 in §0).
 
 ## 5. Map of the repo
 
