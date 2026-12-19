@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""look-sync: keeps GTK3 apps and Oala (kitty) in step with the desktop look, for the whole login session.
+
+Gusturi and Bun venit already do this when you click in them. This small helper covers the rest: the
+automatic day/night mode of the Bors extension, Settings > Appearance, `gsettings set ...` by hand, and the
+first login after an upgrade (files written by older versions are brought up to date once at start).
+
+It watches org.gnome.desktop.interface color-scheme and the accent block in ~/.config/gtk-4.0/gtk.css, and on a
+change rewrites ~/.config/gtk-3.0/gtk.css (managed block) and ~/.config/kitty/ciorba-current.conf, then asks
+open kitty windows to reload (only when their file really changed). Started from /etc/xdg/autostart.
+
+  look-sync            run (stays in the session)
+  look-sync --once     sync once and exit
+"""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_theme as theme  # noqa: E402
+
+import gi  # noqa: E402
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+SCHEMA = "org.gnome.desktop.interface"
+
+
+def interface():
+    src = Gio.SettingsSchemaSource.get_default()
+    schema = src.lookup(SCHEMA, True) if src is not None else None
+    if schema is None or not schema.has_key("color-scheme"):
+        return None
+    return Gio.Settings.new(SCHEMA)
+
+
+def is_dark(settings):
+    return settings.get_string("color-scheme") == "prefer-dark"
+
+
+def sync(settings):
+    try:
+        changed = theme.sync_followers(is_dark(settings))
+    except (OSError, ValueError) as exc:
+        print(f"look-sync: could not write the look files: {exc}", file=sys.stderr)
+        return []
+    if changed:
+        print(f"look-sync: updated {', '.join(changed)}", file=sys.stderr)
+    return changed
+
+
+def main(argv):
+    settings = interface()
+    if settings is None:
+        print("look-sync: no org.gnome.desktop.interface color-scheme key, nothing to do", file=sys.stderr)
+        return 0
+    sync(settings)
+    if "--once" in argv:
+        return 0
+    loop = GLib.MainLoop()
+    pending = [0]
+
+    def later(*_):  # several keys flip at once (scheme + theme): sync once, a moment later
+        if pending[0]:
+            GLib.source_remove(pending[0])
+
+        def run():
+            pending[0] = 0
+            sync(settings)
+            return GLib.SOURCE_REMOVE
+        pending[0] = GLib.timeout_add(300, run)
+
+    settings.connect("changed::color-scheme", later)
+    # the accent lives in the GTK4 file (written by Gusturi / Bun venit); follow it when another program writes it
+    monitor = Gio.File.new_for_path(os.path.join(theme.gtk4_user_dir(), "gtk.css")).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+    monitor.connect("changed", later)
+    loop.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

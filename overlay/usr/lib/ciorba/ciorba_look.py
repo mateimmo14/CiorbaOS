@@ -11,9 +11,7 @@ ciorbă") behave the same in both. Only stdlib + gi.
 * widgets (need Gtk 4 + libadwaita): LookPicker, AccentPicker, WallpaperPicker, more_switches_group, ...
 """
 import os
-import re
 import subprocess
-import tempfile
 
 import gi
 
@@ -31,130 +29,19 @@ LOOKS = [
 ]
 AUTO_LOOK = ("Automat (zi/noapte)", "Luminoasă ziua, întunecată seara")
 
-# --- "Condimentul tău": the accent colour of libadwaita apps ------------------------------------
+# --- "Condimentul tău": the accent colour --------------------------------------------------------------
+# The pure parts (accent table, managed blocks for GTK4 + GTK3, the Oala/kitty file, the writers) live in
+# ciorba_theme.py (stdlib only, shared with the look-sync login helper). Re-exported here so both apps keep
+# using `look.<name>`.
 # Every libadwaita/GTK4 app reads ~/.config/gtk-4.0/gtk.css (light) or gtk-dark.css (dark) at USER priority,
 # which beats the application CSS of the app itself (checked on GTK 4.14: the USER define-color wins whatever
 # the insertion order). So one managed block in those two files recolours all of them the next time they start.
-# bg/fg = button colours (fg picked for contrast on bg); text_light/text_dark = the accent when used as TEXT
-# (links, eyebrows) on a light or on a dark window.
-ACCENTS = [
-    # id, Romanian name, bg, fg, text on light, text on dark
-    ("tomato", "Roșie", "#E2552B", "#FFFFFF", "#C8431B", "#FF7A52"),
-    ("parsley", "Pătrunjel", "#5B9A3C", "#2B1810", "#3F7A2A", "#8CC76A"),
-    ("lemon", "Lămâie", "#F2C14E", "#2B1810", "#8A6100", "#F2C14E"),
-    ("beet", "Sfeclă", "#A8366E", "#FFFFFF", "#A8366E", "#E08AB8"),
-]
-DEFAULT_ACCENT = "tomato"
-ACCENT_START = "/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */"
-ACCENT_END = "/* <<< CiorbaOS accent */"
-_ACCENT_BLOCK_RE = re.compile(r"/\* >>> CiorbaOS accent[^\n]*\*/\n.*?/\* <<< CiorbaOS accent \*/[ \t]*\n?", re.S)
-_ACCENT_STRAY_RE = re.compile(r"^[ \t]*/\* (?:>>>|<<<) CiorbaOS accent[^\n]*\*/[ \t]*\n?", re.M)
-_ACCENT_ID_RE = re.compile(r"/\* ciorba-accent: ([a-z]+) \*/")
-GTK4_FILES = (("gtk.css", False), ("gtk-dark.css", True))  # (file name, dark?)
-
-
-def accent_by_id(accent_id):
-    for a in ACCENTS:
-        if a[0] == accent_id:
-            return a
-    return None
-
-
-def accent_css(accent_id, dark):
-    """The three colour definitions of an accent, for the light or the dark file."""
-    _id, _name, bg, fg, text_light, text_dark = accent_by_id(accent_id) or accent_by_id(DEFAULT_ACCENT)
-    return (f"@define-color accent_color {text_dark if dark else text_light};\n"
-            f"@define-color accent_bg_color {bg};\n"
-            f"@define-color accent_fg_color {fg};\n")
-
-
-def accent_block(accent_id, dark):
-    accent_id = accent_id if accent_by_id(accent_id) else DEFAULT_ACCENT
-    return f"{ACCENT_START}\n/* ciorba-accent: {accent_id} */\n{accent_css(accent_id, dark)}{ACCENT_END}\n"
-
-
-def apply_accent_block(text, accent_id, dark):
-    """Return `text` with the managed block set to `accent_id`; everything outside the markers is kept."""
-    block = accent_block(accent_id, dark)
-    m = _ACCENT_BLOCK_RE.search(text)
-    if m:  # replace the first block in place, drop any duplicates
-        rest = _ACCENT_BLOCK_RE.sub("", text[m.end():])
-        return text[:m.start()] + block + rest
-    text = _ACCENT_STRAY_RE.sub("", text)  # a marker line whose partner was deleted by hand
-    if text.strip():
-        return text.rstrip("\n") + "\n\n" + block
-    return block
-
-
-def read_accent_id(text):
-    """The accent stored in the managed block, or DEFAULT_ACCENT when there is none (older profiles)."""
-    m = _ACCENT_BLOCK_RE.search(text)
-    if not m:
-        return DEFAULT_ACCENT
-    found = _ACCENT_ID_RE.search(m.group(0))
-    if found and accent_by_id(found.group(1)):
-        return found.group(1)
-    bg = re.search(r"@define-color accent_bg_color\s+(#[0-9A-Fa-f]{6})", m.group(0))
-    if bg:
-        for a in ACCENTS:
-            if a[2].lower() == bg.group(1).lower():
-                return a[0]
-    return DEFAULT_ACCENT
-
-
-def gtk4_user_dir():
-    return os.environ.get("CIORBA_GTK4_CONFIG_DIR") or os.path.join(GLib.get_user_config_dir(), "gtk-4.0")
-
-
-def gtk4_skel_dir():
-    return os.environ.get("CIORBA_SKEL_GTK4_DIR") or "/etc/skel/.config/gtk-4.0"
-
-
-def _read_text(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
-    except FileNotFoundError:
-        return None
-
-
-def _atomic_write(path, text):
-    """Write next to the target and rename over it, so a crash never leaves a half-written gtk.css."""
-    target = os.path.realpath(path)  # a symlinked gtk.css (dotfile managers) keeps pointing where it did
-    directory = os.path.dirname(target)
-    os.makedirs(directory, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".ciorba-accent-", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, target)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-def write_accent(accent_id, user_dir=None, skel_dir=None):
-    """Store the accent in the user's gtk.css and gtk-dark.css (created from /etc/skel when missing)."""
-    if accent_by_id(accent_id) is None:
-        raise ValueError(accent_id)
-    user_dir = user_dir or gtk4_user_dir()
-    skel_dir = skel_dir or gtk4_skel_dir()
-    for name, dark in GTK4_FILES:
-        text = _read_text(os.path.join(user_dir, name))
-        if text is None:
-            text = _read_text(os.path.join(skel_dir, name)) or ""
-        _atomic_write(os.path.join(user_dir, name), apply_accent_block(text, accent_id, dark))
-
-
-def read_accent(user_dir=None):
-    text = _read_text(os.path.join(user_dir or gtk4_user_dir(), "gtk.css"))
-    return read_accent_id(text) if text else DEFAULT_ACCENT
+from ciorba_theme import (  # noqa: E402,F401
+    ACCENT_END, ACCENT_START, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id, accent_css,
+    apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir, gtk4_user_dir,
+    kitty_look_conf, kitty_preview_colours,
+    read_accent, read_accent_id, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
+from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
 
 # --- gsettings helpers (a missing schema or key is never an error: the feature just hides) --------------
@@ -258,6 +145,23 @@ def apply_look(settings, scheme, theme):
 
 def current_scheme_is_dark(settings):
     return settings is not None and has_key(settings, "color-scheme") and settings.get_string("color-scheme") == "prefer-dark"
+
+
+def desktop_is_dark():
+    """Dark look right now: the desktop's colour-scheme key, else what libadwaita shows this window in."""
+    settings = interface_settings()
+    if has_key(settings, "color-scheme"):
+        return current_scheme_is_dark(settings)
+    return Adw.StyleManager.get_default().get_dark()
+
+
+def follow_look(dark, accent_id=None):
+    """GTK3 apps and Oala (kitty) follow the look and the accent (ciorba_theme.sync_followers). Never raises:
+    a home folder that cannot be written only loses this extra, the main choice is already saved."""
+    try:
+        return sync_followers(dark, accent_id)
+    except (OSError, ValueError):
+        return None
 
 
 # --- wallpapers --------------------------------------------------------------------------------------------
@@ -432,11 +336,21 @@ class LookPicker(Gtk.FlowBox):
         if self.bors is not None:
             self.bors.set_boolean(BORS_AUTO_KEY, False)
         apply_look(self.settings, scheme, theme)
+        follow_look(scheme == "prefer-dark")
+        refresh_previews(dark=scheme == "prefer-dark")
 
     def _auto_toggled(self, btn):
         if self._guard or not btn.get_active():
             return
         self.bors.set_boolean(BORS_AUTO_KEY, True)
+
+
+def accent_note(dock_follows):
+    """The plain line under the swatches: what follows the accent and what stays tomato (honest limits)."""
+    where = "aici, în Oala (terminalul) și în dock" if dock_follows else "aici și în Oala (terminalul)"
+    stays = "Bara de sus" if dock_follows else "Bara de sus, dock-ul"
+    return (f"Se schimbă imediat {where}. Celelalte aplicații, noi și vechi (GTK4 și GTK3), o iau când le "
+            f"deschizi din nou. {stays}, ecranul de autentificare și unele aplicații Flatpak rămân roșii-tomată.")
 
 
 class AccentPicker(Gtk.Box):
@@ -471,13 +385,8 @@ class AccentPicker(Gtk.Box):
             cell.append(Gtk.Label(label=name, css_classes=["caption"]))
             row.append(cell)
         self.append(row)
-        # Honest about the limits: the shell theme and GTK3 themes are not recoloured.
-        dock = ("Dock-ul se colorează după condiment; bara de sus și aplicațiile mai vechi (GTK3) rămân roșii-tomată."
-                if self._with_key else
-                "Bara de sus, dock-ul și aplicațiile mai vechi (GTK3) rămân roșii-tomată.")
-        self.note = Gtk.Label(label="Se schimbă aici, imediat, și în aplicațiile pe care le deschizi de acum. Cele deja deschise "
-                                    f"o iau după ce le închizi și le pornești din nou. {dock}",
-                              xalign=0, wrap=True, css_classes=["caption", "section-sub"])
+        # Honest about the limits: what follows the accent, and what cannot (the shell theme is one fixed file).
+        self.note = Gtk.Label(label=accent_note(self._with_key), xalign=0, wrap=True, css_classes=["caption", "section-sub"])
         self.append(self.note)
         self._runtime_accent = None
         self._accent_provider = Gtk.CssProvider()
@@ -506,9 +415,124 @@ class AccentPicker(Gtk.Box):
             self._accent_reverting = False
             return
         set_bors_accent(self.bors, accent_id)
+        follow_look(desktop_is_dark(), accent_id)  # GTK3 apps + Oala (reloaded on the spot)
         self._saved_accent = accent_id
         self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
         self._refresh_accent_provider()
+        refresh_previews(accent_id)
+
+
+# --- "Previzualizare": what the accent and the look change outside this window ---------------------------------
+_PREVIEWS = []  # live AccentPreview widgets (removed on destroy)
+_PREVIEW_PROVIDER = None
+_PREVIEW_STATE = {"accent": None, "dark": None}
+PREVIEW_DOCK_ICONS = ("os.ciorba.Store", "org.gnome.Nautilus", "kitty", "os.ciorba.Gusturi")
+
+
+def _preview_css(accent_id, dark):
+    dock = dock_preview_colours(accent_id, dark)
+    term = kitty_preview_colours(accent_id, dark)
+    return (f".ciorba-preview-dock {{ background-color: {dock['background']}; border-radius: 16px; padding: 6px 10px; }}\n"
+            f".ciorba-preview-dot {{ background-color: {dock['dot']}; border-radius: 2px; min-width: 8px; min-height: 3px; }}\n"
+            f".ciorba-preview-term {{ background-color: {term['background']}; color: {term['foreground']}; border-radius: 12px;"
+            f" padding: 10px 12px; font-family: monospace; }}\n")
+
+
+def refresh_previews(accent_id=None, dark=None):
+    """Recolour every preview: `accent_id` (default: the saved one) on the look `dark` (default: the current)."""
+    global _PREVIEW_PROVIDER
+    accent_id = accent_id or _PREVIEW_STATE["accent"] or read_accent()
+    if dark is None:
+        dark = desktop_is_dark()
+    _PREVIEW_STATE.update(accent=accent_id, dark=dark)
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+    if _PREVIEW_PROVIDER is None:
+        _PREVIEW_PROVIDER = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_display(display, _PREVIEW_PROVIDER, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
+        # the look changed elsewhere (the other app, the automatic day/night mode, Settings): follow it
+        iface = interface_settings()
+        if has_key(iface, "color-scheme"):
+            iface.connect("changed::color-scheme", lambda *_: refresh_previews(dark=current_scheme_is_dark(iface)))
+            _PREVIEW_STATE["settings"] = iface  # keep the object (and its signal) alive
+    css = _preview_css(accent_id, dark)
+    if hasattr(_PREVIEW_PROVIDER, "load_from_string"):
+        _PREVIEW_PROVIDER.load_from_string(css)
+    else:
+        _PREVIEW_PROVIDER.load_from_data(css.encode())
+    for p in list(_PREVIEWS):
+        p.update(accent_id, dark)
+
+
+class AccentPreview(Gtk.FlowBox):
+    """A small live sample: app controls (in this window's accent), the dock and Oala as they will look.
+    Purely visual; the controls do nothing."""
+
+    def __init__(self):
+        super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, column_spacing=12, row_spacing=12,
+                         min_children_per_line=1, max_children_per_line=3, valign=Gtk.Align.START)
+        self.add_css_class("ciorba-preview")
+        # apps: the window already wears the chosen accent, so stock widgets show it
+        apps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        buttons = Gtk.Box(spacing=8)
+        buttons.append(Gtk.Button(label="Instalează", css_classes=["suggested-action"], can_focus=False))
+        buttons.append(Gtk.Button(label="Anulează", can_focus=False))
+        apps.append(buttons)
+        toggles = Gtk.Box(spacing=12)
+        self.switch = Gtk.Switch(active=True, valign=Gtk.Align.CENTER, can_focus=False)
+        toggles.append(self.switch)
+        toggles.append(Gtk.CheckButton(label="Cu smântână", active=True, can_focus=False))
+        apps.append(toggles)
+        bar = Gtk.ProgressBar(fraction=0.62, valign=Gtk.Align.CENTER)
+        apps.append(bar)
+        self.append(self._card("Aplicațiile", apps))
+        # the dock strip
+        dock = Gtk.Box(spacing=8, halign=Gtk.Align.START, css_classes=["ciorba-preview-dock"])
+        for i, icon in enumerate(PREVIEW_DOCK_ICONS):
+            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            img = Gtk.Image.new_from_gicon(Gio.ThemedIcon.new_from_names([icon, "application-x-executable"]))
+            img.set_pixel_size(30)
+            cell.append(img)
+            dot = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=["ciorba-preview-dot"])
+            dot.set_opacity(1.0 if i in (0, 2) else 0.0)  # two "running" apps
+            cell.append(dot)
+            dock.append(cell)
+        self.append(self._card("Dock-ul", dock))
+        # Oala
+        term = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["ciorba-preview-term"])
+        self.term_lines = [Gtk.Label(xalign=0, use_markup=True, selectable=False) for _ in range(2)]
+        for lab in self.term_lines:
+            term.append(lab)
+        self.append(self._card("Oala (terminalul)", term))
+        _PREVIEWS.append(self)
+        self.connect("destroy", lambda *_: _PREVIEWS.remove(self) if self in _PREVIEWS else None)
+        refresh_previews(_PREVIEW_STATE["accent"], None)
+
+    @staticmethod
+    def _card(title, child):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=4, margin_bottom=4)
+        box.append(Gtk.Label(label=title, xalign=0, css_classes=["caption-heading"]))
+        box.append(child)
+        return box
+
+    def update(self, accent_id, dark):
+        c = kitty_preview_colours(accent_id, dark)
+        esc = GLib.markup_escape_text
+        self.term_lines[0].set_markup(f'<span foreground="{c["green"]}">{esc("bucătar@ciorba")}</span>:'
+                                      f'<span foreground="{c["blue"]}">~</span>$ ciorbafetch')
+        self.term_lines[1].set_markup(f'Ciorba e <span background="{c["selection_background"]}" '
+                                      f'foreground="{c["selection_foreground"]}">perfectă</span> '
+                                      f'<span background="{c["cursor"]}" foreground="{c["cursor_text_color"]}"> </span>')
+
+
+def preview_group(description=None):
+    """Adw.PreferencesGroup "Previzualizare" holding an AccentPreview."""
+    group = Adw.PreferencesGroup(title="Previzualizare",
+                                 description=description or "Așa arată condimentul în aplicații, în dock și în Oala.")
+    group.preview = AccentPreview()
+    group.add(group.preview)
+    return group
 
 
 class WallpaperPicker(Gtk.FlowBox):

@@ -37,6 +37,8 @@ TMP = tempfile.mkdtemp(prefix="gusturi-test-")
 SCHEMA_DIR = os.path.join(TMP, "schemas")
 os.makedirs(SCHEMA_DIR)
 HOME_CFG = os.path.join(TMP, "gtk-4.0")
+GTK3_CFG = os.path.join(TMP, "gtk-3.0")
+KITTY_CFG = os.path.join(TMP, "kitty")
 WALLS = os.path.join(TMP, "walls")
 os.makedirs(WALLS)
 os.environ.update({
@@ -45,15 +47,24 @@ os.environ.update({
     "CIORBA_LIB_DIR": LIB,
     "CIORBA_UI_CSS": os.path.join(ROOT, "overlay/usr/share/ciorba/ciorba-ui.css"),
     "CIORBA_GTK4_CONFIG_DIR": HOME_CFG,
+    "CIORBA_GTK3_CONFIG_DIR": GTK3_CFG,
+    "CIORBA_KITTY_CONFIG_DIR": KITTY_CFG,
+    "CIORBA_KITTY_RELOAD": "0",  # never signal a real kitty from a test
     "CIORBA_SKEL_GTK4_DIR": os.path.join(ROOT, "overlay/etc/skel/.config/gtk-4.0"),
     "CIORBA_BORS_SCHEMA_DIR": os.path.join(TMP, "no-extension-dir"),  # the default schema source is used instead
     "CIORBA_WALLPAPER_DIR": WALLS,
     "CIORBA_STATE_DIR": os.path.join(TMP, "state"),
+    # no session bus: every window of the test is its own local, non-unique app (with a bus, xvfb-run's X11
+    # autolaunch starts one and the second GusturiApp of the run fails with "already exported")
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + os.path.join(TMP, "no-session-bus"),
+    "GTK_A11Y": "none",
     "GSK_RENDERER": "cairo",
     "GDK_BACKEND": "x11",
     "XDG_CONFIG_HOME": os.path.join(TMP, "config"),
     "XDG_DATA_HOME": os.path.join(TMP, "data"),
 })
+if REDUCED:  # hide the system's own schemas too (a dev box may have the dock / touchpad ones installed)
+    os.environ["XDG_DATA_DIRS"] = os.path.join(TMP, "no-system-data") + os.pathsep + "/usr/share/icons-none"
 if os.environ.get("CIORBA_TEST_PREVIEWS"):
     os.environ["CIORBA_PREVIEW_DIR"] = os.environ["CIORBA_TEST_PREVIEWS"]
 else:
@@ -70,6 +81,24 @@ def _key(name, typ, default, extra=""):
     return f'<key name="{name}" type="{typ}"><default>{default}</default>{extra}<summary>x</summary></key>'
 
 
+# keys the extension agent adds in 0.5 (exact names/types agreed); added here when the real schema lacks them yet
+BORS_ANIM_KEYS = {
+    "app-grid-animations": '<key name="app-grid-animations" type="b"><default>true</default><summary>a</summary></key>',
+    "animation-speed": ('<key name="animation-speed" type="d"><range min="0.5" max="2.0"/><default>1.0</default>'
+                        '<summary>s</summary></key>'),
+}
+
+
+def copy_bors_schema(directory):
+    with open(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"), encoding="utf-8") as f:
+        xml = f.read()
+    for name, key in BORS_ANIM_KEYS.items():
+        if f'name="{name}"' not in xml:
+            xml = xml.replace("</schema>", key + "</schema>", 1)
+    with open(os.path.join(directory, "org.gnome.shell.extensions.bors.gschema.xml"), "w", encoding="utf-8") as f:
+        f.write(xml)
+
+
 def write_stub_schemas(directory, with_desktop_extras=True):
     """Small stand-ins for the GNOME schemas (same key names and types as the real ones)."""
     files = {
@@ -77,7 +106,7 @@ def write_stub_schemas(directory, with_desktop_extras=True):
             "org.gnome.desktop.interface", "/org/gnome/desktop/interface/", [
                 _key("color-scheme", "s", "'default'"), _key("gtk-theme", "s", "'Yaru'"), _key("icon-theme", "s", "'Yaru'"),
                 _key("clock-show-weekday", "b", "false"), _key("show-battery-percentage", "b", "false"),
-                _key("enable-hot-corners", "b", "true")]),
+                _key("enable-hot-corners", "b", "true"), _key("enable-animations", "b", "true")]),
         "org.gnome.desktop.background.gschema.xml": _stub(
             "org.gnome.desktop.background", "/org/gnome/desktop/background/", [
                 _key("picture-uri", "s", "'file:///usr/share/backgrounds/warty-final-ubuntu.png'"),
@@ -96,7 +125,7 @@ def write_stub_schemas(directory, with_desktop_extras=True):
             "org.gnome.desktop.peripherals.touchpad", "/org/gnome/desktop/peripherals/touchpad/", [_key("tap-to-click", "b", "false")])
         files["org.gnome.settings-daemon.plugins.color.gschema.xml"] = _stub(
             "org.gnome.settings-daemon.plugins.color", "/org/gnome/settings-daemon/plugins/color/", [_key("night-light-enabled", "b", "false")])
-        shutil.copy(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"), directory)
+        copy_bors_schema(directory)
     for name, xml in files.items():
         with open(os.path.join(directory, name), "w", encoding="utf-8") as f:
             f.write(xml)
@@ -106,7 +135,7 @@ real = os.environ.get("CIORBA_TEST_SCHEMAS")
 if real and not REDUCED:
     for f in glob.glob(os.path.join(real, "*.xml")):
         shutil.copy(f, SCHEMA_DIR)
-    shutil.copy(os.path.join(BORS_SCHEMAS, "org.gnome.shell.extensions.bors.gschema.xml"), SCHEMA_DIR)
+    copy_bors_schema(SCHEMA_DIR)
 else:
     write_stub_schemas(SCHEMA_DIR, with_desktop_extras=not REDUCED)
 subprocess.run(["glib-compile-schemas", SCHEMA_DIR], check=True)
@@ -330,6 +359,12 @@ def look_cards_apply_and_follow():
     assert b.get_boolean("auto-theme-enabled") is False
     picker.buttons["dark"].set_active(True)
     assert (s.get_string("color-scheme"), s.get_string("gtk-theme")) == ("prefer-dark", "Ciorba-dark")
+    kitty = os.path.join(KITTY_CFG, "ciorba-current.conf")
+    assert "ciorba-look: dark" in read(kitty) and "include" not in read(kitty).split("ciorba-accent")[1]
+    picker.buttons["light"].set_active(True)
+    assert "include /etc/xdg/kitty/ciorba-light.conf" in read(kitty), "Oala follows the light look"
+    picker.buttons["dark"].set_active(True)
+    assert "ciorba-look: dark" in read(kitty)
     # "Automat": only the extension switch; the two interface keys are left to the extension
     picker.buttons["auto"].set_active(True)
     assert b.get_boolean("auto-theme-enabled") is True and s.get_string("color-scheme") == "prefer-dark"
@@ -367,9 +402,23 @@ def accent_swatches_write_files_and_bors_key():
     assert "ciorba-accent: parsley" in read(os.path.join(HOME_CFG, "gtk-dark.css"))
     if look.has_key(bors(), "accent-color"):
         assert bors().get_string("accent-color") == "#5b9a3c"
-    assert "roșii-tomată" in picker.note.get_label()  # the honest limits stay in the text
+    note = picker.note.get_label()
+    assert "roșii-tomată" in note and "Bara de sus" in note and "GTK3" in note and "Oala" in note, note  # honest limits
+    # GTK3 apps and Oala follow (dark look: the in-memory default after the look test is prefer-dark)
+    gtk3 = read(os.path.join(GTK3_CFG, "gtk.css"))
+    assert "ciorba-accent: parsley" in gtk3 and "@define-color theme_selected_bg_color #5B9A3C;" in gtk3
+    kitty = read(os.path.join(KITTY_CFG, "ciorba-current.conf"))
+    assert "selection_background #5B9A3C" in kitty and "ciorba-accent: parsley" in kitty
+    # the preview recolours on the spot
+    prev = win.accent_preview.preview
+    assert "#5B9A3C" in prev.term_lines[1].get_label(), prev.term_lines[1].get_label()
+    assert look._PREVIEW_STATE["accent"] == "parsley"
+    picker._accent_buttons["lemon"].set_active(True)
+    assert "selection_foreground #2B1810" in read(os.path.join(KITTY_CFG, "ciorba-current.conf")), "dark text on lemon"
     picker._accent_buttons["tomato"].set_active(True)
     assert look.read_accent(HOME_CFG) == "tomato"
+    assert "CiorbaOS accent" not in read(os.path.join(GTK3_CFG, "gtk.css")), "tomato removes the GTK3 block"
+    assert "#E2552B" in prev.term_lines[1].get_label()
     win.close()
 
 
@@ -514,6 +563,109 @@ def narrow_window_collapses():
     win.close()
 
 
+@test
+def animations_page_rows_write_keys():
+    app, win = gusturi_window("animatii")
+    s, b = iface(), bors()
+    assert win.stack.get_visible_child_name() == "animatii"
+    sw = find_rows(win, "Animații")[0]
+    assert sw.get_active() is True
+    sw.set_active(False)
+    assert s.get_boolean("enable-animations") is False
+    extra = [g for g in descendants(win) if isinstance(g, Adw.PreferencesGroup) and g.get_title() == "Cât de repede amesteci"][0]
+    assert extra.get_sensitive() is False, "the extension's knobs grey out when animations are off"
+    s.set_boolean("enable-animations", True)
+    pump()
+    assert sw.get_active() is True and extra.get_sensitive() is True
+    grid = find_rows(win, "Aplicații care intră pe rând")[0]
+    assert grid.get_active() is b.get_boolean("app-grid-animations") is True
+    grid.set_active(False)
+    assert b.get_boolean("app-grid-animations") is False
+    grid.set_active(True)
+    speed = find_rows(win, "Viteza animațiilor")[0]
+    adj = speed.scale.get_adjustment()
+    assert (adj.get_lower(), adj.get_upper(), adj.get_value()) == (0.5, 2.0, 1.0)
+    adj.set_value(1.5)
+    assert abs(b.get_double("animation-speed") - 1.5) < 1e-9
+    assert win.demo_duration() == round(gusturi.DEMO_MS / 1.5)
+    adj.set_value(9)  # clamped by the adjustment
+    assert b.get_double("animation-speed") == 2.0 and win.demo_duration() == gusturi.DEMO_MS // 2
+    b.set_double("animation-speed", 0.5)  # from outside: the scale follows
+    pump()
+    assert adj.get_value() == 0.5 and win.demo_duration() == gusturi.DEMO_MS * 2
+    win.play_demo()
+    assert win.demo_anim.get_duration() == gusturi.DEMO_MS * 2
+    pump(50)
+    win.demo_anim.skip()
+    b.reset("animation-speed")
+    win.close()
+
+
+@test
+def previews_on_aspect_and_culoare():
+    for page in ("aspect", "culoare"):
+        app, win = gusturi_window(page)
+        prevs = [w for w in descendants(win.stack.get_child_by_name(page)) if isinstance(w, look.AccentPreview)]
+        assert len(prevs) == 1, (page, prevs)
+        win.close()
+    # the look switches the sample between the broth and the cream Oala
+    app, win = gusturi_window("aspect")
+    prev = [w for w in descendants(win) if isinstance(w, look.AccentPreview)][0]
+    picker = [w for w in descendants(win) if isinstance(w, look.LookPicker)][0]
+    picker.buttons["light"].set_active(True)
+    assert look._PREVIEW_STATE["dark"] is False and "#3F7A2A" in prev.term_lines[0].get_label()
+    picker.buttons["dark"].set_active(True)
+    assert look._PREVIEW_STATE["dark"] is True and "#7BB661" in prev.term_lines[0].get_label()
+    css = look._preview_css("lemon", False)
+    assert look.dock_preview_colours("lemon", False)["dot"] in css and "rgba(255, 244, 222, 0.85)" in css
+    win.close()
+
+
+@test
+def gtk3_block_parses_in_gtk3():
+    """GTK3 cannot be loaded next to GTK4: parse every generated block in a child process."""
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import gi; gi.require_version('Gtk', '3.0');"
+            "from gi.repository import Gtk; import ciorba_theme as t; errs = []\n"
+            "for a in t.ACCENTS:\n for d in (True, False):\n"
+            "  p = Gtk.CssProvider(); p.connect('parsing-error', lambda _p, s, e: errs.append((a[0], d, s.get_start_line(), e.message)))\n"
+            "  p.load_from_data((t.gtk3_block(a[0], d) or '/* */').encode())\n"
+            "print(errs); sys.exit(1 if errs else 0)")
+    r = subprocess.run([sys.executable, "-I", "-c", code, LIB], capture_output=True, text=True)
+    if "Namespace Gtk not available for version 3.0" in r.stderr:
+        print("    (skipped: no GTK3 typelib)")
+        return
+    assert r.returncode == 0, r.stdout + r.stderr[-800:]
+
+
+@test
+def look_sync_once_follows_the_scheme():
+    helper = os.path.join(LIB, "look-sync")
+    env = dict(os.environ)
+    s = iface()
+    look.write_accent("beet")
+    for scheme, want in (("prefer-light", "ciorba-look: light"), ("prefer-dark", "ciorba-look: dark")):
+        # the memory backend is per process: give the child the scheme through a keyfile-free route, a tiny schema default
+        d = tempfile.mkdtemp(dir=TMP)
+        for f in glob.glob(os.path.join(SCHEMA_DIR, "*.xml")):
+            shutil.copy(f, d)
+        xml_path = [p for p in glob.glob(os.path.join(d, "*.xml")) if "desktop.interface" in p or "org.gnome.desktop.interface" in read(p)][0]
+        xml = read(xml_path).replace("<key name=\"color-scheme\" type=\"s\"><default>'default'</default>",
+                                     f"<key name=\"color-scheme\" type=\"s\"><default>'{scheme}'</default>")
+        if f"'{scheme}'" not in xml:
+            print("    (skipped: real schemas in use, cannot preset the scheme)")
+            look.write_accent("tomato")
+            return
+        open(xml_path, "w", encoding="utf-8").write(xml)
+        subprocess.run(["glib-compile-schemas", d], check=True)
+        env["GSETTINGS_SCHEMA_DIR"] = d
+        r = subprocess.run([sys.executable, "-I", helper, "--once"], capture_output=True, text=True, env=env, timeout=30)
+        assert r.returncode == 0, r.stderr
+        assert want in read(os.path.join(KITTY_CFG, "ciorba-current.conf")), (scheme, r.stderr)
+        assert "ciorba-accent: beet" in read(os.path.join(GTK3_CFG, "gtk.css"))
+    look.write_accent("tomato")
+    look.sync_followers(True, "tomato")
+
+
 # ------------------------------------------------------------------------------------------------------------
 # screenshots (optional)
 # ------------------------------------------------------------------------------------------------------------
@@ -541,14 +693,14 @@ def screenshots():
     look.apply_look(iface(), "prefer-dark", "Ciorba-dark")
     for scheme, tag in ((Adw.ColorScheme.FORCE_DARK, "dark"), (Adw.ColorScheme.FORCE_LIGHT, "light")):
         sm.set_color_scheme(scheme)
-        for page in ("aspect", "culoare", "fundal", "dock", "obiceiuri"):
+        for page in gusturi.PAGES:
             app, win = gusturi_window(page, width=800)
             win.set_default_size(800, 620)
             pump(500)
             save_shot(win, os.path.join(out, f"gusturi-{page}-{tag}.png"))
             win.close()
     sm.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-    for page in ("aspect", "dock"):
+    for page in ("aspect", "culoare", "animatii", "dock"):
         app, win = gusturi_window(page, width=360)
         win.set_default_size(360, 640)
         pump(400)
@@ -574,7 +726,9 @@ def reduced_run_hides_missing_things():
         assert sorted(picker.buttons) == ["dark", "light"], "no automatic card without the extension schema"
         assert not find_rows(win, "Poziția dock-ului") and not find_rows(win, "Atingere pentru click")
         assert find_rows(win, "Colțul activ") or "dock" in ids  # plain interface keys still there
-        assert "Dock-ul se colorează" not in win.accent_picker.note.get_label()
+        assert "în dock" not in win.accent_picker.note.get_label() and "dock-ul" in win.accent_picker.note.get_label()
+        assert "animatii" in ids and find_rows(win, "Animații"), "the system switch needs no extension"
+        assert not find_rows(win, "Aplicații care intră pe rând") and not find_rows(win, "Viteza animațiilor")
         win.close()
         return
     r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--reduced"], capture_output=True, text=True, env=os.environ)

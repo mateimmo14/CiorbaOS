@@ -135,12 +135,13 @@ class WelcomeWindow(Adw.ApplicationWindow):
 
         # --- look picker (shared with Gusturi; here only the two looks, the day/night switch is below) ---
         if self.settings is not None and os.path.isdir(PREVIEW_DIR):
-            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul și tema se potrivesc singure. "
-                                                        "Oala (terminalul) rămâne întunecată în ambele, ca să se vadă bine."))
+            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
+                                                        "se potrivesc singure."))
             col.append(LookPicker(self.settings, PREVIEW_DIR))
 
         # --- accent colour -------------------------------------------------------
-        col.append(section_header("Condimentul tău", "Culoarea butoanelor și a selecției în aplicațiile Bors Desktop."))
+        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
+                                                     "Mai multe gusturi găsești în Gusturi."))
         self._bors = bors_settings()
         col.append(AccentPicker(self.toasts, self._bors))
 
@@ -149,7 +150,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         shortcuts = Adw.PreferencesGroup()
         for label, sub_, icon, desktop in [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
-            ("Gusturi", "Aspect, culoare, fundal și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
+            ("Gusturi", "Aspect, culoare, fundal, animații și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
             ("Setări de sistem", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
             ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Murături", "Copii de rezervă ale fișierelor tale", ("org.gnome.DejaDup", "drive-harddisk-symbolic"), BACKUP_DESKTOP),

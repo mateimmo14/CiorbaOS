@@ -7,7 +7,7 @@ GNOME Settings (Setări de sistem) stays for Wi-Fi, screen, sound...; this app i
 makes CiorbaOS look like CiorbaOS. Every control writes straight to gsettings (or the managed gtk.css block for
 the accent) and a control whose schema or key does not exist is simply not shown.
 
-  ciorba-gusturi [--page=aspect|culoare|fundal|dock|obiceiuri]
+  ciorba-gusturi [--page=aspect|culoare|fundal|animatii|dock|obiceiuri]
 """
 import os
 import sys
@@ -31,7 +31,13 @@ DOCK_SCHEMA = "org.gnome.shell.extensions.dash-to-dock"
 # moved to the top by hand does not show an empty choice
 DOCK_POSITIONS = [("LEFT", "Stânga"), ("BOTTOM", "Jos"), ("RIGHT", "Dreapta"), ("TOP", "Sus")]
 ICON_SIZE_RANGE = (16, 64)
-PAGES = ["aspect", "culoare", "fundal", "dock", "obiceiuri"]
+PAGES = ["aspect", "culoare", "fundal", "animatii", "dock", "obiceiuri"]
+# keys of the Bors extension schema (org.gnome.shell.extensions.bors) read by its animation code
+BORS_GRID_ANIM_KEY = "app-grid-animations"  # b: app grid icons glide in
+BORS_SPEED_KEY = "animation-speed"  # d, 0.5..2.0: speed multiplier, 1.0 = normal, higher = faster
+SPEED_RANGE = (0.5, 2.0)
+SPEED_MARKS = [(0.5, "Încet"), (1.0, "Normal"), (2.0, "Rapid")]
+DEMO_MS = 700  # the "Amestecă" demo at normal speed
 
 
 # --- row builders: each returns None when the schema/key is missing, so the caller just skips it ----------
@@ -145,6 +151,7 @@ class GusturiWindow(Adw.ApplicationWindow):
             ("aspect", "Aspect", "preferences-desktop-appearance-symbolic", self._page_aspect),
             ("culoare", "Culoare", "color-select-symbolic", self._page_culoare),
             ("fundal", "Fundal", "preferences-desktop-wallpaper-symbolic", self._page_fundal),
+            ("animatii", "Animații", "media-playlist-shuffle-symbolic", self._page_animatii),
             ("dock", "Bară și dock", "view-app-grid-symbolic", self._page_dock),
             ("obiceiuri", "Obiceiuri de bucătar", "emblem-favorite-symbolic", self._page_obiceiuri),
         ]
@@ -257,8 +264,8 @@ class GusturiWindow(Adw.ApplicationWindow):
             return None
         picker_group = Adw.PreferencesGroup(
             title="Alege-ți zeama",
-            description="Întunecat, luminos sau automat, după ora din zi. Se aplică imediat, fără repornire. "
-                        "Oala (terminalul) rămâne întunecată în toate.")
+            description="Întunecat, luminos sau automat, după ora din zi. Se aplică imediat, fără repornire, "
+                        "și Oala (terminalul) se potrivește și ea.")
         picker_group.add(look.LookPicker(self.iface, look.PREVIEW_DIR, self.bors))
         hours = None
         if all(look.has_key(self.bors, k) for k in (look.BORS_AUTO_KEY, look.BORS_DAY_KEY, look.BORS_NIGHT_KEY)):
@@ -270,14 +277,16 @@ class GusturiWindow(Adw.ApplicationWindow):
             ])
             self.bors.bind(look.BORS_AUTO_KEY, hours, "sensitive", Gio.SettingsBindFlags.GET)
             self._keep.append(self.bors)
-        return self._page(picker_group, hours)
+        preview = look.preview_group("Așa arată dock-ul și Oala în aspectul ales, cu condimentul tău.")
+        return self._page(picker_group, preview, hours)
 
     def _page_culoare(self):
         group = Adw.PreferencesGroup(title="Condimentul tău",
-                                     description="Culoarea butoanelor și a selecției în aplicațiile Bors Desktop.")
+                                     description="Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala.")
         self.accent_picker = look.AccentPicker(self.toasts, self.bors)
         group.add(self.accent_picker)
-        return self._page(group)
+        self.accent_preview = look.preview_group()
+        return self._page(group, self.accent_preview)
 
     def _page_fundal(self):
         if self.background is None:
@@ -328,6 +337,87 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.wallpaper_picker.refresh()
         self.custom_row.set_subtitle(f"Acum: {os.path.basename(path)}")
         return True
+
+    def _page_animatii(self):
+        """Animații: the system switch (GTK apps, GNOME Shell) and the Bors extension's own two knobs."""
+        system = None
+        sys_row = switch_row(self.iface, "enable-animations", "Animații",
+                             "Ferestrele, meniurile și dock-ul se mișcă lin. Oprit: totul apare pe loc, fără mișcare")
+        if sys_row is not None:
+            system = Adw.PreferencesGroup(title="Ciorba dă în clocot",
+                                          description="Mișcarea din tot sistemul: deschiderea ferestrelor, meniurile, "
+                                                      "prezentarea ferestrelor și aplicațiile.")
+            system.add(sys_row)
+            self.anim_switch = sys_row
+        extra = None
+        rows = [switch_row(self.bors, BORS_GRID_ANIM_KEY, "Aplicații care intră pe rând",
+                           "Pictogramele din lista de aplicații apar una după alta, ca tăiețeii în supă"),
+                self._speed_row()]
+        if any(r is not None for r in rows):
+            extra = Adw.PreferencesGroup(title="Cât de repede amesteci",
+                                         description="Doar pentru Bors Desktop (bara de sus, lista de aplicații, prezentarea ferestrelor).")
+            add_rows(extra, rows)
+            if look.has_key(self.iface, "enable-animations"):
+                self.iface.bind("enable-animations", extra, "sensitive", Gio.SettingsBindFlags.GET)
+            self._keep.append(self.bors)
+        demo = self._demo_group() if (system or extra) else None
+        return self._page(system, extra, demo)
+
+    def _speed_row(self):
+        """Adw.PreferencesRow with a scale bound to `animation-speed` (marks Încet / Normal / Rapid)."""
+        if not look.has_key(self.bors, BORS_SPEED_KEY):
+            return None
+        row = Adw.PreferencesRow(title="Viteza animațiilor", activatable=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=10, margin_bottom=8, margin_start=12, margin_end=12)
+        box.append(Gtk.Label(label="Viteza animațiilor", xalign=0))
+        box.append(Gtk.Label(label="Mai rapid înseamnă animații mai scurte", xalign=0, wrap=True, css_classes=["caption", "dim-label"]))
+        adj = Gtk.Adjustment(lower=SPEED_RANGE[0], upper=SPEED_RANGE[1], step_increment=0.1, page_increment=0.25)
+        scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=adj, digits=2, draw_value=False, hexpand=True)
+        for value, label in SPEED_MARKS:
+            scale.add_mark(value, Gtk.PositionType.BOTTOM, label)
+        scale.update_property([Gtk.AccessibleProperty.LABEL], ["Viteza animațiilor"])
+        box.append(scale)
+        row.set_child(box)
+        self.bors.bind(BORS_SPEED_KEY, adj, "value", Gio.SettingsBindFlags.DEFAULT)
+        row.scale = scale
+        self.speed_row = row
+        return row
+
+    def _demo_group(self):
+        """A spoon that crosses a small pot when you press "Amestecă": shows the current speed for real
+        (libadwaita skips the animation when animations are off, like the rest of the system)."""
+        group = Adw.PreferencesGroup(title="Probează", description="Apasă și vezi cât de repede se mișcă lucrurile acum.")
+        row = Adw.ActionRow(title="Amestecă în oală", subtitle="La viteza aleasă mai sus")
+        track = Gtk.Box(hexpand=True, valign=Gtk.Align.CENTER, width_request=160, css_classes=["card"])
+        spoon = Gtk.Image.new_from_icon_name("media-record-symbolic")
+        spoon.set_pixel_size(16)
+        spoon.set_margin_top(6)
+        spoon.set_margin_bottom(6)
+        spoon.set_margin_start(6)
+        track.append(spoon)
+        target = Adw.PropertyAnimationTarget.new(spoon, "margin-start")
+        self.demo_anim = Adw.TimedAnimation.new(spoon, 6, 130, DEMO_MS, target)
+        self.demo_anim.set_easing(Adw.Easing.EASE_IN_OUT_CUBIC)
+        self.demo_anim.set_alternate(True)
+        self.demo_anim.set_repeat_count(2)
+        button = Gtk.Button(label="Amestecă", valign=Gtk.Align.CENTER, css_classes=["pill"])
+        button.connect("clicked", lambda *_: self.play_demo())
+        row.add_suffix(track)
+        row.add_suffix(button)
+        group.add(row)
+        self.demo_button = button
+        return group
+
+    def demo_duration(self):
+        """Milliseconds of one sweep of the demo: DEMO_MS divided by the speed multiplier."""
+        speed = self.bors.get_double(BORS_SPEED_KEY) if look.has_key(self.bors, BORS_SPEED_KEY) else 1.0
+        speed = min(max(speed, SPEED_RANGE[0]), SPEED_RANGE[1])
+        return int(round(DEMO_MS / speed))
+
+    def play_demo(self):
+        self.demo_anim.set_duration(self.demo_duration())
+        self.demo_anim.reset()
+        self.demo_anim.play()
 
     def _page_dock(self):
         dock = look.schema_settings(DOCK_SCHEMA)
