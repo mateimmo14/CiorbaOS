@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Owner requested stable APT via repo.os.ciorba.me for Piper, with unified update settings.
-Next: Integrate settings and package pipeline. No release.
+Now: Condimente and app captions implemented. Store update page opened under Xvfb.
+Next: Build six native packages, signed stable indexes and Pages integration.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
