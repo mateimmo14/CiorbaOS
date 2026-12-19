@@ -469,6 +469,30 @@ def wallpaper_cards_and_custom_picture():
 
 
 @test
+def desktop_recipe():
+    path = os.path.join(WALLS, "iarna.jpg")
+    make_jpeg(path, 0x334477FF)
+    try:
+        app, win = gusturi_window("aspect")
+        win.iface.set_boolean("enable-animations", False)
+        row = next(w for w in descendants(win.stack.get_child_by_name("aspect"))
+                   if isinstance(w, Adw.ActionRow) and w.get_title() == "La munte")
+        row.emit("activated")
+        pump()
+        assert look.current_wallpaper_path(win.background, True) == path
+        assert look.read_accent(HOME_CFG) == "beet"
+        assert look.schema_settings(gusturi.DOCK_SCHEMA).get_string("dock-position") == "LEFT"
+        assert win.bors.get_double("animation-speed") == 0.8
+        win.bors.reset("animation-speed")
+        look.schema_settings(gusturi.DOCK_SCHEMA).reset("dock-position")
+        assert not win.iface.get_boolean("enable-animations")
+        win.iface.set_boolean("enable-animations", True)
+        win.close()
+    finally:
+        os.unlink(path)
+
+
+@test
 def dock_page_rows_write_keys():
     app, win = gusturi_window("dock")
     dock = look.schema_settings(gusturi.DOCK_SCHEMA)

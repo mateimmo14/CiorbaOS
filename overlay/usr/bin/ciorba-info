@@ -1,0 +1,121 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Piper desktop information and opt-in phone pairing."""
+import os
+import platform
+import sys
+from pathlib import Path
+
+import gi
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gio, GLib, Gtk
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_look as look
+
+EXTENSION = "gsconnect@andyholmes.github.io"
+
+
+def hardware():
+    cpu = platform.machine()
+    for line in Path("/proc/cpuinfo").read_text().splitlines():
+        if line.startswith("model name"):
+            cpu = line.partition(":")[2].strip()
+            break
+    memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    return [("Procesor", cpu), ("Memorie", f"{memory / 2**30:.1f} GiB".replace(".", ",")),
+            ("Nucleu", platform.release()), ("Arhitectură", platform.machine())]
+
+
+def connection(page):
+    group = Adw.PreferencesGroup(title="Telefonul tău",
+        description="Instalează KDE Connect pe telefon și conectează ambele dispozitive la aceeași rețea Wi-Fi. "
+                    "Activează GSConnect, alege telefonul și confirmă asocierea pe ambele dispozitive.")
+    status = Gtk.Label(wrap=True)
+    page.add(group)
+
+    def toggle(button, enable):
+        button.set_sensitive(False)
+
+        def run(action):
+            def finished(proc, result):
+                try:
+                    proc.wait_check_finish(result)
+                except GLib.Error:
+                    failed()
+                    return
+                if action == "enable":
+                    run("prefs")
+                    return
+                button.set_sensitive(True)
+                status.set_text("Setările GSConnect s-au deschis." if enable else "GSConnect este dezactivat.")
+
+            try:
+                proc = Gio.Subprocess.new(["gnome-extensions", action, EXTENSION], Gio.SubprocessFlags.NONE)
+                proc.wait_check_async(None, finished)
+            except GLib.Error:
+                failed()
+
+        def failed():
+            button.set_sensitive(True)
+            status.set_text("Verifică dacă GSConnect este disponibil în aplicația Extensii.")
+
+        run("enable" if enable else "disable")
+
+    for label, enable in [("Activează și deschide GSConnect", True), ("Dezactivează GSConnect", False)]:
+        button = Gtk.Button(label=label, margin_bottom=10)
+        if enable:
+            button.add_css_class("suggested-action")
+        button.connect("clicked", toggle, enable)
+        group.add(button)
+    group.add(status)
+
+
+def about(page):
+    group = Adw.PreferencesGroup(title="Despre calculator")
+    for title, value in hardware():
+        group.add(Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value)))
+    page.add(group)
+    credits = Adw.PreferencesGroup(title="Realizat de mateimmo14 și comunitatea CiorbaOS")
+    link = Gtk.LinkButton(uri="https://gov.ciorba.me", label="Guvernul Ciorbei")
+    credits.add(link)
+    page.add(credits)
+
+
+def activate(app):
+    if app.get_active_window():
+        app.get_active_window().present()
+        return
+    look.load_app_css(os.getenv("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css"))
+    title = "Ciorba Connect" if connect else "Despre CiorbaOS"
+    win = Adw.ApplicationWindow(application=app, title=title, default_width=490, default_height=650)
+    view = Adw.ToolbarView()
+    view.add_top_bar(Adw.HeaderBar())
+    win.set_content(view)
+    page = Adw.PreferencesPage()
+    view.set_content(page)
+    header = Adw.PreferencesGroup()
+    page.add(header)
+    if connect:
+        header.add(Gtk.Image(icon_name="phone-symbolic", pixel_size=80))
+        connection(page)
+    else:
+        crest = Gtk.Picture.new_for_filename(os.getenv("CIORBA_CREST", "/usr/share/ciorba/stema.svg"))
+        crest.set_size_request(120, 136)
+        taps = Gtk.GestureClick()
+        taps.connect("pressed", lambda _, count, x, y: reveal.set_reveal_child(True) if count == 3 else None)
+        crest.add_controller(taps)
+        header.add(crest)
+        header.add(Gtk.Label(label="CiorbaOS 0.6 „Piper”", css_classes=["title-1"]))
+        reveal = Gtk.Revealer(child=Gtk.Label(label="Ministerul Ciorbei · Direcția Generală de Leuștean", wrap=True))
+        header.add(reveal)
+        about(page)
+    win.present()
+
+
+if __name__ == "__main__":
+    connect = "--connect" in sys.argv
+    app = Adw.Application(application_id="os.ciorba.Connect" if connect else "os.ciorba.About")
+    app.connect("activate", activate)
+    sys.exit(app.run(sys.argv[:1]))

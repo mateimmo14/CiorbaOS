@@ -17,10 +17,24 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.6 "Piper" in development. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: 0.6 "Piper" in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## What's new in Piper
+
+* In **Gusturi → Aspect → Rețete**, apply a desktop preset. **Fundal** has four new seasonal landscapes.
+  Turn on **Clocot în bara de sus** under **Animații** for bubbles when the CPU gauge runs hot.
+* **Ciorba Store → Meniul zilei** picks three local recommendations each day, even offline.
+* **Ciorba Connect** lets you enable GSConnect and pair a phone running KDE Connect on the same network.
+* **Curățenie** opens a terminal to review thumbnail caches, trash or unused user Flatpak packages.
+  Emptying trash permanently removes its contents, including folders.
+* **Despre CiorbaOS** shows hardware and credits. Triple-click the crest for the Ministry.
+* The Ciorba sound theme adds login, message, power connection and error cues.
+* Run `ciorba` for a random soup recipe. On the desktop, bare `ciorbafetch` also opens
+  https://gov.ciorba.me in your default browser. Use `ciorbafetch --backend ascii` for terminal-only
+  output. The automatic shell greeting uses `--short` and never opens a browser.
 
 ## A look around
 

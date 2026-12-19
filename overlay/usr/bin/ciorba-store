@@ -650,10 +650,10 @@ def app_row(window, app):
 
 def daily_menu(catalog, day):
     featured = [app for app in catalog if app.get("featured")]
-    if not featured:
-        return []
+    if len(featured) <= 3:
+        return featured
     start = day.toordinal() * 3 % len(featured)
-    return (featured[start:] + featured[:start])[:min(3, len(featured))]
+    return (featured[start:] + featured[:start])[:3]
 
 
 def app_card(window, app):

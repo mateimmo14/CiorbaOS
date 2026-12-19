@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 mateimmo14
 """ciorbafetch - a bowl of system information, served with a picture.
 
-  ciorbafetch              full display (picture + info)
+  ciorbafetch              full display and open https://gov.ciorba.me on the desktop
   ciorbafetch --short      one warm line, used by new shells
   ciorbafetch --backend X  force a picture backend: kitty | chafa | ascii | none
   ciorbafetch --image FILE use another picture

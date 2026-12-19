@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Curățenie
+Exec=kitty --class os.ciorba.Clean ciorba-clean
+Icon=user-trash
+Terminal=false
+Categories=GTK;Utility;
+StartupWMClass=os.ciorba.Clean

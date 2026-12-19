@@ -222,4 +222,8 @@ qt5-style-plugins
 # Piper
 xdg-utils
 gnome-shell-extension-gsconnect
-libcanberra-gtk3-bin
+gnome-session-canberra
+openssl
+sshfs
+gir1.2-gsound-1.0
+gir1.2-upowerglib-1.0

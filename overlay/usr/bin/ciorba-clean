@@ -1,0 +1,83 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Interactive cleanup. No privilege elevation or recursive filesystem deletion."""
+import os
+import stat
+import subprocess
+from pathlib import Path
+
+
+def thumbnails(cache):
+    root = cache / "thumbnails"
+    if root.is_symlink():
+        return
+    for size in ("normal", "large", "x-large", "xx-large"):
+        folder = root / size
+        if folder.is_symlink():
+            continue
+        for path in folder.glob("*.png"):
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode):
+                yield path, info
+
+
+def confirm():
+    return input("Ștergi definitiv elementele afișate? Scrie DA pentru a confirma: ") == "DA"
+
+
+def clear_cache():
+    cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache")
+    if not cache.is_absolute():
+        raise ValueError
+    entries = list(thumbnails(cache))
+    for path, info in entries:
+        print(repr(str(path)), info.st_size, "B")
+    if not entries:
+        print("Nu există miniaturi în memoria temporară.")
+    elif confirm():
+        for path, info in entries:
+            if path.lstat() == info:
+                path.unlink()
+
+
+def empty_trash():
+    def preview():
+        return subprocess.check_output(["gio", "trash", "--list"], text=True).splitlines()
+    items = preview()
+    if not items:
+        print("Coșul este gol.")
+        return
+    for item in items:
+        print(repr(item))
+    if confirm():
+        if sorted(preview()) != sorted(items):
+            print("Conținutul coșului s-a schimbat. Verifică din nou lista.")
+            return
+        subprocess.run(["gio", "trash", "--empty"], check=True)
+
+
+def main():
+    while True:
+        print("\nCurățenie\n1  Miniaturi temporare\n2  Coșul de gunoi (inclusiv conținutul dosarelor)"
+              "\n3  Pachete Flatpak nefolosite din contul tău\n0  Închide")
+        choice = input("Alege o opțiune: ")
+        try:
+            if choice == "0":
+                return
+            if choice == "1":
+                clear_cache()
+            elif choice == "2":
+                empty_trash()
+            elif choice == "3":
+                # Flatpak displays the transaction and asks the user before removing anything.
+                subprocess.run(["flatpak", "uninstall", "--user", "--unused"], check=True)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            print("Operațiunea nu s-a încheiat. Verifică permisiunile și lista de fișiere.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        pass

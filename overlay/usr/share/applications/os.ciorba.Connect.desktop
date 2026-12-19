@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Ciorba Connect
+Exec=ciorba-info --connect
+Icon=phone
+Terminal=false
+Categories=GTK;Utility;
+StartupWMClass=os.ciorba.Connect
