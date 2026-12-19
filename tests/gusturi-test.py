@@ -573,17 +573,25 @@ def desktop_recipe():
     try:
         app, win = gusturi_window("aspect")
         win.iface.set_boolean("enable-animations", False)
-        row = next(w for w in descendants(win.stack.get_child_by_name("aspect"))
-                   if isinstance(w, Adw.ActionRow) and w.get_title() == "La munte")
-        row.emit("activated")
-        pump()
-        assert look.current_wallpaper_path(win.background, True) == path
-        assert look.read_accent(HOME_CFG) == "beet"
-        assert look.schema_settings(gusturi.DOCK_SCHEMA).get_string("dock-position") == "LEFT"
-        assert win.bors.get_double("animation-speed") == 0.8
+        page = win.stack.get_child_by_name("aspect")
+        dock = look.schema_settings(gusturi.DOCK_SCHEMA)
+        for title, image, mode, accent, side, speed in [
+            ("La munte", "iarna.jpg", "dark", "beet", "LEFT", 0.8),
+            ("Lămâie de vară", "lamaie-de-zi.jpg", "light", "lemon", "BOTTOM", 1.0),
+            ("Smântână cu verdeață", "patrunjel-de-zi.jpg", "light", "parsley", "LEFT", 0.8),
+            ("Seară cu sfeclă", "sfecla-de-seara.jpg", "dark", "beet", "BOTTOM", 0.8),
+        ]:
+            row, = find_rows(page, title)
+            row.emit("activated")
+            pump()
+            assert look.current_wallpaper_path(win.background, mode == "dark") == os.path.join(WALLS, image)
+            assert win.iface.get_string("color-scheme") == f"prefer-{mode}"
+            assert look.read_accent(HOME_CFG) == accent
+            assert dock.get_string("dock-position") == side
+            assert win.bors.get_double("animation-speed") == speed
+            assert not win.iface.get_boolean("enable-animations")
         win.bors.reset("animation-speed")
-        look.schema_settings(gusturi.DOCK_SCHEMA).reset("dock-position")
-        assert not win.iface.get_boolean("enable-animations")
+        dock.reset("dock-position")
         win.iface.set_boolean("enable-animations", True)
         win.close()
     finally:

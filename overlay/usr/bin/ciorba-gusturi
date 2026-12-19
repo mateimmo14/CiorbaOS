@@ -287,6 +287,12 @@ class GusturiWindow(Adw.ApplicationWindow):
              ("light", "primavara", "parsley", "BOTTOM", 1.0)),
             ("Cu piper", "Întunecat · toamnă · roșie · dock la dreapta · mișcare rapidă",
              ("dark", "toamna", "tomato", "RIGHT", 1.4)),
+            ("Lămâie de vară", "Luminos · fundal cu lămâie · accent galben · dock jos · mișcare normală",
+             ("light", "lamaie-de-zi", "lemon", "BOTTOM", 1.0)),
+            ("Smântână cu verdeață", "Luminos · fundal cu pătrunjel · accent verde · dock la stânga · mișcare lentă",
+             ("light", "patrunjel-de-zi", "parsley", "LEFT", 0.8)),
+            ("Seară cu sfeclă", "Întunecat · fundal cu sfeclă · accent vișiniu · dock jos · mișcare lentă",
+             ("dark", "sfecla-de-seara", "beet", "BOTTOM", 0.8)),
         ]:
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
@@ -295,8 +301,8 @@ class GusturiWindow(Adw.ApplicationWindow):
         return self._page(picker_group, recipes, preview, hours)
 
     def apply_recipe(self, row, params):
-        mode, season, accent, side, speed = params
-        path = os.path.join(look.wallpaper_dir(), season + ".jpg")
+        mode, wallpaper, accent, side, speed = params
+        path = os.path.join(look.wallpaper_dir(), wallpaper + ".jpg")
         if not os.path.isfile(path) or self.background is None:
             self.toasts.add_toast(Adw.Toast(title="Fundalul ales nu este disponibil."))
             return
