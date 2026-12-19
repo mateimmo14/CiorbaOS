@@ -90,7 +90,7 @@ def write_stub_schemas(directory, with_desktop_extras=True):
         files["org.gnome.shell.extensions.dash-to-dock.gschema.xml"] = _stub(
             "org.gnome.shell.extensions.dash-to-dock", "/org/gnome/shell/extensions/dash-to-dock/", [
                 '<key name="dock-position" enum="org.gnome.shell.extensions.dash-to-dock.position"><default>\'BOTTOM\'</default></key>',
-                _key("dash-max-icon-size", "i", "48"), _key("intellihide", "b", "true"),
+                _key("dash-max-icon-size", "i", "48"), _key("intellihide", "b", "true"), _key("dock-fixed", "b", "false"),
                 _key("extend-height", "b", "false"), _key("show-trash", "b", "true")], enums)
         files["org.gnome.desktop.peripherals.gschema.xml"] = _stub(
             "org.gnome.desktop.peripherals.touchpad", "/org/gnome/desktop/peripherals/touchpad/", [_key("tap-to-click", "b", "false")])
@@ -439,7 +439,14 @@ def dock_page_rows_write_keys():
     assert dock.get_int("dash-max-icon-size") == 32
     size.set_value(200)  # the spin row clamps to the range of the key
     assert 16 <= dock.get_int("dash-max-icon-size") <= 64
-    for title, key, start in (("Ascunde automat dock-ul", "intellihide", True), ("Dock pe toată latura", "extend-height", False),
+    row = find_rows(win, "Ascunde automat dock-ul")[0]
+    start_hidden = not dock.get_boolean("dock-fixed")
+    assert row.get_active() is start_hidden
+    row.set_active(not start_hidden)
+    assert dock.get_boolean("dock-fixed") is start_hidden and dock.get_boolean("intellihide") is (not start_hidden)
+    dock.set_boolean("dock-fixed", not start_hidden)  # a change from outside moves the switch
+    assert row.get_active() is start_hidden
+    for title, key, start in (("Dock pe toată latura", "extend-height", False),
                               ("Arată coșul de gunoi", "show-trash", True)):
         row = find_rows(win, title)[0]
         assert row.get_active() is start and dock.get_boolean(key) is start

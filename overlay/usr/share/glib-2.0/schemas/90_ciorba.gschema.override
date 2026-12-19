@@ -48,8 +48,8 @@ enabled-extensions=['bors-shell@ciorba.os']
 [org.gnome.shell.extensions.dash-to-dock]
 dock-position='BOTTOM'
 extend-height=false
-dock-fixed=false
-intellihide=true
+dock-fixed=true
+intellihide=false
 dash-max-icon-size=48
 show-trash=false
 # dock motion: snappier than the 0.2 / 0.25 / 0.20 defaults

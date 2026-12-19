@@ -45,6 +45,38 @@ def switch_row(settings, key, title, subtitle=None):
     return row
 
 
+def autohide_row(settings, title, subtitle=None):
+    """The dock's "hide automatically" switch. dash-to-dock has no single key for it: the dock stays put
+    when `dock-fixed` is true (and then reserves its strip of screen, so windows end above it, like macOS);
+    otherwise `intellihide` makes it dodge windows. So the switch flips both together."""
+    if not (look.has_key(settings, "dock-fixed") and look.has_key(settings, "intellihide")):
+        return None
+    row = Adw.SwitchRow(title=title)
+    if subtitle:
+        row.set_subtitle(subtitle)
+    row.set_active(not settings.get_boolean("dock-fixed"))
+    busy = [False]
+
+    def to_settings(_row, _pspec):
+        if busy[0]:
+            return
+        busy[0] = True
+        settings.set_boolean("dock-fixed", not row.get_active())
+        settings.set_boolean("intellihide", row.get_active())
+        busy[0] = False
+
+    def from_settings(_s, _key):
+        if busy[0]:
+            return
+        busy[0] = True
+        row.set_active(not settings.get_boolean("dock-fixed"))
+        busy[0] = False
+
+    row.connect("notify::active", to_settings)
+    settings.connect("changed::dock-fixed", from_settings)
+    return row
+
+
 def spin_row(settings, key, title, subtitle, lower, upper, step=1):
     if not look.has_key(settings, key):
         return None
@@ -307,7 +339,7 @@ class GusturiWindow(Adw.ApplicationWindow):
             n = add_rows(dock_group, [
                 combo_row_enum(dock, "dock-position", "Poziția dock-ului", "De ce parte a ecranului stă", DOCK_POSITIONS),
                 spin_row(dock, "dash-max-icon-size", "Mărimea pictogramelor", "În pixeli, de la 16 la 64", *ICON_SIZE_RANGE, 2),
-                switch_row(dock, "intellihide", "Ascunde automat dock-ul", "Dispare când o fereastră ajunge peste el și revine când muți mouse-ul la margine"),
+                autohide_row(dock, "Ascunde automat dock-ul", "Oprit: dock-ul rămâne mereu vizibil și ferestrele se opresc deasupra lui. Pornit: dispare când o fereastră ajunge peste el"),
                 switch_row(dock, "extend-height", "Dock pe toată latura", "Se întinde ca un panou, de la un capăt la celălalt al ecranului"),
                 switch_row(dock, "show-trash", "Arată coșul de gunoi", None),
             ])
