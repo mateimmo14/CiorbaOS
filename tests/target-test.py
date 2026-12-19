@@ -95,4 +95,3 @@ setup_sh = (repo / "build/chroot/setup.sh").read_text(encoding="utf-8")
 assert "patch-calamares-bootloader.py" in customize_sh
 assert "patch-calamares-bootloader.py" in setup_sh
 print("Bootloader /dev/disk/by-id patch test passed")
-
