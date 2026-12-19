@@ -12,7 +12,8 @@
 # shellcheck source=/dev/null
 . /usr/lib/ciorba/release.env   # OS_VERSION, OS_CODENAME
 
-PRETTY="CiorbaOS ${OS_VERSION%.*} (${OS_CODENAME})"
+CODENAME_SUFFIX="${OS_CODENAME:+ ($OS_CODENAME)}"
+PRETTY="CiorbaOS ${OS_VERSION%.*}${CODENAME_SUFFIX}"
 
 # --- os-release ---------------------------------------------------------------
 # ID_LIKE keeps Debian/Ubuntu-aware scripts (apt repos, installers) working.
@@ -22,7 +23,7 @@ cat > /usr/lib/os-release.ciorba <<EOF
 PRETTY_NAME="${PRETTY}"
 NAME="CiorbaOS"
 VERSION_ID="${OS_VERSION%.*}"
-VERSION="${OS_VERSION} (${OS_CODENAME})"
+VERSION="${OS_VERSION}${CODENAME_SUFFIX}"
 VERSION_CODENAME=noble
 ID=ciorbaos
 ID_LIKE="ubuntu debian"

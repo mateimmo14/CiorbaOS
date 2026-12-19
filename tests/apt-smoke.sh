@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # No host package state changes. Use an ephemeral test signer and a local file: archive.
 set -euo pipefail
+. ./build/config.env
 art=$(realpath "${1:?pass the rendered artwork root}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -9,7 +10,7 @@ export GNUPGHOME="$work/keys"
 mkdir -m 700 "$GNUPGHOME"
 gpg --batch --passphrase '' --quick-generate-key 'Piper CI <ci@example.invalid>' ed25519 sign 1d
 gpg --armor --export > "$work/test.asc"
-python3 -I build/updates/packages.py "$art" "$work/debs" 0.6.0 Piper --key "$work/test.asc"
+python3 -I build/updates/packages.py "$art" "$work/debs" "$OS_VERSION" "$OS_CODENAME" --key "$work/test.asc"
 CIORBA_APT_PRIVATE_KEY=$(gpg --armor --export-secret-keys) bash build/updates/repository.sh "$work/debs" "$work/site"
 cd "$work"
 mkdir -p lists/partial cache/archives/partial empty
@@ -44,6 +45,8 @@ grep -Fx 'Pin: origin os.ciorba.me' root/etc/apt/preferences.d/ciorba.pref
 test -x root/usr/lib/ciorba/settings/update-manager
 test -x root/usr/bin/ciorba-store
 test -s root/usr/share/backgrounds/ciorba/iarna.jpg
+grep -Fx "OS_VERSION=\"$OS_VERSION\"" root/usr/lib/ciorba/release.env
+grep -Fx "OS_CODENAME=\"$OS_CODENAME\"" root/usr/lib/ciorba/release.env
 # Simulate a previous install, keeping external dependencies fixed. The Noble
 # solver check separately validates that those dependencies are available.
 for file in debs/*.deb; do

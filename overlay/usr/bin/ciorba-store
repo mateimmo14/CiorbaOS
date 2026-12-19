@@ -28,7 +28,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.6.2"
+VERSION = "0.7.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -41,7 +41,7 @@ API_TTL = 3600          # seconds an API answer is considered fresh
 PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
 ICON_WORKERS = 6
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
-USER_AGENT = "CiorbaStore/0.6 (+https://github.com/mateimmo14/CiorbaOS)"
+USER_AGENT = f"CiorbaStore/{VERSION} (+https://github.com/mateimmo14/CiorbaOS)"
 
 # Our category ids -> Flathub main categories (the API takes lower-case ids).
 CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",
@@ -695,7 +695,9 @@ def installed_release():
     try:
         with open("/usr/lib/ciorba/release.env", encoding="utf-8") as file:
             fields = dict(line.rstrip().split("=", 1) for line in file if "=" in line)
-        return "CiorbaOS " + fields["OS_VERSION"].strip('"') + " „" + fields["OS_CODENAME"].strip('"') + "”"
+        version = fields["OS_VERSION"].strip('"')
+        codename = fields.get("OS_CODENAME", "").strip('"')
+        return f"CiorbaOS {version}" + (f" „{codename}”" if codename else "")
     except (OSError, KeyError):
         return "CiorbaOS " + VERSION
 

@@ -37,6 +37,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**v0.7 development (2026-12-19, `feature/v0.7` per owner).** Numeric version 0.7.0. The owner will choose the ingredient name.
+Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. Ubuntu Dock uses a
+single rounded highlight, a keyboard focus ring and short hover/focus motion. Oala uses XWayland for Mutter's window
+controls with Ubuntu Noble's Kitty 0.32. The CPU gauge burns above 90% load, or above 70% on Intel. The Bors bowl menu
+has **La foc mic**, a local countdown and completion notification. The branch includes the Calamares missing-by-id guard
+from the 0.6.2 patch. The legacy handoff stays on its separate branch. See its v0.7 entry for build status.
+
 **v0.6.2 „Piper” (2026-12-19, feature branch `feature/fix-bootloader-by-id`, NOT released).** Fixed Calamares `bootloader/main.py` crashing right after `grub-install` succeeded (`FileNotFoundError: [Errno 2] ... '/dev/disk/by-id'`, shown in Romanian as `"Fișierul script principal este prost"`).
 Root cause: Ubuntu 24.04's `calamares 3.3.5-0ubuntu4` carries `debian/patches/grub-debconf-config.patch`, which calls `os.listdir("/dev/disk/by-id")` unconditionally inside `get_disk_id()`. In VirtualBox arm64 (and any environment without `/dev/disk/by-id`), that aborts `bootloader/main.py` before installing the EFI fallback (`EFI/BOOT/bootaa64.efi`) and running `grub-mkconfig`.
 Fix: added `build/chroot/patch-calamares-bootloader.py` (copied by `build/stages/40-customize.sh` and executed during `build/chroot/setup.sh` after apt install) to guard `get_disk_id()` with `if not device_name or not os.path.isdir(by_id_path): return None`, extended `tests/target-test.py`, and bumped version strings to `0.6.2` (owner wrote `0.5.2`, referring to `0.6.2`).
