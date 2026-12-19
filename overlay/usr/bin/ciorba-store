@@ -707,7 +707,7 @@ def update_summary(plan, sources):
         title = "CiorbaOS " + release[1] + " este disponibil"
     elif any(line.startswith("Inst ciorba-") for line in installs):
         title = "Actualizări pentru CiorbaOS"
-    elif "ciorbaos-repo.ciorba.me" not in sources:
+    elif "os.ciorba.me/apt" not in sources:
         title = "Lista CiorbaOS nu este disponibilă"
     else:
         title = "CiorbaOS este la zi conform listei locale"

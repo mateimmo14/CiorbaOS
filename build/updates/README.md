@@ -1,8 +1,7 @@
 # Stable CiorbaOS updates
 
-The installed source is `https://ciorbaos-repo.ciorba.me/`. It must serve every requested path over HTTPS,
-including nested paths, without HTML framing. The existing Pages project serves the archive under
-`https://os.ciorba.me/apt/`. The friendly hostname must preserve the rest of the path.
+The installed source is `https://os.ciorba.me/apt/`. It is served directly over HTTPS by the
+existing GitHub Pages site (`main` branch `.github/pages` plus the signed `apt` branch).
 
 ## One-time release setup
 
@@ -32,10 +31,10 @@ including nested paths, without HTML framing. The existing Pages project serves 
    Architecture-all packages. The amd64 release job signs the repository, verifies the signature
    against the ISO public key, and publishes it. A regular non-release test build without the variable
    has the packages but no APT source. Do not distribute that image as a release.
-5. After Pages finishes, check the actual redirect and content. Use a disposable installed VM for APT.
+5. After Pages finishes, check the published archive and content. Use a disposable installed VM for APT.
 
    ```bash
-   curl -fsSL --proto '=https' --proto-redir '=https' https://ciorbaos-repo.ciorba.me/dists/stable/InRelease | head -1
+   curl -fsSL --proto '=https' --proto-redir '=https' https://os.ciorba.me/apt/dists/stable/InRelease | head -1
    sudo apt-get --error-on=any update
    apt-cache policy ciorba-release ciorba-desktop
    apt-get -s dist-upgrade

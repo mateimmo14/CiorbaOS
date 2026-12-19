@@ -39,7 +39,8 @@ for arch in amd64 arm64; do
     cd ..
 done
 cmp test.asc root/usr/share/keyrings/ciorba.asc
-grep -Fx 'URIs: https://ciorbaos-repo.ciorba.me/' root/etc/apt/sources.list.d/ciorba.sources
+grep -Fx 'URIs: https://os.ciorba.me/apt/' root/etc/apt/sources.list.d/ciorba.sources
+grep -Fx 'Pin: origin os.ciorba.me' root/etc/apt/preferences.d/ciorba.pref
 test -x root/usr/lib/ciorba/settings/update-manager
 test -x root/usr/bin/ciorba-store
 test -s root/usr/share/backgrounds/ciorba/iarna.jpg
