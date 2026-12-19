@@ -159,10 +159,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 .step-card p{margin:0;color:var(--text-muted);font-size:0.94rem}
 .req-box{padding:13px 16px;border-radius:var(--radius-ctrl);background-color:var(--card);border:1px solid var(--border);font-size:0.95rem;color:var(--text)}
 .req-box strong{color:var(--highlight-text)}
-.honest-box{background-color:var(--card);border:1px solid var(--border-strong);border-left:6px solid var(--carrot);border-radius:var(--radius-card);padding:22px;box-shadow:0 10px 26px -18px var(--shadow)}
-.honest-box h2{margin:0 0 10px;font-size:clamp(1.4rem,2.8vw,1.85rem);font-weight:800;color:var(--text)}
-.honest-box p{margin:0 0 10px;color:var(--text);font-size:0.98rem;max-width:74ch}
-.honest-box p:last-child{margin-bottom:0}
 .site-footer{padding-block:30px 36px;background-color:var(--bg-elev)}
 .footer-grid{display:flex;flex-direction:column;gap:16px}
 .footer-top{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
@@ -181,7 +177,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 @media (min-width:580px){.container{padding-inline:20px}.hero-grid{padding:32px 28px 34px}.hero-logo{width:70px;height:70px}.hero-actions{flex-direction:row;flex-wrap:wrap}.arch-actions .btn{width:auto}.theme-label-short{display:none}.theme-label-full{display:inline}}
 @media (min-width:640px){:root{--edge-w:18px;--top-band:16px}.section{padding-block:50px}.footer-top{flex-direction:row;align-items:center;justify-content:space-between}}
 @media (min-width:720px){.features-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.feature-card.is-wide{grid-column:1 / -1}.wide-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gallery-item.is-lead{grid-column:1 / -1}.gallery-item.is-lead .gallery-stage{aspect-ratio:16 / 9}.download-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
-@media (min-width:860px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{padding:24px}.honest-box{padding:26px 28px}}
+@media (min-width:860px){.steps-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.card{padding:24px}}
 @media (min-width:920px){.hero-banner{border-radius:var(--radius-hero)}.hero-grid{grid-template-columns:minmax(0,1.06fr) minmax(0,0.94fr);gap:28px;padding:38px 36px 40px}}
 @media (min-width:960px){.site-nav{display:flex}.header-download-mobile{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none !important;animation:none !important}.has-reveal .reveal{opacity:1 !important;transform:none !important}.feature-card:hover,.gallery-item:hover,.hero-preview-btn:hover,.btn:active{transform:none !important}}
@@ -203,7 +199,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 <a href="#imagini">Imagini</a>
 <a href="#descarca">Descarcă</a>
 <a href="#cum-o-incerci">Cum o încerci</a>
-<a href="#sinceritate">Sinceritate</a>
 </nav>
 <div class="header-actions">
 <a class="btn btn-primary btn-compact header-download-mobile" href="#descarca">Descarcă</a>
@@ -450,16 +445,6 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 </li>
 </ol>
 <p class="req-box reveal"><strong>Cerințe minime:</strong> 4 GB RAM, ~25 GB spațiu pe disc.</p>
-</div>
-</section>
-<div class="folk-divider" role="presentation" aria-hidden="true"></div>
-<section id="sinceritate" class="section" aria-labelledby="sinceritate-heading">
-<div class="container">
-<div class="honest-box reveal">
-<h2 id="sinceritate-heading">Sinceritate</h2>
-<p>Imaginea ISO este construită și testată la pornire în mod automat prin GitHub Actions: BIOS, UEFI și Secure Boot pe amd64; UEFI pe arm64.</p>
-<p>O instalare completă pe disc și rularea pe hardware real nu au fost testate încă. Folosește mai întâi o mașină virtuală sau un calculator la care nu ții.</p>
-</div>
 </div>
 </section>
 </main>

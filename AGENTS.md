@@ -37,7 +37,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**v0.7 development (2026-12-19, `feature/v0.7` per owner).** Numeric version 0.7.0. The owner will choose the ingredient name.
+**v0.7.0 „Leuștean” (2026-12-19, merged to `main` and released on `deploy`).**
 Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. The three
 new Gusturi recipes use the shipped lemon, parsley and beet wallpapers with matching accents. The Gusturi
 animation demo fits inside a narrow window so the header controls stay reachable. Ubuntu Dock uses a
