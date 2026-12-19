@@ -11,37 +11,37 @@ Priority: optional
 Description: CiorbaOS desktop component
 
 Package: ciorba-gusturi
-Version: 1.15
+Version: 1.16
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, python3-gi, gir1.2-adw-1
-Filename: pool/main/ciorba-gusturi_1.15_all.deb
-Size: 23476
-SHA256: 91960b60ef8a54da1696a9ea91493e8becfb37e941a2c3db57e445004d9e3bc1
+Filename: pool/main/ciorba-gusturi_1.16_all.deb
+Size: 23468
+SHA256: 2539d6b4ca7fcf0b565737f7174f43b3a74739f7fd01c5f65b53de6cb2ce60d7
 Section: misc
 Priority: optional
 Description: CiorbaOS gusturi component
 
 Package: ciorba-release
-Version: 0.6.0+13
+Version: 0.6.1+14
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates
-Filename: pool/main/ciorba-release_0.6.0+13_all.deb
-Size: 3664
-SHA256: b41922e89220d99869e6a8d55f7fbdf4a53e908305d6a9313cdb527f2c2e5465
+Filename: pool/main/ciorba-release_0.6.1+14_all.deb
+Size: 3660
+SHA256: 94f4eb3e60b2c24893b58b983590cffafac92daa12bd67580a100bf8572bbc01
 Section: misc
 Priority: optional
 Description: CiorbaOS release component
 
 Package: ciorba-store
-Version: 1.17
+Version: 1.18
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, python3-gi, gir1.2-adw-1, pkexec
-Filename: pool/main/ciorba-store_1.17_all.deb
-Size: 25460
-SHA256: df83d3d55aed2368b2392d3ac275cc835cf1f7f662578f9b408c2ab33356978a
+Filename: pool/main/ciorba-store_1.18_all.deb
+Size: 25450
+SHA256: 4128b04220496605e37160925970e1776fb6ed6dcc5322329a9a4eae085fa3b5
 Section: misc
 Priority: optional
 Description: CiorbaOS store component
@@ -59,13 +59,13 @@ Priority: optional
 Description: CiorbaOS themes component
 
 Package: ciorba-tools
-Version: 1.20
+Version: 1.21
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect
-Filename: pool/main/ciorba-tools_1.20_all.deb
-Size: 13370
-SHA256: feb56347f6a6b937e3920cdbe2ac711d67c328dffafcfaf9a686907934f4f0ac
+Filename: pool/main/ciorba-tools_1.21_all.deb
+Size: 13376
+SHA256: fa755adde84459f9604fc4a64e9f58e7c2d564eac4ab107da2c48f794a8c1d39
 Section: misc
 Priority: optional
 Description: CiorbaOS tools component
