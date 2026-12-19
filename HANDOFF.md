@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Piper version, Store rotation and CLI changes committed locally.
-Next: Add Gusturi presets, sound theme and Bors animation.
+Now: Gusturi presets, seasonal artwork, Bors bubbles and sound theme committed locally.
+Next: Complete Connect, About and cleanup. Validate against Noble package metadata.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
