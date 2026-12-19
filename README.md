@@ -117,8 +117,11 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 
 1. Boot the stick. The menu entries are in Romanian; the first one starts the live session.
 2. *Bun venit* opens by itself: **Instalează CiorbaOS** (there is also an icon on the desktop).
-3. Follow Calamares: language, region, keyboard, **disk** (the default is *erase disk*: it is destructive,
-   read the summary page), user, summary. Reboot when asked.
+3. Follow Calamares: language, region, keyboard, **disk** (choose explicitly and check the summary before confirming), user, summary. Reboot when asked.
+
+**Erase disk** deletes all partitions on the selected disk. If the option is missing, unmount the target
+partitions in Frigider and restart the installer. Calamares hides it on mounted disks and inactive RAID.
+Leave the installation media mounted. For a copy failure, check `/var/log/ciorba-rsync.log` in the live session.
 
 Minimum: 2 GB RAM (4 recommended), 12 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
 shim and GRUB.
