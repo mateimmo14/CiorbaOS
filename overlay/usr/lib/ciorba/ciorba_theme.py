@@ -31,6 +31,14 @@ ACCENTS = [
 ]
 DEFAULT_ACCENT = "tomato"
 
+# accent_id -> (light/day filename, dark/night filename)
+ACCENT_WALLPAPERS = {
+    "tomato": ("smantana.jpg", "ciorba-de-seara.jpg"),
+    "parsley": ("patrunjel-de-zi.jpg", "patrunjel-de-seara.jpg"),
+    "lemon": ("lamaie-de-zi.jpg", "lamaie-de-seara.jpg"),
+    "beet": ("sfecla-de-zi.jpg", "sfecla-de-seara.jpg"),
+}
+
 ACCENT_START = "/* >>> CiorbaOS accent (managed by Bun venit; write your own CSS outside these two marker lines) */"
 GTK3_START = "/* >>> CiorbaOS accent (managed by Gusturi and Bun venit; write your own CSS outside these two marker lines) */"
 ACCENT_END = "/* <<< CiorbaOS accent */"

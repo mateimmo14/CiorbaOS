@@ -43,20 +43,23 @@ noted the `feature/piper-v0.6` workflow exception). Bumped `ISO_LABEL` to `CIORB
 Both ISO workflows now run on push to every branch except `main`, `handoff`, and `apt` (releases remain `deploy`-only or
 explicit `workflow_dispatch`). See README for features and `build/updates/README.md` for production signing and Pages setup.
 Stable channel only, served directly at `https://os.ciorba.me/apt/` by the existing GitHub Pages site (no extra DNS redirect needed;
-`Pin: origin os.ciorba.me` uses the hostname only).
+`Pin: origin os.ciorba.me` uses the hostname only). PR #2 (`static.yml` on `main`) is merged, and `CIORBA_APT_PUBLIC_KEY` /
+`CIORBA_APT_PRIVATE_KEY` are configured.
+Added 6 accent-matched wallpapers (Pătrunjel, Lămâie, Sfeclă dark/light; full 8192×4608 WEBP originals unpacked from `wallpapers.zip`,
+23.21 MiB in `assets/`, raw ISO growth 10.33 MiB for 4K JPEGs + previews, `ciorba-themes` deb 14.2 MB; `wallpapers.zip` removed).
+Picking an accent in Gusturi or Bun venit keeps the wallpaper untouched and offers a toast button „Pune și fundalul” to apply
+its day/night pair (`picture-uri` / `picture-uri-dark`; Roșie stays the default).
 Condimente opens unified Store updates from System. CLI output is English. The app grid uses descriptive subtitles.
 Installer extras use packagechooserq@apps, with Extras.js and Extras.qml. The editable hostname defaults to ciorba.
 Wine ships on both architectures. Gaming adds Steam on amd64 and emulators on both. Neovim and the LazyVim starter
 are staged for developer and complete installs. The daily lunch reminder keeps the owner's 13:30–14:30 hours (live check of
 `gov.ciorba.me` and `/guvern` showed only Thu 12:30 cabinet meeting, no specific lunch hours listed).
-Re-verified locally: `tests/apt-smoke.sh` (with freshly rendered artwork), all 7 `tests/*.test.mjs`, `bash -n`, `py_compile`,
-YAML parse of workflows/`mount.conf`, `glib-compile-schemas --strict --dry-run`, `target-test.py`, `calamares-apps-test.py`,
-`app-grid-test.py`, `store-protected-test.py`, `langpatch-test.py`, `look-followers-test.py` passed.
-GTK/Adw tests (`piper-test.py`, `store-extras-test.py`, `store-flathub-test.py`, `welcome-accent-test.py`, `gusturi-test.py`)
-were skipped here due to missing `gir1.2-gtk-4.0`/`gir1.2-adw-1` (and `actionlint` is not installed); earlier Piper runs passed them.
-Verify boot, full install, GNOME integration, audio and pairing in CI or on a disposable VM.
-Remaining before any `deploy` release: merge the `static.yml` PR into `main` and set `CIORBA_APT_PUBLIC_KEY`/`CIORBA_APT_PRIVATE_KEY`
-locally per `build/updates/README.md`. Do not publish without owner approval. Prior Sare notes follow.
+Verified locally: `tests/apt-smoke.sh` (with freshly rendered artwork), `gusturi-test.py` (24/24 under `xvfb-run`),
+`welcome-accent-test.py` (18/18), `piper-test.py`, `store-protected-test.py`, `store-extras-test.py`, `look-followers-test.py` (12/12),
+`langpatch-test.py`, `target-test.py`, `calamares-apps-test.py`, `app-grid-test.py`, all 7 `tests/*.test.mjs`, `py_compile`,
+`bash -n`, YAML parse, and `glib-compile-schemas --strict --dry-run`.
+Releasing as CiorbaOS 0.6 „Piper” on `deploy` per owner request. Verify boot, full install, GNOME integration, wallpaper
+appearance, audio, and phone pairing in CI or on a disposable VM. Prior Sare notes follow.
 
 **Sare history:** 2026-12-19 (0.4 "Cimbru" RELEASED as v0.4.0 on 2026-12-18, commit 2343cb0; **0.5 "Sare" in development on the dev branch, NOT released**: the owner boots each release in VMware and sends bugs, 0.5 is the bug-fix release named after the ingredient that fixes the taste). The user wants this file kept current and everything pushed before usage runs out; the work is handed to another model (Codex) next.
 Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-12-18 13:33, before the 0.2/0.3 work: `main` still has only the OLD amd64 workflow, so "Run workflow" exists for amd64 only and not for arm64 until dev is merged again) and `deploy` (every push there publishes a release, see below). Pushing to `deploy` is outward-facing (public release): only do it when the user asks. The user asked for it for 0.2 and for 0.3 ("Put on deploy"), so 0.3 went out as **v0.3.0 "CiorbaOS 0.3 „Zarzavat”"** (commit 56da168, 2026-12-18): both deploy workflows green (amd64: build + BIOS/UEFI/Secure Boot boot tests; arm64: build + `uefi-arm64` boot test), release has `ciorbaos-0.3.0-{amd64,arm64}.iso` + `.sha256` + `.manifest`, release notes = the commit body (trailers stripped, no session link). Boot screenshots of that build: the BIOS one shows Bun venit fully opaque, tomato buttons, "versiunea 0.3 „Zarzavat”"; the Secure Boot and UEFI finals were caught while the session was still starting (bare desktop / bare grey top bar with a truncated gauge label), not a regression: the UEFI serial log shows the user session scope starting at the very end. No dock appears in any CI frame (dock is `BOTTOM` + `intellihide`; hidden behind the Welcome window or not drawn yet), unverified either way. Commit 4247e49 (system packages unremovable in the Store, per-commit deploy concurrency) is on the dev branch only.
@@ -267,10 +270,14 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 
 **Supplied by the user (source of truth, in `assets/`):**
 - `logo.svg`: the brand logo. NOTE: the user's file was a 512×512 **JPEG** on white, so `prepare_assets.py` cut the disc out with a circular mask and wrapped the pixels in an SVG. If a true vector arrives, just replace `assets/logo.svg`; `generate.py` nests whatever viewBox it has. `logo-original.jpg` is the untouched upload.
-- `wallpaper-dark.webp` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.webp` (desktop `picture-uri`), full-resolution WEBP files (owner-upscaled since 0.4: 8000×4500 both); `generate.py` writes 3840×2160 JPEG q90.
+- `wallpaper-dark.webp` (desktop `picture-uri-dark`, GRUB background, login screen) and `wallpaper-light.webp` (desktop `picture-uri`), full-resolution WEBP files (owner-upscaled since 0.4: 8000×4500 both, ~4.5 MB each); `generate.py` writes 3840×2160 JPEG q90.
+- Six accent-matched photo wallpapers (added in 0.6 „Piper”, all full-resolution **8192×4608** WEBP, 23.21 MiB total in `assets/`, raw ISO growth 10.33 MiB as 4K JPEGs + 480×270 previews):
+  - `wallpaper-patrunjel-dark.webp` (3.28 MiB → `patrunjel-de-seara.jpg`, „Pătrunjel de Seară”) and `wallpaper-patrunjel-light.webp` (3.64 MiB → `patrunjel-de-zi.jpg`, „Pătrunjel de Zi”)
+  - `wallpaper-lamaie-dark.webp` (4.20 MiB → `lamaie-de-seara.jpg`, „Lămâie de Seară”) and `wallpaper-lamaie-light.webp` (4.02 MiB → `lamaie-de-zi.jpg`, „Lămâie de Zi”)
+  - `wallpaper-sfecla-dark.webp` (4.11 MiB → `sfecla-de-seara.jpg`, „Sfeclă de Seară”) and `wallpaper-sfecla-light.webp` (3.97 MiB → `sfecla-de-zi.jpg`, „Sfeclă de Zi”)
 - `ciorbafetch-source.png` (full photo) → `overlay/usr/share/ciorba/ciorbafetch.png` (600×600 centre crop, 256-colour PNG, ~160 KiB because `ciorbafetch` sends the whole file to the terminal).
 - `avatar.png`: the smiling-bowl default profile picture (supplied as a disc on a white 2000x2000 square; cut out with the same circular mask as the logo by `prepare_assets.py --avatar`). Copied to `overlay/etc/skel/.face` and `overlay/usr/share/pixmaps/faces/ciorba-bowl.png`.
-- The third generated wallpaper ("Borș Verde") was **dropped**; the two photo wallpapers are the only choices.
+- The third generated wallpaper ("Borș Verde") was **dropped**; Piper also renders 4 seasonal Carpathian landscape SVGs (`primavara`, `vara`, `toamna`, `iarna`) from code in `artwork/generate.py`.
 
 **Still hand-drawn as SVG from code (until the user says otherwise):** app badges (Store/Welcome/installer; they nest the logo in a viewBox'd `<svg>`), the Plymouth spinner, the 16×16 monochrome panel icon, Calamares welcome art and slides, letter avatars in the Store. Never commit rendered PNGs of these; they are produced by `artwork/generate.py` at build time.
 

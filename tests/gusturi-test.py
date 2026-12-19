@@ -199,6 +199,15 @@ def make_jpeg(path, rgb):
 
 make_jpeg(os.path.join(WALLS, "ciorba-de-seara.jpg"), 0x2B1810FF)
 make_jpeg(os.path.join(WALLS, "smantana.jpg"), 0xFFF4DEFF)
+for _name, _rgb in (
+    ("patrunjel-de-seara.jpg", 0x1E3A1EFF),
+    ("patrunjel-de-zi.jpg", 0xDCEFD4FF),
+    ("lamaie-de-seara.jpg", 0x3D3212FF),
+    ("lamaie-de-zi.jpg", 0xFFF3C4FF),
+    ("sfecla-de-seara.jpg", 0x3A1628FF),
+    ("sfecla-de-zi.jpg", 0xF5D6E4FF),
+):
+    make_jpeg(os.path.join(WALLS, _name), _rgb)
 OWN_PICTURE = os.path.join(TMP, "my picture.jpg")
 make_jpeg(OWN_PICTURE, 0x5B9A3CFF)
 
@@ -237,6 +246,7 @@ def module_is_shared_and_welcome_has_no_copy():
 @test
 def romanian_text_has_no_cedilla():
     for path in (os.path.join(BIN, "ciorba-gusturi"), os.path.join(LIB, "ciorba_look.py"),
+                 os.path.join(LIB, "ciorba_theme.py"), os.path.join(ROOT, "artwork/generate.py"),
                  os.path.join(ROOT, "overlay/usr/share/applications/os.ciorba.Gusturi.desktop")):
         text = read(path)
         for bad in "şŞţŢ":
@@ -292,12 +302,38 @@ def apply_look_writes_the_welcome_values():
 @test
 def wallpaper_helpers():
     shown = look.wallpapers()
-    assert [t for t, _p, _n in shown] == ["Ciorbă de Seară", "Smântână"], shown
+    assert [t for t, _p, _n in shown] == [
+        "Ciorbă de Seară", "Smântână",
+        "Pătrunjel de Seară", "Pătrunjel de Zi",
+        "Lămâie de Seară", "Lămâie de Zi",
+        "Sfeclă de Seară", "Sfeclă de Zi",
+    ], shown
+    for accent_id, (light_name, dark_name) in look.ACCENT_WALLPAPERS.items():
+        assert look.accent_wallpaper_pair(accent_id) == (
+            os.path.join(WALLS, light_name), os.path.join(WALLS, dark_name)
+        ), accent_id
+    assert look.accent_wallpaper_pair("nope") is None
     bg = look.background_settings()
     assert look.set_wallpaper(bg, OWN_PICTURE)
     uri = Gio.File.new_for_path(OWN_PICTURE).get_uri()
     assert "%20" in uri and bg.get_string("picture-uri") == uri and bg.get_string("picture-uri-dark") == uri
     assert look.current_wallpaper_path(bg, True) == OWN_PICTURE and look.current_wallpaper_path(bg, False) == OWN_PICTURE
+    light_p, dark_p = look.accent_wallpaper_pair("parsley")
+    assert look.set_wallpaper_pair(bg, light_p, dark_p)
+    assert look.current_wallpaper_path(bg, False) == light_p and look.current_wallpaper_path(bg, True) == dark_p
+    assert look.set_wallpaper_pair(None, light_p, dark_p) is False
+    # single-key fallback (no picture-uri-dark) must respect the current dark/light look
+    single_dir = tempfile.mkdtemp(dir=TMP)
+    with open(os.path.join(single_dir, "org.gnome.desktop.background.gschema.xml"), "w", encoding="utf-8") as f:
+        f.write(_stub("org.gnome.desktop.background", "/org/gnome/desktop/background/",
+                      [_key("picture-uri", "s", "'file:///default.png'")]))
+    subprocess.run(["glib-compile-schemas", single_dir], check=True)
+    src = Gio.SettingsSchemaSource.new_from_directory(single_dir, None, False)
+    single_bg = Gio.Settings.new_full(src.lookup("org.gnome.desktop.background", False), None, None)
+    assert look.set_wallpaper_pair(single_bg, light_p, dark_p, dark=True)
+    assert look.current_wallpaper_path(single_bg, False) == dark_p
+    assert look.set_wallpaper_pair(single_bg, light_p, dark_p, dark=False)
+    assert look.current_wallpaper_path(single_bg, False) == light_p
     bg.set_string("picture-uri-dark", "")
     assert look.current_wallpaper_path(bg, True) is None
 
@@ -447,7 +483,7 @@ def wallpaper_cards_and_custom_picture():
     app, win = gusturi_window("fundal")
     bg = look.background_settings()
     pick = win.wallpaper_picker
-    assert len(pick.buttons) == 2
+    assert len(pick.buttons) == 8, len(pick.buttons)
     second = os.path.join(WALLS, "smantana.jpg")
     pick.buttons[second].set_active(True)
     assert look.current_wallpaper_path(bg, False) == second and look.current_wallpaper_path(bg, True) == second
@@ -466,6 +502,61 @@ def wallpaper_cards_and_custom_picture():
     pump()
     assert pick.buttons[first].get_active()
     win.close()
+
+
+@test
+def accent_toast_offers_matching_wallpaper_pair():
+    s = iface()
+    bg = look.background_settings()
+    default_light = os.path.join(WALLS, "smantana.jpg")
+    default_dark = os.path.join(WALLS, "ciorba-de-seara.jpg")
+    look.set_wallpaper_pair(bg, default_light, default_dark)
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    look.write_accent("tomato")
+
+    # Gusturi: picking parsley does NOT silently change the wallpaper; toast offers "Pune și fundalul"
+    app, win = gusturi_window("culoare")
+    win.accent_picker._accent_buttons["parsley"].set_active(True)
+    assert look.current_wallpaper_path(bg, False) == default_light
+    assert look.current_wallpaper_path(bg, True) == default_dark
+    toast = win.accent_picker._last_wallpaper_toast
+    assert toast is not None and toast.get_button_label() == "Pune și fundalul"
+    assert "Pătrunjel" in toast.get_title()
+    toast.emit("button-clicked")
+    pump()
+    p_light, p_dark = look.accent_wallpaper_pair("parsley")
+    assert look.current_wallpaper_path(bg, False) == p_light
+    assert look.current_wallpaper_path(bg, True) == p_dark
+    assert win.wallpaper_picker.buttons[p_dark].get_active()
+    look.apply_look(s, "prefer-light", "Ciorba")
+    win.wallpaper_picker.refresh()
+    assert win.wallpaper_picker.buttons[p_light].get_active()
+    win.close()
+
+    # Bun venit: picking lemon does NOT silently change the wallpaper; toast sets lemon day/night pair
+    wapp = welcome.WelcomeApp(False)
+    wapp.register(None)
+    wapp.do_startup()
+    wwin = welcome.WelcomeWindow(wapp, False)
+    wwin.present()
+    pump(100)
+    wpicker = [w for w in descendants(wwin) if isinstance(w, look.AccentPicker)][0]
+    wpicker._accent_buttons["lemon"].set_active(True)
+    assert look.current_wallpaper_path(bg, False) == p_light
+    assert look.current_wallpaper_path(bg, True) == p_dark
+    wtoast = wpicker._last_wallpaper_toast
+    assert wtoast is not None and wtoast.get_button_label() == "Pune și fundalul"
+    assert "Lămâie" in wtoast.get_title()
+    wtoast.emit("button-clicked")
+    pump()
+    l_light, l_dark = look.accent_wallpaper_pair("lemon")
+    assert look.current_wallpaper_path(bg, False) == l_light
+    assert look.current_wallpaper_path(bg, True) == l_dark
+    wwin.close()
+
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    look.set_wallpaper_pair(bg, default_light, default_dark)
+    look.write_accent("tomato")
 
 
 @test

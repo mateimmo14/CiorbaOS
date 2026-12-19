@@ -40,9 +40,9 @@ AUTO_LOOK = ("Automat (zi/noapte)", "Luminoasă ziua, întunecată seara")
 # which beats the application CSS of the app itself (checked on GTK 4.14: the USER define-color wins whatever
 # the insertion order). So one managed block in those two files recolours all of them the next time they start.
 from ciorba_theme import (  # noqa: E402,F401
-    ACCENT_END, ACCENT_START, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id, accent_css,
-    apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir, gtk4_user_dir,
-    kitty_look_conf, kitty_preview_colours,
+    ACCENT_END, ACCENT_START, ACCENT_WALLPAPERS, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id,
+    accent_css, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
+    gtk4_user_dir, kitty_look_conf, kitty_preview_colours,
     read_accent, read_accent_id, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
 from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
@@ -175,13 +175,31 @@ def wallpaper_dir():
 def wallpapers():
     """[(title, absolute path, preview file name)] of the shipped wallpapers (those that exist)."""
     out = []
-    for title, name in (("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
-                        ("Primăvară", "primavara.jpg"), ("Vară", "vara.jpg"),
-                        ("Toamnă", "toamna.jpg"), ("Iarnă", "iarna.jpg")):
+    for title, name in (
+        ("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
+        ("Pătrunjel de Seară", "patrunjel-de-seara.jpg"), ("Pătrunjel de Zi", "patrunjel-de-zi.jpg"),
+        ("Lămâie de Seară", "lamaie-de-seara.jpg"), ("Lămâie de Zi", "lamaie-de-zi.jpg"),
+        ("Sfeclă de Seară", "sfecla-de-seara.jpg"), ("Sfeclă de Zi", "sfecla-de-zi.jpg"),
+        ("Primăvară", "primavara.jpg"), ("Vară", "vara.jpg"),
+        ("Toamnă", "toamna.jpg"), ("Iarnă", "iarna.jpg"),
+    ):
         path = os.path.join(wallpaper_dir(), name)
         if os.path.exists(path):
             out.append((title, path, name))
     return out
+
+
+def accent_wallpaper_pair(accent_id):
+    """(light_path, dark_path) for an accent when both wallpapers exist on disk, else None."""
+    pair = ACCENT_WALLPAPERS.get(accent_id)
+    if pair is None:
+        return None
+    wdir = wallpaper_dir()
+    light_path = os.path.join(wdir, pair[0])
+    dark_path = os.path.join(wdir, pair[1])
+    if os.path.isfile(light_path) and os.path.isfile(dark_path):
+        return (light_path, dark_path)
+    return None
 
 
 def background_settings():
@@ -196,6 +214,21 @@ def set_wallpaper(settings, path):
     settings.set_string("picture-uri", uri)
     if has_key(settings, "picture-uri-dark"):
         settings.set_string("picture-uri-dark", uri)
+    return True
+
+
+def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
+    """Set picture-uri to light_path and picture-uri-dark to dark_path (respecting the current look if only
+    picture-uri exists). Returns False when impossible."""
+    if settings is None or not has_key(settings, "picture-uri"):
+        return False
+    if has_key(settings, "picture-uri-dark"):
+        settings.set_string("picture-uri", Gio.File.new_for_path(light_path).get_uri())
+        settings.set_string("picture-uri-dark", Gio.File.new_for_path(dark_path).get_uri())
+    else:
+        is_dark = desktop_is_dark() if dark is None else dark
+        chosen = dark_path if is_dark else light_path
+        settings.set_string("picture-uri", Gio.File.new_for_path(chosen).get_uri())
     return True
 
 
@@ -362,10 +395,13 @@ class AccentPicker(Gtk.Box):
     """"Condimentul tău": swatches + the honest note. Writes gtk.css/gtk-dark.css (and the extension's
     `accent-color` key when the schema has it) and recolours the window it is in right away."""
 
-    def __init__(self, toasts, bors=None):
+    def __init__(self, toasts, bors=None, background=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.toasts = toasts
         self.bors = bors
+        self.background = background
+        self._suppress_wallpaper_toast = False
+        self._last_wallpaper_toast = None
         self._with_key = has_key(bors, BORS_ACCENT_KEY)
         row = Gtk.Box(spacing=20, halign=Gtk.Align.START)
         current = self._saved_accent = read_accent()
@@ -425,6 +461,33 @@ class AccentPicker(Gtk.Box):
         self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
         self._refresh_accent_provider()
         refresh_previews(accent_id)
+        self._offer_matching_wallpaper(accent_id)
+
+    def _offer_matching_wallpaper(self, accent_id):
+        if self._suppress_wallpaper_toast or self.toasts is None:
+            return
+        bg = self.background if self.background is not None else background_settings()
+        if bg is None or not has_key(bg, "picture-uri"):
+            return
+        pair = accent_wallpaper_pair(accent_id)
+        if pair is None:
+            return
+        light_path, dark_path = pair
+        if has_key(bg, "picture-uri-dark"):
+            if current_wallpaper_path(bg, False) == light_path and current_wallpaper_path(bg, True) == dark_path:
+                return
+        elif current_wallpaper_path(bg, False) == (dark_path if desktop_is_dark() else light_path):
+            return
+        accent_name = accent_by_id(accent_id)[1]
+        toast = Adw.Toast(title=f"Culoare schimbată la {accent_name}. Vrei și fundalul potrivit?",
+                          button_label="Pune și fundalul", timeout=8)
+        toast.connect("button-clicked", self._apply_matching_wallpaper, bg, light_path, dark_path)
+        self._last_wallpaper_toast = toast
+        self.toasts.add_toast(toast)
+
+    def _apply_matching_wallpaper(self, _toast, bg, light_path, dark_path):
+        if not set_wallpaper_pair(bg, light_path, dark_path) and self.toasts is not None:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba fundalul."))
 
 
 # --- "Previzualizare": what the accent and the look change outside this window ---------------------------------
@@ -546,7 +609,7 @@ class WallpaperPicker(Gtk.FlowBox):
     def __init__(self, settings, preview_dir=None, toasts=None):
         items = wallpapers()
         super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=14, row_spacing=14,
-                         min_children_per_line=1, max_children_per_line=max(len(items), 1), valign=Gtk.Align.START)
+                         min_children_per_line=1, max_children_per_line=min(max(len(items), 1), 4), valign=Gtk.Align.START)
         self.settings = settings
         self.toasts = toasts
         self._guard = False

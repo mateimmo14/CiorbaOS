@@ -301,7 +301,11 @@ class GusturiWindow(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title="Fundalul ales nu este disponibil."))
             return
         self.look_picker.buttons[mode].set_active(True)
-        self.accent_picker._accent_buttons[accent].set_active(True)
+        self.accent_picker._suppress_wallpaper_toast = True
+        try:
+            self.accent_picker._accent_buttons[accent].set_active(True)
+        finally:
+            self.accent_picker._suppress_wallpaper_toast = False
         self.use_wallpaper(path)
         dock = look.schema_settings(DOCK_SCHEMA)
         if look.has_key(dock, "dock-position"):
@@ -312,7 +316,7 @@ class GusturiWindow(Adw.ApplicationWindow):
     def _page_culoare(self):
         group = Adw.PreferencesGroup(title="Condimentul tău",
                                      description="Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala.")
-        self.accent_picker = look.AccentPicker(self.toasts, self.bors)
+        self.accent_picker = look.AccentPicker(self.toasts, self.bors, self.background)
         group.add(self.accent_picker)
         self.accent_preview = look.preview_group()
         return self._page(group, self.accent_preview)

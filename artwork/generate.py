@@ -266,6 +266,12 @@ def symbolic_svg():
 WALLPAPERS = {  # output name -> (source asset, display name)
     "ciorba-de-seara": ("wallpaper-dark.webp", "Ciorbă de Seară"),
     "smantana": ("wallpaper-light.webp", "Smântână"),
+    "patrunjel-de-seara": ("wallpaper-patrunjel-dark.webp", "Pătrunjel de Seară"),
+    "patrunjel-de-zi": ("wallpaper-patrunjel-light.webp", "Pătrunjel de Zi"),
+    "lamaie-de-seara": ("wallpaper-lamaie-dark.webp", "Lămâie de Seară"),
+    "lamaie-de-zi": ("wallpaper-lamaie-light.webp", "Lămâie de Zi"),
+    "sfecla-de-seara": ("wallpaper-sfecla-dark.webp", "Sfeclă de Seară"),
+    "sfecla-de-zi": ("wallpaper-sfecla-light.webp", "Sfeclă de Zi"),
 }
 
 
