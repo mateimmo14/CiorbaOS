@@ -57,6 +57,17 @@ cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/packages-$A
    "$ROOT/build/chroot/setup.sh" "$CHROOT/build/"
 chmod +x "$CHROOT/build/setup.sh"
 
+# Install our own packages into the image so dpkg can upgrade the same paths later.
+key=()
+if [[ -s "$ROOT/build/updates/archive.asc" ]]; then
+    key=(--key "$ROOT/build/updates/archive.asc")
+fi
+debs=$(mktemp -d "$WORK/packages.XXXXXX")
+python3 -I "$ROOT/build/updates/packages.py" "$ART" "$debs" "$OS_VERSION" "$OS_CODENAME" "${key[@]}"
+mkdir -p "$CHROOT/build/debs" "$ROOT/apt-debs"
+cp "$debs"/*.deb "$CHROOT/build/debs/"
+cp "$debs"/*.deb "$ROOT/apt-debs/"
+
 # --- run it ------------------------------------------------------------------
 mnt
 chroot "$CHROOT" /usr/bin/env -i \

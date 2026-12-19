@@ -194,6 +194,8 @@ EOF
 # ----------------------------------------------------------------- cleanup --
 say "cleaning up"
 apt-get -y autoremove --purge || true
+# Only now enable our APT source. No network request to a yet-unpublished release during bootstrap.
+dpkg --force-confnew --force-confdef -i /build/debs/*.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /var/cache/debconf/*-old /var/lib/dpkg/*-old
 rm -rf /tmp/* /var/tmp/* /root/.cache /root/.bash_history

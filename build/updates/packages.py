@@ -163,6 +163,7 @@ if __name__ == "__main__":
         parser.error("Package revisions need a full checkout")
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version) or not re.fullmatch(r"[\w -]+", args.codename):
         parser.error("Invalid version or codename")
+    os.umask(0o022)
     args.out.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         with tempfile.TemporaryDirectory() as tmp:
