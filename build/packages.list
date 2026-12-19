@@ -218,3 +218,8 @@ deja-dup
 calamares
 libxcb-cursor0
 qt5-style-plugins
+
+# Piper
+xdg-utils
+gnome-shell-extension-gsconnect
+libcanberra-gtk3-bin

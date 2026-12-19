@@ -7,6 +7,7 @@ The GUI never runs as root. Every change goes through /usr/lib/ciorba/store-help
 via pkexec, which validates its arguments (see that file and the polkit policy).
 """
 import concurrent.futures
+from datetime import date
 import functools
 import hashlib
 import json
@@ -27,7 +28,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -40,7 +41,7 @@ API_TTL = 3600          # seconds an API answer is considered fresh
 PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
 ICON_WORKERS = 6
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
-USER_AGENT = "CiorbaStore/0.5 (+https://github.com/mateimmo14/CiorbaOS)"
+USER_AGENT = "CiorbaStore/0.6 (+https://github.com/mateimmo14/CiorbaOS)"
 
 # Our category ids -> Flathub main categories (the API takes lower-case ids).
 CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",
@@ -647,6 +648,14 @@ def app_row(window, app):
     return row
 
 
+def daily_menu(catalog, day):
+    featured = [app for app in catalog if app.get("featured")]
+    if not featured:
+        return []
+    start = day.toordinal() * 3 % len(featured)
+    return (featured[start:] + featured[:start])[:min(3, len(featured))]
+
+
 def app_card(window, app):
     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
     card.add_css_class("app-card")
@@ -1036,15 +1045,14 @@ class StoreWindow(Adw.ApplicationWindow):
         self.featured_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         eyebrow = Gtk.Label(label="Servit fierbinte", xalign=0)
         eyebrow.add_css_class("eyebrow")
-        ft = Gtk.Label(label="Recomandate", xalign=0)
+        ft = Gtk.Label(label="Meniul zilei", xalign=0)
         ft.add_css_class("section-title")
         self.featured_box.append(eyebrow)
         self.featured_box.append(ft)
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
                            homogeneous=True, row_spacing=14, column_spacing=14)
-        for a in self.catalog:
-            if a.get("featured"):
-                flow.append(app_card(self, a))
+        for app in daily_menu(self.catalog, date.today()):
+            flow.append(app_card(self, app))
         self.featured_box.append(flow)
         col.append(self.featured_box)
 

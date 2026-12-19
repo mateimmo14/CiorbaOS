@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+import random
+
+print(random.choice([
+    """Ciorbă de cartofi · 4 porții
+Călește o ceapă și un morcov în 2 linguri de ulei. Adaugă 4 cartofi
+tăiați cuburi și 1,5 l de apă. Fierbe 20 de minute, adaugă 250 ml de
+borș și mai fierbe 5 minute. Pune sare și leuștean după gust.""",
+    """Ciorbă de fasole · 4 porții
+Fierbe o ceapă, un morcov și un ardei tocate în 1,5 l de apă timp de
+20 de minute. Adaugă 400 g de fasole fiartă, 200 ml de suc de roșii
+și puțin cimbru. Mai fierbe 10 minute. Potrivește de sare și oțet.""",
+    """Ciorbă de dovlecei · 4 porții
+Fierbe un morcov și o ceapă tocate în 1,5 l de apă timp de 10 minute.
+Adaugă doi dovlecei tăiați cuburi și două roșii tocate. După încă
+15 minute, potrivește de sare și zeamă de lămâie. Presară mărar."""
+]))
