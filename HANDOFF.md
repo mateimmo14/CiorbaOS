@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Condimente and app captions implemented. Store update page opened under Xvfb.
-Next: Build six native packages, signed stable indexes and Pages integration.
+Now: Qt click checks for optional apps passed. Presets, Wine and hostname committed. User reported unpackfs rsync code 11 on a 40 GB VM without logs.
+Next: Check mounted target and retain copy errors. Complete APT packaging and release automation.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
