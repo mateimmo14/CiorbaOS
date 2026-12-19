@@ -87,7 +87,7 @@ def scenario(label, presets_v, apps_v, internet, fail_rc=0):
         os.remove(marker)
     assert job.run() is None, label
     assert os.path.islink(root + "/etc/resolv.conf"), f"{label}: resolv.conf symlink not restored"
-    return [c for c in calls if "install" in c and "ubuntu-drivers" not in c], os.path.exists(marker)
+    return [c for c in calls if "install" in c and "apt-get" in c], os.path.exists(marker)
 
 
 def marker_lines():
@@ -138,4 +138,17 @@ else:
 if errors:
     print("\n".join("FAIL: " + e for e in errors))
     sys.exit(1)
+
+# Steam is x86-only. The editor must be staged even when apt has no network.
+from unittest.mock import patch
+with patch.object(job.platform, "machine", return_value="x86_64"):
+    inst, marker = scenario("games", "jocuri", "", True)
+    assert {"steam-installer", "wine32:i386", "retroarch", "mgba-qt"} <= set(inst[0])
+    assert calls.index(["dpkg", "--add-architecture", "i386"]) < calls.index(["apt-get", "-q", "update"])
+with patch.object(job.platform, "machine", return_value="aarch64"):
+    inst, marker = scenario("all", "complet", "", True)
+    assert "steam-installer" not in inst[0] and "retroarch" in inst[0]
+    assert any("/usr/local/bin/nvim" in c for c in calls)
+scenario("developer offline", "dezvoltator", "", False)
+assert any("/usr/local/bin/nvim" in c for c in calls)
 print("OK")

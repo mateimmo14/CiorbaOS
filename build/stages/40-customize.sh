@@ -39,6 +39,7 @@ fi
 # committed under overlay/ (e.g. the ciorbafetch photo) can never be overwritten.
 rsync -a --chown=0:0 --exclude='/grub-bg.png' "$ART/" "$CHROOT/"
 rsync -a --chown=0:0 "$ROOT/overlay/" "$CHROOT/"
+bash "$ROOT/build/ci/editor.sh" "$ARCH" "$CHROOT/usr/share/calamares/ciorba-editor"
 # License + third-party notice travel with the system (the Store's About dialog points here).
 install -D -m 0644 "$ROOT/LICENSE" "$CHROOT/usr/share/doc/ciorbaos/LICENSE"
 install -D -m 0644 "$ROOT/NOTICE.md" "$CHROOT/usr/share/doc/ciorbaos/NOTICE.md"

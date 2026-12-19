@@ -15,6 +15,7 @@
 # The id -> apt packages tables live in /etc/calamares/modules/ciorbaapps.conf. An id can also carry a
 # `command` (the "drivers" choice runs `ubuntu-drivers install` in the target, after the packages).
 import os
+import platform
 import shutil
 
 import libcalamares
@@ -126,10 +127,22 @@ def run():
     cfg = libcalamares.job.configuration
     root = gs.value("rootMountPoint")
     pkgs = chosen_packages(gs, cfg)
+    presets = set((gs.value("packagechooser_presets") or "").split(","))
+    if presets & {"dezvoltator", "complet"}:
+        # The verified editor is on the ISO, even if the network is down.
+        for command in (["mkdir", "-p", "/opt"], ["mv", "-T", "/usr/share/calamares/ciorba-editor", "/opt/ciorba-editor"],
+                        ["install", "-Dm755", "/usr/share/calamares/ciorba-nvim", "/usr/local/bin/nvim"]):
+            if target_env_call(command) != 0:
+                return ("Instalarea Neovim a eșuat", "Verifică spațiul liber și integritatea imaginii de instalare.")
+    steam = bool(presets & {"jocuri", "complet"}) and platform.machine() == "x86_64"
+    if steam:
+        pkgs += ["steam-installer", "wine32:i386"]
     cmds = chosen_commands(gs, cfg)
     if not pkgs and not cmds:
         debug("ciorbaapps: nothing extra was chosen")
         return None
+    if steam and target_env_call(["dpkg", "--add-architecture", "i386"]) != 0:
+        warning("ciorbaapps: could not enable i386 for Steam")
     if not gs.value("hasInternet"):
         warning("ciorbaapps: no internet, skipping: " + " ".join(pkgs + [m for _i, _c, m in cmds]))
         _remember(root, pkgs + [m for _i, _c, m in cmds])

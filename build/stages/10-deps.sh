@@ -22,4 +22,4 @@ apt-get install -y -qq --no-install-recommends \
   debootstrap ubuntu-keyring squashfs-tools xorriso \
   $BOOT_PKGS \
   mtools dosfstools rsync librsvg2-bin python3 python3-pil fonts-dejavu-core \
-  gnupg ca-certificates
+  gnupg ca-certificates curl git

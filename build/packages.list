@@ -230,3 +230,7 @@ openssl
 sshfs
 gir1.2-gsound-1.0
 gir1.2-upowerglib-1.0
+
+# Native Wine on both architectures. Steam adds i386 on amd64.
+wine
+wine64
