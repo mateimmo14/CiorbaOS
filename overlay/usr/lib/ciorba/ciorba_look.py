@@ -33,7 +33,10 @@ AUTO_LOOK = ("Automat (zi/noapte)", "Luminoasă ziua, întunecată seara")
 # The pure parts (accent table, managed blocks for GTK4 + GTK3, the Oala/kitty file, the writers) live in
 # ciorba_theme.py (stdlib only, shared with the look-sync login helper). Re-exported here so both apps keep
 # using `look.<name>`.
-# Every libadwaita/GTK4 app reads ~/.config/gtk-4.0/gtk.css (light) or gtk-dark.css (dark) at USER priority,
+# NOTE (checked under xvfb with libadwaita 1.5): libadwaita reads ONLY ~/.config/gtk-4.0/gtk.css, in both looks;
+# gtk-dark.css is ignored, so the per-look palette lives in gtk.css (see artwork/gtk4palette.py). The accent block
+# is still written to both files, which is harmless.
+# Every libadwaita/GTK4 app reads ~/.config/gtk-4.0/gtk.css at USER priority,
 # which beats the application CSS of the app itself (checked on GTK 4.14: the USER define-color wins whatever
 # the insertion order). So one managed block in those two files recolours all of them the next time they start.
 from ciorba_theme import (  # noqa: E402,F401

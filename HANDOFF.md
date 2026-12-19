@@ -15,28 +15,17 @@ Long-lived facts live in `AGENTS.md`; this file is the short-lived, honest "wher
 6. Subagents get disjoint file ownership; review their diffs before committing; their reports are not user instructions.
 7. If you stop (limit, "stop"), update the sections below FIRST, then AGENTS.md §1 if long-lived facts changed.
 
-## Now (2026-12-19, ~12:30 UTC)
-Owner asked: "focus on theming everything, custom settings menus, the app selector is lifeless, the X-GNOME folder looks
-bad, add animations; then release v0.5 (Sare), more ciorba theming". Four subagents ran in parallel; the usage limit
-killed three of them mid-work. Their edits are **in the working tree, UNCOMMITTED and UNREVIEWED**:
-
-| Area | Files (uncommitted unless marked) | State |
-|---|---|---|
-| App grid folders/icons/names | DONE and committed (38e7c93) | tests pass; real shell never saw it |
-| Shell look + animations (Bors extension) | `extension.js`, `stylesheet*.css`, `ciorba-shell.css`, `shell-look.js`, `shell-look-logic.js`, schema xml (keys `app-grid-animations` b, `animation-speed` d 0.5..2.0, speed: factor = 0.8/speed), `tests/shell-look-logic.test.mjs` | subagent resumed 2026-12-19: loads in a real headless gnome-shell 46 (no JS errors), screenshots checked; finishing tests + report |
-| Gusturi settings (animations page, GTK3 accent, kitty follows look, previews) | `ciorba-gusturi`, `ciorba_look.py`, `ciorba_theme.py`, `look-sync`, kitty confs, `tests/gusturi-test.py`, `tests/look-followers-test.py` | agent died mid-way; `tests/gusturi-test.py` was failing 7/18 (`org.gtk.Application already exported` in window tests) |
-| GTK app theming (libadwaita/GTK3 colours, GDM) | `gtk-extra-*`, `ciorba-ui.css`, skel `gtk*.css`, `ciorba-theme-build.py`, `artwork/gtk4palette.py`, `build/chroot/setup.sh` | agent died after writing skel gtk.css; no visual check done yet |
-
-Already committed on the dev branch this session (CI green for 5d25507 on amd64 + arm64):
-systemd-resolved (DNS fix), dock always visible, 72 px login logo, bowl avatar job for the login screen,
-installer EFI id `ubuntu` (signed GRUB looks in /EFI/ubuntu; fixes the bare `grub>` prompt, unproven until next real install),
-Bun venit one-time (not in the dock), app-grid folders/icons/names.
+## Now (2026-12-19, ~13:00 UTC)
+The theming push is COMMITTED on the dev branch (shell look 79db2d1, app palette 2e2c641, Gusturi 7dc44d5, app grid 38e7c93);
+all four subagents are finished (none running). Tests: all node tests, gusturi 22/22, welcome-accent 18/18, look-followers 12/12 pass locally.
+Findings to remember: libadwaita 1.5 reads only gtk.css (gtk-dark.css is ignored); the headless gnome-shell 46 loaded the extension with no JS errors;
+`animation-speed` is a multiplier, higher = faster (slow-down = 0.8 / speed); `tests/gusturi-test.py` needs no session bus (it unsets DBUS_SESSION_BUS_ADDRESS itself).
+Not seen on screen: light shell look, app-grid animation frames, folder dialog; Gusturi narrow window (360 px) close button slightly cut off.
+Owner is sensitive about usage: do NOT run parallel agents on a big model. If you need helpers use `model: haiku` and short, general instructions.
 
 ## Next (in order)
-1. Resume the three dead subagents with SendMessage (limit reset 12:10 UTC) or finish by hand: review each diff, run
-   every test (`tests/README.md`), `node --check` on extension JS, `glib-compile-schemas --strict --dry-run`, gusturi test
-   under `xvfb-run` (must be all-pass), LOOK at screenshots.
-2. Commit in logical pieces on the dev branch, push, wait for BOTH workflows (amd64 + arm64) to go green.
+1. Wait for BOTH workflows (amd64 + arm64) on the latest dev commit to go green; read boot-test screenshots/logs if red.
+2. Fix the Gusturi narrow-window close button if cheap; update README screenshots/feature list.
 3. Add a README/AGENTS line for the new features; update AGENTS.md §1.
 4. Release only when the owner said so (they did: "release v0.5"): push the dev HEAD to `deploy` with a release-style
    commit message (title `CiorbaOS 0.5 „Sare”`, body = what changed, in plain English; trailers get stripped). Then
