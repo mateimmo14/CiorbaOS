@@ -20,3 +20,13 @@ git -C "$tmp/starter" fetch -q --depth=1 https://github.com/LazyVim/starter.git 
 git -C "$tmp/starter" archive "$ref" | tar -xf - -C "$out/starter"
 test -s "$out/starter/init.lua"
 test -x "$out/bin/nvim"
+
+# Avoid a first-launch race between Mason and LazyVim's parser installer.
+case "$1" in
+    amd64) arch=x64; sha=7e2749220beb2aa6cfdde777b71539bd6dfbbcaf6ad5ecf5c2fe19eeeabb2c6e ;;
+    arm64) arch=arm64; sha=e6f441fac912f570d5acb20102207d72ed7dd45ce4f14db6396e1a72efbbb1e5 ;;
+esac
+curl -fLsS --retry 3 "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-linux-$arch.gz" -o "$tmp/parser.gz"
+echo "$sha  $tmp/parser.gz" | sha256sum --check
+gzip -dc "$tmp/parser.gz" > "$out/bin/tree-sitter"
+chmod 755 "$out/bin/tree-sitter"

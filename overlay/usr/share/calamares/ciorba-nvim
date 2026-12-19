@@ -8,4 +8,5 @@ if [ ! -e "$cfg" ] && [ ! -L "$cfg" ] && [ -z "${NVIM_APPNAME:-}" ]; then
     mkdir "$cfg"
     cp -R /opt/ciorba-editor/starter/. "$cfg/"
 fi
+export PATH="/opt/ciorba-editor/bin:$PATH"
 exec /opt/ciorba-editor/bin/nvim "$@"

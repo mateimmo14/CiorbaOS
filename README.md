@@ -24,6 +24,18 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 ## What's new in Piper
 
+* **Condimente → Sistem → Actualizări software** opens the same update page as Ciorba Store.
+  **Actualizează tot** refreshes APT and updates CiorbaOS, Ubuntu packages and Flatpaks in both scopes.
+  [Stable archive setup and verification](build/updates/README.md) covers the release prerequisites.
+* Bors grid captions explain app names. Terminal commands use English. The desktop stays Romanian.
+* **Gusturi → Obiceiuri de bucătar** includes the 13:30–14:30 local soup break. It sends a notification
+  and suspends the interval reminders without locking the screen.
+* Wine is included on both architectures. The gaming preset adds RetroArch, Nestopia and mGBA,
+  plus the Steam installer and 32-bit Wine on x86-64. ARM Wine alone cannot run x86 binaries.
+* The developer and complete presets include a pinned Neovim with a LazyVim starter. First launch
+  downloads plugins as the current user. Existing Neovim configurations are preserved.
+* The installer suggests `ciorba` as the editable hostname. Extra applications have individual checkboxes.
+
 * In **Gusturi → Aspect → Rețete**, apply a desktop preset. **Fundal** has four new seasonal landscapes.
   Turn on **Clocot în bara de sus** under **Animații** for bubbles when the CPU gauge runs hot.
 * **Ciorba Store → Meniul zilei** picks three local recommendations each day, even offline.
