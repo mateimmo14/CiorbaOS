@@ -1,6 +1,6 @@
 # Stable CiorbaOS updates
 
-The installed source is `https://repo.os.ciorba.me/`. It must serve every requested path over HTTPS,
+The installed source is `https://ciorbaos-repo.ciorba.me/`. It must serve every requested path over HTTPS,
 including nested paths, without HTML framing. The existing Pages project serves the archive under
 `https://os.ciorba.me/apt/`. The friendly hostname must preserve the rest of the path.
 
@@ -35,7 +35,7 @@ including nested paths, without HTML framing. The existing Pages project serves 
 5. After Pages finishes, check the actual redirect and content. Use a disposable installed VM for APT.
 
    ```bash
-   curl -fsSL --proto '=https' --proto-redir '=https' https://repo.os.ciorba.me/dists/stable/InRelease | head -1
+   curl -fsSL --proto '=https' --proto-redir '=https' https://ciorbaos-repo.ciorba.me/dists/stable/InRelease | head -1
    sudo apt-get --error-on=any update
    apt-cache policy ciorba-release ciorba-desktop
    apt-get -s dist-upgrade

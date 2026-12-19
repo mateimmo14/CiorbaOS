@@ -17,9 +17,9 @@ on:
         type: boolean
         default: true
   push:
-    # While the workflow only exists on this branch, GitHub cannot "Run workflow" it (that needs the
-    # file on the default branch), so pushes to the dev branch build + boot-test. Remove after merging to main.
-    branches: ["deploy", "claude/laughing-dirac-r8hv8g"]
+    # Build and boot-test on every branch except main (website), handoff (handoff log), and apt
+    # (signed APT archive data). Releases still only run on deploy or explicit workflow_dispatch.
+    branches-ignore: ["main", "handoff", "apt"]
     paths-ignore: ["**.md", "tests/**"]
   pull_request:
     # PRs from the shared `ai-work` branch (see AGENTS.md section 4, item 10) get the same build + boot test

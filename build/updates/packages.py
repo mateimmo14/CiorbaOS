@@ -81,18 +81,18 @@ def release(root, args):
         raise ValueError("Expected an ASCII-armored public key")
     put(root, "usr/share/keyrings/ciorba.asc", key + "\n")
     put(root, "etc/apt/sources.list.d/ciorba.sources", """Types: deb
-URIs: https://repo.os.ciorba.me/
+URIs: https://ciorbaos-repo.ciorba.me/
 Suites: stable
 Components: main
 Architectures: amd64 arm64
 Signed-By: /usr/share/keyrings/ciorba.asc
 """)
     put(root, "etc/apt/preferences.d/ciorba.pref", """Package: ciorba-*
-Pin: origin repo.os.ciorba.me
+Pin: origin ciorbaos-repo.ciorba.me
 Pin-Priority: 600
 
 Package: *
-Pin: origin repo.os.ciorba.me
+Pin: origin ciorbaos-repo.ciorba.me
 Pin-Priority: -1
 """)
 
