@@ -38,10 +38,15 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > **Workflow for models other than Claude:** work only on branch `ai-work`, open PRs into `claude/laughing-dirac-r8hv8g`, never push to `main`/`deploy` (details: §4 item 10).
 
 **Piper branch update (2026-12-19).** Owner requested a separate branch, `feature/piper-v0.6`, from Sare 8f81cdf.
-See README for the Piper features. All 17 local test scripts passed using signed Noble package lists on a Debian host.
-Verified amd64 package simulation, artwork, schemas and Xvfb windows. Live Flathub returned 403.
-Next verify ISO boots in CI, hardware pairing, sounds, hot panel animation, browser launch and cleanup on a disposable VM.
-No Piper release or ISO run requested. The notes below describe the earlier Sare baseline.
+See README for features and build/updates/README.md for production signing and Pages setup. Stable channel only.
+Condimente opens unified Store updates from System. CLI output is English. The app grid uses descriptive subtitles.
+Installer extras use packagechooserq@apps, with Extras.js and Extras.qml. The editable hostname defaults to ciorba.
+Wine ships on both architectures. Gaming adds Steam on amd64 and emulators on both. Neovim and the LazyVim starter
+are staged for developer and complete installs. The daily lunch reminder uses the owner's hours (site inaccessible).
+Local Python and JS suites, Qt clicks, actionlint, Noble dependency simulations and throwaway signed APT test passed.
+LazyVim launched headless with 27/27 parsers. Owner asked to disregard the VM screenshot. No root cause established.
+No ISO run or release. Verify boot, full install, GNOME integration, audio and pairing in CI or on a disposable VM.
+Do not publish without owner approval. Prior Sare notes follow.
 
 **Sare history:** 2026-12-19 (0.4 "Cimbru" RELEASED as v0.4.0 on 2026-12-18, commit 2343cb0; **0.5 "Sare" in development on the dev branch, NOT released**: the owner boots each release in VMware and sends bugs, 0.5 is the bug-fix release named after the ingredient that fixes the taste). The user wants this file kept current and everything pushed before usage runs out; the work is handed to another model (Codex) next.
 Branches: dev `claude/laughing-dirac-r8hv8g` (PR #1 into `main` was merged 2026-12-18 13:33, before the 0.2/0.3 work: `main` still has only the OLD amd64 workflow, so "Run workflow" exists for amd64 only and not for arm64 until dev is merged again) and `deploy` (every push there publishes a release, see below). Pushing to `deploy` is outward-facing (public release): only do it when the user asks. The user asked for it for 0.2 and for 0.3 ("Put on deploy"), so 0.3 went out as **v0.3.0 "CiorbaOS 0.3 „Zarzavat”"** (commit 56da168, 2026-12-18): both deploy workflows green (amd64: build + BIOS/UEFI/Secure Boot boot tests; arm64: build + `uefi-arm64` boot test), release has `ciorbaos-0.3.0-{amd64,arm64}.iso` + `.sha256` + `.manifest`, release notes = the commit body (trailers stripped, no session link). Boot screenshots of that build: the BIOS one shows Bun venit fully opaque, tomato buttons, "versiunea 0.3 „Zarzavat”"; the Secure Boot and UEFI finals were caught while the session was still starting (bare desktop / bare grey top bar with a truncated gauge label), not a regression: the UEFI serial log shows the user session scope starting at the very end. No dock appears in any CI frame (dock is `BOTTOM` + `intellihide`; hidden behind the Welcome window or not drawn yet), unverified either way. Commit 4247e49 (system packages unremovable in the Store, per-commit deploy concurrency) is on the dev branch only.
