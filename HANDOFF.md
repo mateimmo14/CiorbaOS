@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Piper pushed to feature/piper-v0.6 at ff7a6d6 from Sare 8f81cdf. All 17 local test scripts passed, artwork and GTK windows checked, Noble amd64 package simulation passed. Live Flathub 403. No PR or release.
-Next: On owner request, run CI and verify pairing, sounds, gauge motion, browser and cleanup in a disposable VM.
+Now: Owner requested stable APT via repo.os.ciorba.me for Piper, with unified update settings.
+Next: Integrate settings and package pipeline. No release.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
