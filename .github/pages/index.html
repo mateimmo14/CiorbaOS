@@ -708,6 +708,11 @@ var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.st
 if(controller)opts.signal=controller.signal;
 fetch('https://mail.ciorba.me',opts)
 .then(function(r){
+if(r.status===400){
+setNlStatus('Adresa de e-mail nu este validă. Verifică și încearcă din nou.','is-err');
+nlInput.focus();
+return;
+}
 if(!r.ok)throw new Error('HTTP '+r.status);
 setNlStatus('Te-ai abonat! Te anunțăm la următoarea versiune CiorbaOS.','is-ok');
 nlInput.value='';
