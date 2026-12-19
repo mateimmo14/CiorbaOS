@@ -22,6 +22,22 @@ our license limits what those licenses allow you to do with *those* parts:
 * The "ciorbaapps" Calamares module is written to plug into Calamares (GPL-3.0-or-later). If you hold that it is a
   derivative work, it is available under those terms as well.
 
+## Trademarks
+
+CiorbaOS is an independent project. It is **not** an official Ubuntu or Canonical product and is not endorsed by
+Canonical, the GNOME Project or any other upstream. "Ubuntu" and the Ubuntu logo are trademarks of Canonical Ltd.; the
+name is used here only to say what CiorbaOS is built from ("based on Ubuntu 24.04 LTS"), and the Ubuntu logo is not
+shipped. Canonical's policy is at <https://canonical.com/legal/intellectual-property-policy>. Other names (GNOME,
+Flathub, Calamares, kitty, ...) belong to their owners.
+
+## Source code for the GPL/LGPL parts
+
+Every release ISO contains GPL/LGPL software from the Ubuntu archive. Its exact source is available from Ubuntu
+(`apt source <package>` on an Ubuntu 24.04 system, or <https://archive.ubuntu.com/ubuntu/pool/>); the `.manifest`
+file next to each ISO lists every installed package and version. If you cannot get a source package that way, open an
+issue at <https://github.com/mateimmo14/CiorbaOS/issues> and the source will be provided to you, for at least three
+years after the release.
+
 ## Supplied images
 
 `assets/` holds images supplied by the project owner (logo, two wallpapers, the ciorbafetch photo, the default

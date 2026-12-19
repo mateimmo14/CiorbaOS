@@ -193,3 +193,7 @@ AGENTS.md   handoff log + style guide for whoever continues the work (human or A
 ```
 
 License: [PolyForm Strict 1.0.0](LICENSE), see [NOTICE.md](NOTICE.md).
+
+---
+
+CiorbaOS is an independent project based on Ubuntu 24.04 LTS. It is not an official Ubuntu or Canonical product. See [NOTICE.md](NOTICE.md) for trademarks and where to get the source of the GPL parts.
