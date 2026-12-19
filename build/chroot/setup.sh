@@ -133,7 +133,7 @@ EOF
 
 # ---------------------------------------------------------------- services --
 say "systemd units"
-systemctl enable NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
+systemctl enable systemd-resolved.service NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
 systemctl set-default graphical.target
 # Automatic security updates (unattended-upgrades via apt-daily*.timer) belong to the INSTALLED system.
 # The timers used to be masked here for the live ISO, which would have carried over to every install;
@@ -205,5 +205,7 @@ rm -f /var/lib/ciorba/updates-count
 rm -f /usr/sbin/policy-rc.d
 rm -f /etc/resolv.conf
 ln -s ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# the symlink above is only useful if the resolver that fills it is really installed (0.4 shipped without)
+[ -x /usr/lib/systemd/systemd-resolved ] || { echo "FATAL: systemd-resolved missing, the image would have no DNS" >&2; exit 1; }
 
 say "chroot done 🍲"

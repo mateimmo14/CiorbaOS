@@ -9,6 +9,9 @@
 ## --- base system -----------------------------------------------------------
 systemd-sysv
 systemd-timesyncd
+# name resolution: /etc/resolv.conf points at its stub. On noble it is a separate package and
+# --no-install-recommends skips it, which left 0.4 with a dangling resolv.conf (no DNS at all).
+systemd-resolved
 dbus-user-session
 sudo
 polkitd
