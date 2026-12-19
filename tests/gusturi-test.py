@@ -247,7 +247,7 @@ def romanian_text_has_no_cedilla():
 def desktop_file_and_launcher_wiring():
     desktop = os.path.join(ROOT, "overlay/usr/share/applications/os.ciorba.Gusturi.desktop")
     text = read(desktop)
-    for want in ("Name=Gusturi", "GenericName=Aspect și setări rapide", "Exec=ciorba-gusturi", "Icon=os.ciorba.Gusturi",
+    for want in ("Name=Gusturi", "GenericName=Teme și aspect", "Exec=ciorba-gusturi", "Icon=os.ciorba.Gusturi",
                  "StartupWMClass=os.ciorba.Gusturi"):
         assert want in text, want
     keywords = [l for l in text.splitlines() if l.startswith("Keywords=")][0]

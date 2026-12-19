@@ -1,0 +1,169 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Build Piper's Architecture: all packages from a full checkout and rendered art."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# Only CiorbaOS-owned paths. Leave Ubuntu files, live boot setup and Calamares to the ISO.
+FILES = {
+    "desktop": """
+        usr/share/gnome-shell usr/share/gnome-session usr/share/wayland-sessions
+        usr/share/xsessions usr/share/desktop-directories usr/lib/ciorba/rename-apps.py
+        usr/lib/ciorba/langpatch.py usr/bin/ciorba-settings usr/lib/ciorba/settings
+        usr/share/glib-2.0/schemas/90_ciorba.gschema.override""",
+    "themes": """
+        usr/share/ciorba usr/share/icons/Ciorba usr/lib/ciorba/ciorba-theme-build.py
+        etc/xdg/autostart/libcanberra-login-sound.desktop""",
+    "store": """
+        usr/bin/ciorba-store usr/lib/ciorba/store-helper usr/share/ciorba-store
+        usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop""",
+    "gusturi": """
+        usr/bin/ciorba-gusturi usr/lib/ciorba/ciorba_look.py usr/lib/ciorba/ciorba_theme.py
+        usr/lib/ciorba/look-sync usr/share/applications/os.ciorba.Gusturi.desktop
+        etc/xdg/autostart/ciorba-look-sync.desktop""",
+    "tools": """
+        usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
+        usr/share/applications/os.ciorba.About.desktop usr/share/applications/os.ciorba.Clean.desktop
+        usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
+        etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",
+    "release": """
+        usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check etc/apt/apt.conf.d/99ciorba""",
+}
+ART = {
+    "desktop": "gnome-shell",
+    "themes": "backgrounds ciorba ciorba-welcome gnome-background-properties icons sounds",
+}
+DEPS = {
+    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, ciorba-store",
+    "store": "python3, python3-gi, gir1.2-adw-1, pkexec",
+    "gusturi": "python3, python3-gi, gir1.2-adw-1",
+    "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect",
+    "themes": "python3, yaru-theme-gtk, gnome-session-canberra",
+    "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates",
+}
+POST = {
+    "desktop": """glib-compile-schemas --strict /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas
+glib-compile-schemas /usr/share/glib-2.0/schemas
+""",
+    "themes": """if [ -n "${2:-}" ]; then
+    python3 /usr/lib/ciorba/ciorba-theme-build.py || [ "$?" = 2 ]
+    gtk-update-icon-cache -f -t /usr/share/icons/Ciorba || true
+fi
+""",
+    "release": "/usr/lib/ciorba/rebrand.sh\n",
+}
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-c", f"safe.directory={ROOT}", *args], cwd=ROOT, text=True).strip()
+
+
+def put(root, name, text, mode=0o644):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(mode)
+
+
+def release(root, args):
+    put(root, "usr/lib/ciorba/release.env", f'OS_VERSION="{args.version}"\nOS_CODENAME="{args.codename}"\n')
+    if not args.key:
+        return  # PR builds have no publishing credentials or repository.
+    key = args.key.read_text().strip()
+    if not key.startswith("-----BEGIN PGP PUBLIC KEY BLOCK-----") or "PRIVATE KEY" in key:
+        raise ValueError("Expected an ASCII-armored public key")
+    put(root, "usr/share/keyrings/ciorba.asc", key + "\n")
+    put(root, "etc/apt/sources.list.d/ciorba.sources", """Types: deb
+URIs: https://repo.os.ciorba.me/
+Suites: stable
+Components: main
+Architectures: amd64 arm64
+Signed-By: /usr/share/keyrings/ciorba.asc
+""")
+    put(root, "etc/apt/preferences.d/ciorba.pref", """Package: ciorba-*
+Pin: origin repo.os.ciorba.me
+Pin-Priority: 600
+
+Package: *
+Pin: origin repo.os.ciorba.me
+Pin-Priority: -1
+""")
+
+
+def build(name, root, args):
+    paths = ["overlay/" + p for p in FILES[name].split()]
+    inputs = paths + ["build/updates/packages.py"]
+    if name in ART:
+        inputs += ["artwork", "assets"]
+        for directory in ART[name].split():
+            rel = Path("usr/share") / directory
+            shutil.copytree(args.art / rel, root / rel, symlinks=True)
+    for path in paths:
+        files = git("ls-files", "--", path).splitlines()
+        if not files:
+            raise ValueError(path)
+        for file in files:
+            dst = root / Path(file).relative_to("overlay")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / file, dst, follow_symlinks=False)
+    if name == "desktop":
+        # Match the Ubuntu-session overrides made by chroot/setup.sh.
+        override = next((root / "usr/share/glib-2.0/schemas").glob("*.override"))
+        extra = []
+        keep = False
+        for line in override.read_text().splitlines():
+            if line.startswith("["):
+                keep = ":" not in line
+                line = line.rstrip("]") + ":ubuntu]"
+            if keep:
+                extra.append(line)
+        with override.open("a") as out:
+            out.write("\n" + "\n".join(extra) + "\n")
+    if name == "release":
+        inputs.append("build/config.env")
+        release(root, args)
+    # A full, fast-forward release history keeps untouched components on their previous version.
+    revision = git("rev-list", "--count", "HEAD", "--", *inputs)
+    version = (args.version + "+" if name == "release" else "1.") + revision
+    put(root, "DEBIAN/control", f"""Package: ciorba-{name}
+Version: {version}
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Section: misc
+Priority: optional
+Depends: {DEPS[name]}
+Description: CiorbaOS {name} component
+""")
+    if name in POST:
+        put(root, "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + POST[name], 0o755)
+    conf = sorted("/" + str(p.relative_to(root)) for p in (root / "etc").rglob("*") if p.is_file())
+    if conf:
+        put(root, "DEBIAN/conffiles", "\n".join(conf) + "\n")
+    os.chmod(root, 0o755)
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, args.out], check=True,
+                   env={**os.environ, "SOURCE_DATE_EPOCH": git("log", "-1", "--format=%ct", "--", *inputs)})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("art", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("version")
+    parser.add_argument("codename")
+    parser.add_argument("--key", type=Path)
+    args = parser.parse_args()
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        parser.error("Package revisions need a full checkout")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", args.version) or not re.fullmatch(r"[\w -]+", args.codename):
+        parser.error("Invalid version or codename")
+    args.out.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        with tempfile.TemporaryDirectory() as tmp:
+            build(name, Path(tmp), args)
