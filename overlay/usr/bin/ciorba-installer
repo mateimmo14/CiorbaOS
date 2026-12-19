@@ -18,4 +18,4 @@ if [ ! -r /cdrom/casper/filesystem.squashfs ]; then
     command -v zenity >/dev/null 2>&1 && zenity --error --title="Instalează CiorbaOS" --text="$MSG" 2>/dev/null
     exit 1
 fi
-exec sudo -E env QT_QPA_PLATFORM=xcb calamares "$@"
+exec sudo -E env QT_QPA_PLATFORM=xcb PATH=/usr/lib/ciorba/calamares-modules/bin:/usr/sbin:/usr/bin:/sbin:/bin calamares "$@"

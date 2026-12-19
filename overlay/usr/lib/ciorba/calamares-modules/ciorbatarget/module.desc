@@ -1,0 +1,6 @@
+---
+type: job
+name: ciorbatarget
+interface: python
+script: main.py
+requiredModules: [ mount ]
