@@ -208,28 +208,22 @@ def background_settings():
 
 def set_wallpaper(settings, path):
     """Set the desktop picture for the light AND the dark look to `path`. Returns False when impossible."""
-    if settings is None or not has_key(settings, "picture-uri"):
-        return False
-    uri = Gio.File.new_for_path(path).get_uri()
-    settings.set_string("picture-uri", uri)
-    if has_key(settings, "picture-uri-dark"):
-        settings.set_string("picture-uri-dark", uri)
-    return True
+    return set_wallpaper_pair(settings, path, path)
 
 
 def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
     """Set picture-uri to light_path and picture-uri-dark to dark_path (respecting the current look if only
     picture-uri exists). Returns False when impossible."""
-    if settings is None or not has_key(settings, "picture-uri"):
+    if not has_key(settings, "picture-uri"):
         return False
     if has_key(settings, "picture-uri-dark"):
-        settings.set_string("picture-uri", Gio.File.new_for_path(light_path).get_uri())
-        settings.set_string("picture-uri-dark", Gio.File.new_for_path(dark_path).get_uri())
+        pictures = {"picture-uri": light_path, "picture-uri-dark": dark_path}
     else:
         is_dark = desktop_is_dark() if dark is None else dark
-        chosen = dark_path if is_dark else light_path
-        settings.set_string("picture-uri", Gio.File.new_for_path(chosen).get_uri())
-    return True
+        pictures = {"picture-uri": dark_path if is_dark else light_path}
+    if not all(settings.is_writable(key) and os.path.isfile(path) for key, path in pictures.items()):
+        return False
+    return all(settings.set_string(key, Gio.File.new_for_path(path).get_uri()) for key, path in pictures.items())
 
 
 def current_wallpaper_path(settings, dark):
@@ -399,9 +393,8 @@ class AccentPicker(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.toasts = toasts
         self.bors = bors
-        self.background = background
-        self._suppress_wallpaper_toast = False
-        self._last_wallpaper_toast = None
+        self.background = background if background is not None else background_settings()
+        self.interface = interface_settings()
         self._with_key = has_key(bors, BORS_ACCENT_KEY)
         row = Gtk.Box(spacing=20, halign=Gtk.Align.START)
         current = self._saved_accent = read_accent()
@@ -429,6 +422,21 @@ class AccentPicker(Gtk.Box):
         # Honest about the limits: what follows the accent, and what cannot (the shell theme is one fixed file).
         self.note = Gtk.Label(label=accent_note(self._with_key), xalign=0, wrap=True, css_classes=["caption", "section-sub"])
         self.append(self.note)
+        if has_key(self.background, "picture-uri"):
+            self.wallpaper_button = Gtk.Button(label="Aplică fundalurile", valign=Gtk.Align.CENTER)
+            self.wallpaper_button.connect("clicked", self._apply_matching_wallpaper)
+            self.wallpaper_row = Adw.ActionRow(title="Fundaluri pentru culoarea aleasă",
+                                              activatable_widget=self.wallpaper_button)
+            self.wallpaper_row.add_suffix(self.wallpaper_button)
+            group = Adw.PreferencesGroup()
+            group.add(self.wallpaper_row)
+            self.append(group)
+            for key in ("picture-uri", "picture-uri-dark"):
+                if has_key(self.background, key):
+                    self.background.connect(f"changed::{key}", self._refresh_wallpaper_action)
+            if has_key(self.interface, "color-scheme"):
+                self.interface.connect("changed::color-scheme", self._refresh_wallpaper_action)
+            self._refresh_wallpaper_action()
         self._runtime_accent = None
         self._accent_provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self._accent_provider,
@@ -461,33 +469,32 @@ class AccentPicker(Gtk.Box):
         self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
         self._refresh_accent_provider()
         refresh_previews(accent_id)
-        self._offer_matching_wallpaper(accent_id)
+        self._refresh_wallpaper_action()
 
-    def _offer_matching_wallpaper(self, accent_id):
-        if self._suppress_wallpaper_toast or self.toasts is None:
+    def _refresh_wallpaper_action(self, *_):
+        if not has_key(self.background, "picture-uri"):
             return
-        bg = self.background if self.background is not None else background_settings()
-        if bg is None or not has_key(bg, "picture-uri"):
-            return
-        pair = accent_wallpaper_pair(accent_id)
+        pair = accent_wallpaper_pair(self._saved_accent)
+        self.wallpaper_row.set_visible(pair is not None)
         if pair is None:
             return
         light_path, dark_path = pair
-        if has_key(bg, "picture-uri-dark"):
-            if current_wallpaper_path(bg, False) == light_path and current_wallpaper_path(bg, True) == dark_path:
-                return
-        elif current_wallpaper_path(bg, False) == (dark_path if desktop_is_dark() else light_path):
-            return
-        accent_name = accent_by_id(accent_id)[1]
-        toast = Adw.Toast(title=f"Culoare schimbată la {accent_name}. Vrei și fundalul potrivit?",
-                          button_label="Pune și fundalul", timeout=8)
-        toast.connect("button-clicked", self._apply_matching_wallpaper, bg, light_path, dark_path)
-        self._last_wallpaper_toast = toast
-        self.toasts.add_toast(toast)
+        if has_key(self.background, "picture-uri-dark"):
+            applied = (current_wallpaper_path(self.background, False) == light_path
+                       and current_wallpaper_path(self.background, True) == dark_path)
+        else:
+            path = dark_path if desktop_is_dark() else light_path
+            applied = current_wallpaper_path(self.background, False) == path
+        name = accent_by_id(self._saved_accent)[1]
+        self.wallpaper_row.set_subtitle(f"{name} · fundalurile de zi și de seară")
+        self.wallpaper_button.set_label("Aplicate" if applied else "Aplică fundalurile")
+        self.wallpaper_button.set_sensitive(not applied)
 
-    def _apply_matching_wallpaper(self, _toast, bg, light_path, dark_path):
-        if not set_wallpaper_pair(bg, light_path, dark_path) and self.toasts is not None:
+    def _apply_matching_wallpaper(self, _button):
+        pair = accent_wallpaper_pair(self._saved_accent)
+        if (pair is None or not set_wallpaper_pair(self.background, *pair)) and self.toasts is not None:
             self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba fundalul."))
+        self._refresh_wallpaper_action()
 
 
 # --- "Previzualizare": what the accent and the look change outside this window ---------------------------------
@@ -611,6 +618,7 @@ class WallpaperPicker(Gtk.FlowBox):
         super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=14, row_spacing=14,
                          min_children_per_line=1, max_children_per_line=min(max(len(items), 1), 4), valign=Gtk.Align.START)
         self.settings = settings
+        self.interface = interface_settings()
         self.toasts = toasts
         self._guard = False
         self.buttons = {}
@@ -629,10 +637,12 @@ class WallpaperPicker(Gtk.FlowBox):
         for key in ("picture-uri", "picture-uri-dark"):
             if has_key(settings, key):
                 settings.connect(f"changed::{key}", lambda *_: self.refresh())
+        if has_key(self.interface, "color-scheme"):
+            self.interface.connect("changed::color-scheme", lambda *_: self.refresh())
 
     def refresh(self):
         """Check the card of the picture that is on the desktop now (none when it is a picture of the user's own)."""
-        shown = current_wallpaper_path(self.settings, current_scheme_is_dark(interface_settings()))
+        shown = current_wallpaper_path(self.settings, current_scheme_is_dark(self.interface))
         self._guard = True
         try:
             for path, btn in self.buttons.items():
@@ -643,8 +653,10 @@ class WallpaperPicker(Gtk.FlowBox):
     def _toggled(self, btn, path):
         if self._guard or not btn.get_active():
             return
-        if not set_wallpaper(self.settings, path) and self.toasts is not None:
-            self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba fundalul."))
+        if not set_wallpaper(self.settings, path):
+            self.refresh()
+            if self.toasts is not None:
+                self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba fundalul."))
 
 
 MORE_ROWS = [

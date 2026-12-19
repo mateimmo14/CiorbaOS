@@ -113,7 +113,7 @@ export function checkboxSvg(accent, look = 'dark') {
 }
 
 // Runtime accent stylesheet. uris: {toggle, checkbox} = file:// URIs of the pictures above (optional).
-// Only colours live here; sizes and shapes are in stylesheet*.css.
+// Sizes and shapes generally live in stylesheet*.css.
 export function accentCss(accent, look = 'dark', uris = {}) {
     const p = accentPalette(accent, look);
     const U = '#uiGroup';
@@ -144,7 +144,7 @@ export function accentCss(accent, look = 'dark', uris = {}) {
         '.button:focus', '.icon-button:focus', '.quick-toggle:focus', '.quick-slider .slider-bin:focus',
         '.switcher-list .item-box:focus', '.modal-dialog .modal-dialog-linked-button:focus',
         '.notification-button:focus', '.app-folder-dialog .folder-name-container .folder-name-entry:focus',
-        '#dash .dash-item-container .overview-tile:focus .overview-icon', '.popup-menu-item:focus',
+        '.popup-menu-item:focus',
     ];
     out.push(rule(focus, [`box-shadow: inset 0 0 0 2px ${p.ring} !important`]));
 
@@ -160,6 +160,19 @@ export function accentCss(accent, look = 'dark', uris = {}) {
         [`background-color: ${p.softStrong}`]));
     out.push(rule(['.overview-tile:drop', '.grid-search-result:drop', '.app-folder:drop', '.list-search-result:drop'],
         [`background-color: ${p.soft}`, `box-shadow: inset 0 0 0 2px ${p.accent}`]));
+
+    // Ubuntu Dock puts its icon inside a full-size button. Paint only the
+    // icon so the overview-tile tint does not fill the space around it too.
+    const dock = '#dashtodockContainer #dash .dash-item-container';
+    const buttons = ['.overview-tile', '.app-well-app', '.show-apps'].map(s => `${dock} ${s}`);
+    const icons = state => buttons.map(s => `${s}${state} .overview-icon`);
+    out.push(rule(buttons, ['background-color: transparent', 'box-shadow: none !important']));
+    out.push(rule(icons(''), ['background-color: transparent', 'border-radius: 12px',
+        'box-shadow: none !important', 'transition-duration: 180ms']));
+    out.push(rule(icons('.focused'), [`background-color: ${p.soft}`]));
+    out.push(rule(icons(':hover'), [`background-color: ${p.soft}`]));
+    out.push(rule([...icons(':checked'), ...icons(':active')], [`background-color: ${p.softStrong}`]));
+    out.push(rule(icons(':focus'), [`box-shadow: inset 0 0 0 2px ${p.ring} !important`]));
 
     // single accent strokes
     out.push(rule(['.slider', '.quick-slider .slider'], [`-barlevel-active-background-color: ${p.accent}`, `color: ${p.accent}`]));

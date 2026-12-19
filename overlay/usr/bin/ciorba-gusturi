@@ -301,11 +301,7 @@ class GusturiWindow(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title="Fundalul ales nu este disponibil."))
             return
         self.look_picker.buttons[mode].set_active(True)
-        self.accent_picker._suppress_wallpaper_toast = True
-        try:
-            self.accent_picker._accent_buttons[accent].set_active(True)
-        finally:
-            self.accent_picker._suppress_wallpaper_toast = False
+        self.accent_picker._accent_buttons[accent].set_active(True)
         self.use_wallpaper(path)
         dock = look.schema_settings(DOCK_SCHEMA)
         if look.has_key(dock, "dock-position"):
@@ -390,7 +386,7 @@ class GusturiWindow(Adw.ApplicationWindow):
                 self._speed_row()]
         if any(r is not None for r in rows):
             extra = Adw.PreferencesGroup(title="Cât de repede amesteci",
-                                         description="Doar pentru Bors Desktop (bara de sus, lista de aplicații, prezentarea ferestrelor).")
+                                         description="Viteza mișcărilor din Bors Desktop, inclusiv în dock și în lista de aplicații.")
             add_rows(extra, rows)
             if look.has_key(self.iface, "enable-animations"):
                 self.iface.bind("enable-animations", extra, "sensitive", Gio.SettingsBindFlags.GET)

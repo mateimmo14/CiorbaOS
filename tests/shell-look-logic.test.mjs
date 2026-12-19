@@ -14,6 +14,11 @@ const css = L.accentCss('#5B9A3C', 'dark', {toggle: 'file:///t.svg', checkbox: '
 for (const line of css.split('\n').filter(l => l.endsWith('{') && !l.startsWith('/*')))
     assert.ok(line.startsWith('#uiGroup '), line);         // every rule wins by specificity
 assert.ok(css.includes('#5B9A3C') && css.includes('file:///t.svg'));
+const dock = '#uiGroup #dashtodockContainer #dash .dash-item-container ';
+assert.ok(css.includes(dock + '.show-apps:checked .overview-icon'));
+assert.ok(css.includes(dock + '.app-well-app.focused .overview-icon'));
+assert.ok(css.includes(dock + '.overview-tile:focus .overview-icon'));
+assert.match(css, /\.show-apps \{\n  background-color: transparent;/);
 assert.ok(L.toggleOnSvg('#5B9A3C').includes('#5B9A3C'));
 assert.deepStrictEqual(L.staggerDelays(0), []);
 assert.deepStrictEqual(L.staggerDelays(1), [0]);

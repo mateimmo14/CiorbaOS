@@ -30,6 +30,7 @@ stage { color: #FFF4DE; }
 .bors-title { color: #E2552B; }
 
 .bors-gauge-hot     { color: #FF8A5C; }   /* tomato, bright enough for the broth panel */
+.bors-gauge-burnt   { color: #FF8D87; }
 .bors-gauge-cold    { color: #9CC9F0; }   /* icy */
 .bors-gauge-perfect { color: #8FD16A; }   /* parsley */
 

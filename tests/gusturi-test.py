@@ -505,7 +505,7 @@ def wallpaper_cards_and_custom_picture():
 
 
 @test
-def accent_toast_offers_matching_wallpaper_pair():
+def accent_picker_applies_the_current_matching_wallpaper_pair():
     s = iface()
     bg = look.background_settings()
     default_light = os.path.join(WALLS, "smantana.jpg")
@@ -514,26 +514,34 @@ def accent_toast_offers_matching_wallpaper_pair():
     look.apply_look(s, "prefer-dark", "Ciorba-dark")
     look.write_accent("tomato")
 
-    # Gusturi: picking parsley does NOT silently change the wallpaper; toast offers "Pune și fundalul"
+    # Colors leave the wallpaper alone until the user applies the current pair.
     app, win = gusturi_window("culoare")
-    win.accent_picker._accent_buttons["parsley"].set_active(True)
+    picker = win.accent_picker
+    picker._accent_buttons["lemon"].set_active(True)
+    picker._accent_buttons["parsley"].set_active(True)
     assert look.current_wallpaper_path(bg, False) == default_light
     assert look.current_wallpaper_path(bg, True) == default_dark
-    toast = win.accent_picker._last_wallpaper_toast
-    assert toast is not None and toast.get_button_label() == "Pune și fundalul"
-    assert "Pătrunjel" in toast.get_title()
-    toast.emit("button-clicked")
+    assert picker.wallpaper_button.get_sensitive()
+    assert "Pătrunjel" in picker.wallpaper_row.get_subtitle()
+    picker.wallpaper_button.emit("clicked")
     pump()
     p_light, p_dark = look.accent_wallpaper_pair("parsley")
     assert look.current_wallpaper_path(bg, False) == p_light
     assert look.current_wallpaper_path(bg, True) == p_dark
+    assert not picker.wallpaper_button.get_sensitive()
     assert win.wallpaper_picker.buttons[p_dark].get_active()
     look.apply_look(s, "prefer-light", "Ciorba")
-    win.wallpaper_picker.refresh()
+    pump()
     assert win.wallpaper_picker.buttons[p_light].get_active()
+    assert not look.set_wallpaper_pair(bg, default_light, "/missing-wallpaper.png")
+    assert look.current_wallpaper_path(bg, False) == p_light
+    assert win.use_wallpaper(OWN_PICTURE)
+    assert picker.wallpaper_button.get_sensitive()
+    picker.wallpaper_button.emit("clicked")
+    pump()
     win.close()
 
-    # Bun venit: picking lemon does NOT silently change the wallpaper; toast sets lemon day/night pair
+    # Bun venit uses the same action and settings.
     wapp = welcome.WelcomeApp(False)
     wapp.register(None)
     wapp.do_startup()
@@ -544,10 +552,9 @@ def accent_toast_offers_matching_wallpaper_pair():
     wpicker._accent_buttons["lemon"].set_active(True)
     assert look.current_wallpaper_path(bg, False) == p_light
     assert look.current_wallpaper_path(bg, True) == p_dark
-    wtoast = wpicker._last_wallpaper_toast
-    assert wtoast is not None and wtoast.get_button_label() == "Pune și fundalul"
-    assert "Lămâie" in wtoast.get_title()
-    wtoast.emit("button-clicked")
+    assert wpicker.wallpaper_button.get_sensitive()
+    assert "Lămâie" in wpicker.wallpaper_row.get_subtitle()
+    wpicker.wallpaper_button.emit("clicked")
     pump()
     l_light, l_dark = look.accent_wallpaper_pair("lemon")
     assert look.current_wallpaper_path(bg, False) == l_light

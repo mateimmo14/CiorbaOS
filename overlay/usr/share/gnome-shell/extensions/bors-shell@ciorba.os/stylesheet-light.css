@@ -32,6 +32,7 @@ stage { color: #2B1810; }
 
 /* darker gauge colours: readable on sour cream */
 .bors-gauge-hot     { color: #B8321E; }   /* paprika */
+.bors-gauge-burnt   { color: #9C2716; }
 .bors-gauge-cold    { color: #2D6A9A; }   /* deep icy blue */
 .bors-gauge-perfect { color: #3F7A25; }   /* deep parsley */
 

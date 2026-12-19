@@ -155,6 +155,82 @@ export class AnimationSpeed {
     }
 }
 
+// Ubuntu Dock rebuilds its actors for monitor/layout changes. Watch the
+// dock and its icon list so rebuilt icons pick up the same hover/focus motion.
+export class DockAnimator {
+    constructor() {
+        this._icons = new Map();
+        this._boxes = new Set();
+        this._st = St.Settings.get();
+        this._st.connectObject('notify::enable-animations', () => {
+            if (!this._st.enable_animations) {
+                for (const icon of this._icons.values())
+                    this._resetIcon(icon);
+            }
+        }, this);
+        Main.uiGroup.connectObject('child-added', (_group, dock) => this._watchDock(dock), this);
+        for (const dock of Main.uiGroup.get_children())
+            this._watchDock(dock);
+    }
+
+    _watchDock(dock) {
+        const dash = dock.name === 'dashtodockContainer' ? dock.dash : null;
+        const box = dash?._box;
+        if (!box || this._boxes.has(box))
+            return;
+        this._boxes.add(box);
+        box.connectObject(
+            'child-added', (_box, item) => this._watchIcon(item),
+            'destroy', () => this._boxes.delete(box), this);
+        for (const item of box.get_children())
+            this._watchIcon(item);
+        this._watchIcon(dash._showAppsIcon);
+    }
+
+    _watchIcon(item) {
+        const button = item?.child;
+        const icon = item?.icon ?? button?.icon;
+        if (!(button instanceof St.Button) || !icon || this._icons.has(button))
+            return;
+        this._icons.set(button, icon);
+        const update = () => {
+            const active = button.hover || button.has_key_focus();
+            const scale = active && this._st.enable_animations ? 1.08 : 1;
+            icon.set_pivot_point(0.5, 0.5);
+            icon.ease({
+                scale_x: scale,
+                scale_y: scale,
+                duration: 190,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        };
+        button.connectObject(
+            'notify::hover', update,
+            'key-focus-in', update,
+            'key-focus-out', update,
+            'destroy', () => this._icons.delete(button), this);
+    }
+
+    _resetIcon(icon) {
+        icon.remove_transition('scale-x');
+        icon.remove_transition('scale-y');
+        icon.set_scale(1, 1);
+    }
+
+    destroy() {
+        Main.uiGroup.disconnectObject(this);
+        this._st.disconnectObject(this);
+        for (const box of this._boxes)
+            box.disconnectObject(this);
+        for (const [button, icon] of this._icons) {
+            button.disconnectObject(this);
+            this._resetIcon(icon);
+        }
+        this._boxes.clear();
+        this._icons.clear();
+    }
+}
+
 // ---- app grid ----------------------------------------------------------------------------------------
 export class AppGridAnimator {
     constructor(settings) {
