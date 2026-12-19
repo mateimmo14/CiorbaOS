@@ -1,3 +1,7 @@
+## Piper (feature/piper-v0.6)
+Now: Owner requested v0.6 Piper on a separate branch from 8f81cdf. Sare build untouched.
+Next: Implement desktop features and test locally.
+
 # HANDOFF.md lives on its own branch: `handoff`
 
 This file exists ONLY on the branch `handoff` (owner decision, 2026-12-19). It must never be merged into the dev branch,
