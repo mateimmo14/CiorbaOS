@@ -5,6 +5,7 @@ Next: Once the owner tests the arm64 feature-branch ISO (#50514383306) in Virtua
 
 ## Installed VM bug list (v0.6.x, owner testing 2026-12-19)
 1. Wallpaper is off-center: on the booted arm64 VirtualBox desktop (~16:10 aspect ratio, Sfeclă de Seară wallpaper), the top, bottom, and left folk-art borders are visible (with a gap to the left of the left border), while the right folk-art border is completely missing/cropped off. Check `artwork/generate.py` folk-border coordinates/cropping and GNOME background `picture-options` on non-16:9 screens.
+2. Wallpaper sometimes gets stuck on the previous choice: screenshot shows Gusturi -> Culoare with Lămâie selected and toast "Culoare schimbată la Lămâie. Vrei și fundalul potrivit? [Pune și fundalul]" while the desktop wallpaper stays on Pătrunjel de Seară (the previous accent; also exhibits the same off-center border crop as #1). Check accent-toast "Pune și fundalul" callback / `apply_accent_wallpaper` / `set_wallpaper` in `overlay/usr/lib/ciorba/ciorba_look.py` and `overlay/usr/bin/ciorba-gusturi` (and whether stale toast signals or `picture-uri`/`picture-uri-dark` updates race or apply the prior accent).
 
 # HANDOFF.md lives on its own branch: `handoff`
 
