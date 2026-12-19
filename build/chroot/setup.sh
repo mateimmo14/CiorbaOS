@@ -158,6 +158,7 @@ chmod 600 /etc/netplan/*.yaml 2>/dev/null || true
 cat >> /etc/skel/.bashrc <<'EOF'
 
 # --- CiorbaOS ---------------------------------------------------------------
+if [ -t 1 ]; then export LANGUAGE=en LC_MESSAGES=C.UTF-8; fi
 if [ -t 1 ] && command -v ciorbafetch >/dev/null 2>&1; then ciorbafetch --short; fi
 EOF
 

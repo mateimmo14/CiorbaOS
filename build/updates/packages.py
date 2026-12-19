@@ -29,7 +29,7 @@ FILES = {
         usr/lib/ciorba/look-sync usr/share/applications/os.ciorba.Gusturi.desktop
         etc/xdg/autostart/ciorba-look-sync.desktop""",
     "tools": """
-        usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
+        etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
         usr/share/applications/os.ciorba.About.desktop usr/share/applications/os.ciorba.Clean.desktop
         usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
         etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",

@@ -23,7 +23,7 @@ def thumbnails(cache):
 
 
 def confirm():
-    return input("Ștergi definitiv elementele afișate? Scrie DA pentru a confirma: ") == "DA"
+    return input("Permanently delete the items shown? Type YES to confirm: ") == "YES"
 
 
 def clear_cache():
@@ -34,7 +34,7 @@ def clear_cache():
     for path, info in entries:
         print(repr(str(path)), info.st_size, "B")
     if not entries:
-        print("Nu există miniaturi în memoria temporară.")
+        print("No cached thumbnails.")
     elif confirm():
         for path, info in entries:
             if path.lstat() == info:
@@ -46,22 +46,22 @@ def empty_trash():
         return subprocess.check_output(["gio", "trash", "--list"], text=True).splitlines()
     items = preview()
     if not items:
-        print("Coșul este gol.")
+        print("Trash is empty.")
         return
     for item in items:
         print(repr(item))
     if confirm():
         if sorted(preview()) != sorted(items):
-            print("Conținutul coșului s-a schimbat. Verifică din nou lista.")
+            print("Trash contents changed. Check the list again.")
             return
         subprocess.run(["gio", "trash", "--empty"], check=True)
 
 
 def main():
     while True:
-        print("\nCurățenie\n1  Miniaturi temporare\n2  Coșul de gunoi (inclusiv conținutul dosarelor)"
-              "\n3  Pachete Flatpak nefolosite din contul tău\n0  Închide")
-        choice = input("Alege o opțiune: ")
+        print("\nCleanup\n1  Cached thumbnails\n2  Trash (including folder contents)"
+              "\n3  Unused Flatpak packages in your account\n0  Quit")
+        choice = input("Choose an option: ")
         try:
             if choice == "0":
                 return
@@ -73,7 +73,7 @@ def main():
                 # Flatpak displays the transaction and asks the user before removing anything.
                 subprocess.run(["flatpak", "uninstall", "--user", "--unused"], check=True)
         except (OSError, ValueError, subprocess.CalledProcessError):
-            print("Operațiunea nu s-a încheiat. Verifică permisiunile și lista de fișiere.")
+            print("Operation incomplete. Check your permissions and the file list.")
 
 
 if __name__ == "__main__":

@@ -41,14 +41,14 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"XDG_CACHE_HO
     keep.touch()
     (folder / "link.png").symlink_to(keep)
     (folder.parent / "large").symlink_to(tmp)
-    with patch("builtins.input", return_value="nu"):
+    with patch("builtins.input", return_value="no"):
         clean["clear_cache"]()
         assert thumb.exists()
-    with patch("builtins.input", return_value="DA"):
+    with patch("builtins.input", return_value="YES"):
         clean["clear_cache"]()
         assert not thumb.exists() and keep.exists() and (folder / "link.png").is_symlink()
 with patch("subprocess.check_output", side_effect=["a", "a\nb"]), patch("subprocess.run") as remove, \
-        patch("builtins.input", return_value="DA"):
+        patch("builtins.input", return_value="YES"):
     clean["empty_trash"]()
     remove.assert_not_called()
 

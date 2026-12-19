@@ -35,12 +35,12 @@ TOMATO, PAPRIKA, CREAM = (226, 85, 43), (184, 50, 30), (255, 244, 222)
 PARSLEY, LEMON, CARROT = (91, 154, 60), (242, 193, 78), (240, 138, 36)
 
 WISDOM = [
-    "Ciorba bună nu se grăbește.",
-    "Un pic de smântână face orice bug mai suportabil.",
-    "Un reboot e un borș proaspăt.",
-    "Sudo e ca ardeiul iute: puțin, și cu grijă.",
-    "Lămâie la final, commit la început.",
-    "Backup-ul e ca ciorba de a doua zi: mai bun decât crezi.",
+    "Good soup takes time.",
+    "A little sour cream makes every bug easier to swallow.",
+    "A reboot is a fresh pot of soup.",
+    "Treat sudo like hot peppers. A little goes a long way.",
+    "Commit first, add lemon last.",
+    "Backups are like next-day soup. Better than you think.",
 ]
 
 

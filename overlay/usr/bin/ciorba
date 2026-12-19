@@ -4,16 +4,16 @@
 import random
 
 print(random.choice([
-    """Ciorbă de cartofi · 4 porții
-Călește o ceapă și un morcov în 2 linguri de ulei. Adaugă 4 cartofi
-tăiați cuburi și 1,5 l de apă. Fierbe 20 de minute, adaugă 250 ml de
-borș și mai fierbe 5 minute. Pune sare și leuștean după gust.""",
-    """Ciorbă de fasole · 4 porții
-Fierbe o ceapă, un morcov și un ardei tocate în 1,5 l de apă timp de
-20 de minute. Adaugă 400 g de fasole fiartă, 200 ml de suc de roșii
-și puțin cimbru. Mai fierbe 10 minute. Potrivește de sare și oțet.""",
-    """Ciorbă de dovlecei · 4 porții
-Fierbe un morcov și o ceapă tocate în 1,5 l de apă timp de 10 minute.
-Adaugă doi dovlecei tăiați cuburi și două roșii tocate. După încă
-15 minute, potrivește de sare și zeamă de lămâie. Presară mărar."""
+    """Potato soup · serves 4
+Soften a chopped onion and carrot in 2 tbsp of oil. Add 4 diced potatoes
+and 1.5 L of water. Simmer for 20 minutes, add 250 ml of fermented wheat
+bran broth, then cook for another 5 minutes. Season with salt and lovage.""",
+    """Bean soup · serves 4
+Simmer a chopped onion, carrot and pepper in 1.5 L of water for 20 minutes.
+Add 400 g of cooked beans, 200 ml of tomato juice and a pinch of thyme.
+Cook for another 10 minutes and season with salt and vinegar.""",
+    """Courgette soup · serves 4
+Simmer a chopped carrot and onion in 1.5 L of water for 10 minutes.
+Add 2 diced courgettes and 2 chopped tomatoes. Cook for 15 minutes,
+then season with salt and lemon juice. Finish with fresh dill."""
 ]))
