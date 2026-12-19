@@ -48,6 +48,8 @@ from the 0.6.2 patch. The legacy handoff stays on its separate branch. See its v
 **Mese de lucru** in the Bors menu adds Programare, Birou and Lectură. Presets launch installed apps with GNOME Shell's
 normal workspace and new-window APIs. They use an existing matching or empty workspace when available, falling back to
 the current workspace and leaving existing windows in place.
+The visual pass uses warm, flat app surfaces with thin borders and a single accent line. Bors menus, overview, dock
+and GTK controls use smaller corner radii. Keep circular switches, icons and focus indicators where they aid recognition.
 Verified locally with all Node and Python test scripts (GTK apps under Xvfb), shell syntax, strict Bors schema
 compilation and actionlint. The signed APT smoke test passed on amd64 and arm64 with a temporary local archive.
 Verify the dock and timer in a real Bors session and the bootloader in an arm64 VM install.
@@ -200,7 +202,7 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | Lemon | `#F2C14E` | highlights |
 | Carrot | `#F08A24` | secondary highlight |
 
-**Default look:** dark ("Ciorbă caldă": `Ciorba-dark`, `color-scheme=prefer-dark`, dark wallpaper). Light variant "Smântână" (`Ciorba`, light wallpaper). Rounded corners (10 px controls, 14 px windows, 20–26 px cards/hero), no pure black/white.
+**Default look:** dark ("Ciorbă caldă": `Ciorba-dark`, `color-scheme=prefer-dark`, dark wallpaper). Light variant "Smântână" (`Ciorba`, light wallpaper). Use 5–6 px corners on controls, 8 px on cards and menus, and 10–12 px on larger surfaces. Keep surfaces warm and use color sparingly for emphasis.
 
 **Names** (keep jokes consistent; the real function must stay findable via GenericName/Keywords)
 
@@ -271,7 +273,7 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 6. **Respect the system.** `enable-animations`, dark/light preference, locale. Never promise per-effect compositor animations (GNOME has no such knobs).
 7. **Don't hand-roll what libadwaita has.** `Adw.ToolbarView`, `Adw.StatusPage` (empty states), `Adw.AlertDialog`, `Adw.AboutDialog`, `Adw.SwitchRow`, `Adw.ActionRow`, toasts for outcomes.
 
-**Shared UI patterns** (CSS in `overlay/usr/share/ciorba/ciorba-ui.css`): hero banner = gradient `120deg #F0703F → #E2552B → #B8321E`, radius 26 px, cream text, soft paprika shadow; category chips = pills, selected chip in accent; cards = radius ~20 px, subtle surface, app logo left, source badge („FLATHUB" green pill, apt badge), action button bottom-right; accent button class `suggested-action`/`get-button`; installed button `installed-button`; letter-avatar fallback while a logo downloads; toasts (5 s) for results; `Adw.StatusPage` with a food pun for empty/offline states.
+**Shared UI patterns** live in `overlay/usr/share/ciorba/ciorba-ui.css`. Use a warm surface with a narrow accent rule for banners. Cards and category buttons have small corners and clear edges. Keep labels readable and use the accent for selected categories and primary actions. Use the existing letter-avatar fallback while a logo downloads, toasts for results and `Adw.StatusPage` for empty or offline states.
 
 ### Themes and the boot-to-desktop look
 

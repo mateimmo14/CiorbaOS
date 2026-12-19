@@ -167,7 +167,7 @@ export function accentCss(accent, look = 'dark', uris = {}) {
     const buttons = ['.overview-tile', '.app-well-app', '.show-apps'].map(s => `${dock} ${s}`);
     const icons = state => buttons.map(s => `${s}${state} .overview-icon`);
     out.push(rule(buttons, ['background-color: transparent', 'box-shadow: none !important']));
-    out.push(rule(icons(''), ['background-color: transparent', 'border-radius: 12px',
+    out.push(rule(icons(''), ['background-color: transparent', 'border-radius: 7px',
         'box-shadow: none !important', 'transition-duration: 180ms']));
     out.push(rule(icons('.focused'), [`background-color: ${p.soft}`]));
     out.push(rule(icons(':hover'), [`background-color: ${p.soft}`]));
@@ -187,7 +187,7 @@ export function accentCss(accent, look = 'dark', uris = {}) {
     out.push(rule(['.message-list-controls .dnd-button:focus'], [`border-color: ${p.ring}`]));
     out.push(rule(['#panel .bors-icon'], [`color: ${look === 'light' ? p.accent : CREAM}`]));
     out.push(rule(['.bors-title'], [`color: ${p.accent}`]));
-    out.push(rule(['#panel', '#panel:overview'], [`box-shadow: 0 1px 0 0 ${rgba(p.accent, 0.65)}`]));
+    out.push(rule(['#panel', '#panel:overview'], [`box-shadow: 0 1px 0 0 ${rgba(p.accent, 0.36)}`]));
     out.push(rule(['.app-folder-dialog'], [`border-color: ${rgba(p.accent, 0.45)}`]));
     if (uris.toggle)
         out.push(rule(['.toggle-switch:checked'], [`background-image: url("${uris.toggle}")`]));

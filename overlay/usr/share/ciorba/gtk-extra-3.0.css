@@ -22,10 +22,10 @@ selection { background-color: #E2552B; color: #FFFFFF; }
 textview text selection, entry selection, label selection { background-color: alpha(#E2552B, 0.85); color: #FFFFFF; }
 
 /* a bit rounder, like a bowl */
-window.csd, window.csd decoration { border-radius: 14px 14px 0 0; }
+window.csd, window.csd decoration { border-radius: 10px 10px 0 0; }
 window.csd.maximized, window.csd.maximized decoration, window.csd.tiled decoration { border-radius: 0; }
-button, entry, spinbutton, combobox button { border-radius: 10px; }
-menu, .menu, .popup, popover.background { border-radius: 12px; }
+button, entry, spinbutton, combobox button { border-radius: 6px; }
+menu, .menu, .popup, popover.background { border-radius: 8px; }
 
 /* the thin embroidered line (tomato and parsley rhombi) along the bottom of header bars, laid over the
  * header bar colour (Yaru paints that colour as a gradient image, so it is repeated here per look) */

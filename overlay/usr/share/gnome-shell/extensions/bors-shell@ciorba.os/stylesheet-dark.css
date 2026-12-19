@@ -40,7 +40,7 @@ stage { color: #FFF4DE; }
   background-color: #2B1810;
   color: #FFF4DE;
   border: 1px solid rgba(255, 244, 222, 0.12);
-  box-shadow: 0 6px 18px 0 rgba(15, 8, 5, 0.45);
+  box-shadow: 0 4px 12px 0 rgba(15, 8, 5, 0.45);
 }
 .popup-menu-item { color: #FFF4DE; }
 .popup-menu-item:hover,
@@ -123,7 +123,7 @@ stage { color: #FFF4DE; }
 .notification-banner:active {
   background-color: #2B1810;
   border: 1px solid rgba(226, 85, 43, 0.45);
-  box-shadow: 0 6px 18px 0 rgba(15, 8, 5, 0.45);
+  box-shadow: 0 4px 12px 0 rgba(15, 8, 5, 0.45);
 }
 .notification-banner:hover { background-color: #33201A; }
 .notification-button,
@@ -165,7 +165,7 @@ stage { color: #FFF4DE; }
   background-color: #FFF4DE;
   color: #2B1810;
   border-color: rgba(226, 85, 43, 0.55);
-  box-shadow: 0 12px 36px 0 rgba(10, 5, 3, 0.55);
+  box-shadow: 0 8px 20px 0 rgba(10, 5, 3, 0.55);
 }
 .app-folder-dialog .folder-name-container .folder-name-label { color: #2B1810; }
 .app-folder-dialog .folder-name-container .folder-name-entry { background-color: #F3E1BD; color: #2B1810; }
@@ -208,7 +208,7 @@ stage { color: #FFF4DE; }
   background-color: rgba(43, 24, 16, 0.96);
   color: #FFF4DE;
   border: 1px solid rgba(255, 244, 222, 0.12);
-  box-shadow: 0 8px 24px 0 rgba(10, 5, 3, 0.45);
+  box-shadow: 0 5px 14px 0 rgba(10, 5, 3, 0.45);
 }
 .osd-window .level { -barlevel-background-color: rgba(255, 244, 222, 0.14); -barlevel-active-background-color: #E2552B; }
 .switcher-list .item-box { background-color: transparent; color: #FFF4DE; }
@@ -221,7 +221,7 @@ stage { color: #FFF4DE; }
 .modal-dialog {
   background-color: #2B1810;
   color: #FFF4DE;
-  box-shadow: inset 0 0 0 1px rgba(255, 244, 222, 0.14), 0 12px 36px 0 rgba(10, 5, 3, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 222, 0.14), 0 8px 20px 0 rgba(10, 5, 3, 0.55);
 }
 .end-session-dialog .end-session-dialog-battery-warning,
 .end-session-dialog .dialog-list-title { color: #F2C14E; }
@@ -229,7 +229,7 @@ stage { color: #FFF4DE; }
 .dash-label,
 .screenshot-ui-tooltip { background-color: #2B1810; color: #FFF4DE; border: 1px solid rgba(226, 85, 43, 0.45); }
 
-.tile-preview { background-color: rgba(226, 85, 43, 0.35); border: 1px solid #E2552B; border-radius: 14px; }
+.tile-preview { background-color: rgba(226, 85, 43, 0.35); border: 1px solid #E2552B; border-radius: 6px; }
 
 StScrollBar StButton#vhandle,
 StScrollBar StButton#hhandle { background-color: rgba(255, 244, 222, 0.25); }
