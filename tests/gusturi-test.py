@@ -692,6 +692,9 @@ def narrow_window_collapses():
     pump(200)
     assert win.split.get_collapsed() is True, "at 360 px the sidebar and the page must not sit side by side"
     assert win.toasts.get_width() <= win.get_width(), "page must fit so the header's close button stays visible"
+    win.show_page("aspect", reveal=True)
+    pump(200)
+    assert win.toasts.get_width() <= win.get_width(), "recipe thumbnails must fit in the narrow page"
     win.close()
 
 

@@ -10,10 +10,18 @@ assert.strictEqual(L.textOn('#E2552B'), '#FFFFFF');      // white on tomato (sty
 assert.strictEqual(L.textOn('#F2C14E'), L.BROTH);        // lemon needs dark text
 assert.ok(L.luminance(L.accentFor('light', '#F2C14E')) <= 0.45);
 assert.strictEqual(L.accentFor('dark', '#F2C14E'), '#F2C14E');
+for (const look of ['light', 'dark']) {
+    for (const accent of ['#E2552B', '#F2C14E', '#5B9A3C', '#A8366E', '#000000', '#FFFFFF']) {
+        const palette = L.accentPalette(accent, look);
+        for (const tone of [palette.tonal, palette.tonalHover, palette.tonalActive])
+            assert.ok(L.contrast(tone, palette.tonalText) >= 4.5, `${look} ${accent}: ${tone}`);
+    }
+}
 const css = L.accentCss('#5B9A3C', 'dark', {toggle: 'file:///t.svg', checkbox: 'file:///c.svg'});
 for (const line of css.split('\n').filter(l => l.endsWith('{') && !l.startsWith('/*')))
     assert.ok(line.startsWith('#uiGroup '), line);         // every rule wins by specificity
 assert.ok(css.includes('#5B9A3C') && css.includes('file:///t.svg'));
+assert.ok(css.includes(`background-color: ${L.accentPalette('#5B9A3C').tonal}`));
 const dock = '#uiGroup #dashtodockContainer #dash .dash-item-container ';
 assert.ok(css.includes(dock + '.show-apps:checked .overview-icon'));
 assert.ok(css.includes(dock + '.app-well-app.focused .overview-icon'));

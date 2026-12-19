@@ -54,37 +54,56 @@
 /* <<< CiorbaOS palette */
 /* accent-coloured text, readable on cream and on broth (same line as in the user's gtk.css) */
 @define-color accent_color mix(shade(mix(@accent_bg_color, @accent_fg_color, 0.21), 0.92), @ciorba_dark_probe, 0.32);
+/* Tonal surfaces use the active accent over the current warm palette.
+ * Keep surface text separate from the accent's filled-button text. */
+@define-color ciorba_tonal_surface mix(@card_bg_color, @accent_bg_color, 0.10);
+@define-color ciorba_selection_surface mix(@window_bg_color, @accent_bg_color, 0.22);
+
+.navigation-sidebar > row:selected,
+.navigation-sidebar > row:selected:hover {
+  background-color: @ciorba_selection_surface;
+  color: @window_fg_color;
+}
+.navigation-sidebar > row {
+  border-radius: 8px;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.ciorba-tabs button:checked {
+  background-color: @ciorba_selection_surface;
+  color: @window_fg_color;
+}
 
 /* ---- hero banner ---------------------------------------------------------- */
 .hero {
-  background-color: @card_bg_color;
+  background-color: @ciorba_tonal_surface;
   border: 1px solid alpha(@card_fg_color, 0.18);
   border-top: 3px solid @accent_bg_color;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 22px 26px;
   color: @card_fg_color;
 }
 .hero-title { font-size: 30px; font-weight: 750; letter-spacing: -0.5px; }
 .hero-sub { font-size: 14px; color: alpha(@card_fg_color, 0.8); }
+.store-hero { padding: 14px 18px; }
+.store-hero .hero-title { font-size: 25px; }
 
 /* ---- section headings ----------------------------------------------------- */
 .section-title { font-size: 18px; font-weight: 800; }
 .section-sub   { opacity: 0.65; }
-.eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: @accent_color; }
 
 /* ---- category chips ------------------------------------------------------- */
 flowboxchild.chip-holder { padding: 3px; background: none; border-radius: 5px; outline: none; }
 flowboxchild.chip-holder:selected { background: none; }
 flowboxchild.chip-holder:focus-visible .chip { box-shadow: 0 0 0 2px @accent_color; }
 .chip {
-  padding: 8px 16px;
+  padding: 6px 12px;
   border-radius: 5px;
-  background-color: alpha(currentColor, 0.075);
-  font-weight: 700;
-  transition: background-color 150ms ease;
+  background-color: transparent;
+  font-weight: 600;
+  transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-flowboxchild.chip-holder:hover .chip { background-color: alpha(@accent_bg_color, 0.22); }
-flowboxchild.chip-holder:selected .chip { background-color: @accent_bg_color; color: @accent_fg_color; }
+flowboxchild.chip-holder:hover .chip { background-color: alpha(@accent_bg_color, 0.12); }
+flowboxchild.chip-holder:selected .chip { background-color: @ciorba_selection_surface; color: @window_fg_color; }
 
 /* ---- app cards ------------------------------------------------------------ */
 .app-card {
@@ -92,9 +111,9 @@ flowboxchild.chip-holder:selected .chip { background-color: @accent_bg_color; co
   border-radius: 8px;
   background-color: @card_bg_color;
   border: 1px solid alpha(currentColor, 0.14);
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
 }
-.app-card:hover { border-color: alpha(@accent_color, 0.65); }
+.app-card:hover { border-color: alpha(@accent_color, 0.65); background-color: @ciorba_tonal_surface; }
 .app-card .app-name { font-weight: 800; font-size: 15px; }
 .app-card .app-summary { opacity: 0.7; font-size: 12.5px; }
 
@@ -136,10 +155,11 @@ button.installed-button { border-radius: 5px; padding: 6px 20px; font-weight: 80
 statuspage > scrolledwindow > viewport > box > clamp > box > .title { font-weight: 800; }
 
 /* ---- welcome app ---------------------------------------------------------- */
-.wallpaper-choice { border-radius: 8px; padding: 4px; background: none; border: 2px solid transparent; transition: background-color 150ms ease, border-color 150ms ease; }
+.wallpaper-choice { border-radius: 8px; padding: 4px; background: none; border: 2px solid transparent; transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms cubic-bezier(0.2, 0, 0, 1); }
 .wallpaper-choice:hover { background-color: alpha(@accent_bg_color, 0.07); }
-.wallpaper-choice:checked { border-color: @accent_bg_color; background-color: alpha(@accent_bg_color, 0.12); }
+.wallpaper-choice:checked { border-color: @accent_color; background-color: @ciorba_tonal_surface; }
 .wallpaper-choice picture { border-radius: 6px; }
+.recipe-thumbnail { border: 1px solid alpha(currentColor, 0.16); }
 .big-button { border-radius: 8px; padding: 14px 26px; font-weight: 800; font-size: 16px; }
 
 .hero-title-plain { font-size: 30px; font-weight: 800; letter-spacing: -0.4px; }

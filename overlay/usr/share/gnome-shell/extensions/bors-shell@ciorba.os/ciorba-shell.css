@@ -42,14 +42,19 @@
 .notification-banner { border-radius: 8px; }
 
 /* ---- overview & app grid ------------------------------------------------------------------- */
-.search-entry { border-radius: 6px; transition-duration: 150ms; }
+.search-entry { border-radius: 6px; transition-duration: 180ms; }
 .overview-tile,
-.grid-search-result { border-radius: 10px; transition-duration: 150ms; }
-.app-folder { border-radius: 10px; transition-duration: 150ms; }
+.grid-search-result { border-radius: 10px; transition-duration: 180ms; }
+.app-folder { border-radius: 10px; transition-duration: 180ms; }
 .list-search-result,
-.search-provider-icon { border-radius: 8px; transition-duration: 150ms; }
+.search-provider-icon { border-radius: 8px; transition-duration: 180ms; }
 .search-section-content { border-radius: 10px; }
-.page-navigation-arrow { transition-duration: 150ms; }
+.page-navigation-arrow { transition-duration: 180ms; }
+/* Match the quick press and gentler release of the inner icon. */
+.overview-tile:active,
+.grid-search-result:active,
+.app-folder:active,
+.page-navigation-arrow:active { transition-duration: 95ms; }
 .page-indicator .page-indicator-icon { width: 10px; height: 10px; }
 
 /* The folder surface has a thin visible edge against the overview. */

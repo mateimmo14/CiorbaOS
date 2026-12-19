@@ -146,7 +146,7 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.set_content(self.toasts)
 
         # --- the pages (only those that have something to show) -----------------------------------
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=150)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
         builders = [
             ("aspect", "Aspect", "preferences-desktop-appearance-symbolic", self._page_aspect),
             ("culoare", "Culoare", "color-select-symbolic", self._page_culoare),
@@ -173,7 +173,7 @@ class GusturiWindow(Adw.ApplicationWindow):
         all_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         all_list.add_css_class("navigation-sidebar")
         all_row = self._sidebar_row("preferences-system-symbolic", "Toate setările",
-                                    "Se deschid setările complete GNOME: Wi-Fi, ecran, sunet, conturi…", "adw-external-link-symbolic")
+                                    "Wi-Fi, ecran, sunet și conturi", "adw-external-link-symbolic")
         all_list.append(all_row)
         all_list.connect("row-activated", lambda *_: self.open_system_settings())
         self.all_list = all_list
@@ -183,7 +183,7 @@ class GusturiWindow(Adw.ApplicationWindow):
         side_box.append(Gtk.Separator())
         side_box.append(all_list)
         side_head = Adw.HeaderBar()
-        side_head.set_title_widget(Adw.WindowTitle(title="Gusturi", subtitle="Pune sare după gust"))
+        side_head.set_title_widget(Adw.WindowTitle(title="Gusturi", subtitle="Teme și aspect"))
         side_view = Adw.ToolbarView(content=side_box)
         side_view.add_top_bar(side_head)
         self.side_page = Adw.NavigationPage(title="Gusturi", child=side_view)
@@ -287,14 +287,15 @@ class GusturiWindow(Adw.ApplicationWindow):
              ("light", "primavara", "parsley", "BOTTOM", 1.0)),
             ("Cu piper", "Întunecat · toamnă · roșie · dock la dreapta · mișcare rapidă",
              ("dark", "toamna", "tomato", "RIGHT", 1.4)),
-            ("Lămâie de vară", "Luminos · fundal cu lămâie · accent galben · dock jos · mișcare normală",
+            ("Lămâie de vară", "Luminos · lămâie · dock jos · mișcare normală",
              ("light", "lamaie-de-zi", "lemon", "BOTTOM", 1.0)),
-            ("Smântână cu verdeață", "Luminos · fundal cu pătrunjel · accent verde · dock la stânga · mișcare lentă",
+            ("Smântână cu verdeață", "Luminos · pătrunjel · dock la stânga · mișcare lentă",
              ("light", "patrunjel-de-zi", "parsley", "LEFT", 0.8)),
-            ("Seară cu sfeclă", "Întunecat · fundal cu sfeclă · accent vișiniu · dock jos · mișcare lentă",
+            ("Seară cu sfeclă", "Întunecat · sfeclă · dock jos · mișcare lentă",
              ("dark", "sfecla-de-seara", "beet", "BOTTOM", 0.8)),
         ]:
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+            row.add_prefix(look.recipe_thumbnail(params[1]))
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", self.apply_recipe, params)
             recipes.add(row)

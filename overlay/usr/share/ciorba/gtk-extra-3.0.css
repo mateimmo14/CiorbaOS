@@ -56,7 +56,11 @@ check:checked, radio:checked, check:indeterminate, radio:indeterminate {
 }
 /* sidebars (Rețetar, Vitrina, Frigider, Drivere) with a warm selected row */
 .sidebar row:selected, placessidebar row:selected, stacksidebar row:selected {
-  background-color: alpha(#E2552B, 0.85); color: #FFFFFF;
+  background-color: mix(@ciorba_bg, @accent_bg_color, 0.22); color: @ciorba_fg;
+}
+.sidebar row, placessidebar row, stacksidebar row {
+  border-radius: 6px;
+  transition: background-color 180ms ease-out;
 }
 *:link, button.link { color: @ciorba_link; }
 *:link:visited, button.link:visited { color: @ciorba_link_visited; }

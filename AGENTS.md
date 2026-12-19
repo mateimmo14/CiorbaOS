@@ -50,6 +50,11 @@ normal workspace and new-window APIs. They use an existing matching or empty wor
 the current workspace and leaving existing windows in place.
 The visual pass uses warm, flat app surfaces with thin borders and a single accent line. Bors menus, overview, dock
 and GTK controls use smaller corner radii. Keep circular switches, icons and focus indicators where they aid recognition.
+Gusturi recipes have wallpaper thumbnails. Ciorba Store has a more compact introduction and quieter unselected categories.
+Dark overview folders use the same warm dark surfaces as the rest of Bors. The active workspace uses the accent focus ring.
+Material You direction uses the chosen Ciorba accent for tonal controls and selected rows. First-party apps, stock
+GTK themes, Bors quick settings and Calamares share this treatment. Desktop motion keeps the existing style and speed
+control, with eased hover and press feedback and a shorter gap between app-grid reveals. Keep reduced motion working.
 Verified locally with all Node and Python test scripts (GTK apps under Xvfb), shell syntax, strict Bors schema
 compilation and actionlint. The signed APT smoke test passed on amd64 and arm64 with a temporary local archive.
 Verify the dock and timer in a real Bors session and the bootloader in an arm64 VM install.
@@ -249,8 +254,8 @@ What is actually set (and the honest limits): shell animation speed via `St.Sett
 
 | Where | Joke line | Plain line / action |
 |---|---|---|
-| Store hero | „Servește-te cu aplicații!" | „Mii de aplicații din Ubuntu și Flathub. Zero snap-uri, extra smântână." |
-| Store eyebrow / shelf | „SERVIT FIERBINTE" / „Recomandate" | category chips (Toate, Internet, Birou, Grafică, Audio și video, Jocuri, Dezvoltare, Sistem, Utilitare, Educație, Știință, Sănătate), „Arată mai multe" |
+| Store introduction | „Aplicații pentru CiorbaOS” | „Descoperă și instalează aplicații din Ubuntu și Flathub.” |
+| Store shelf | „Meniul zilei” | category chips (Toate, Internet, Birou, Grafică, Audio și video, Jocuri, Dezvoltare, Sistem, Utilitare, Educație, Știință, Sănătate), „Arată mai multe” |
 | Store states | „Se încălzește ciorba…" (loading), „Nu am găsit nimic în oală" (no results), „Cămara e goală" (apt lists empty) | button: „Instalează" → „Se lucrează…" → „Instalat ✓"; toast „{App} e pe masă!" / „Am eliminat {App}."; failure: „Nu a mers pentru {App}." + „Detalii" |
 | Welcome | „Bun venit în CiorbaOS", „Alege-ți zeama", „Începe de aici" („Aplicațiile de bază, cu nume de bucătărie.") | „Gata de instalare?" + „Instalează CiorbaOS" / „Continuă să o încerc" |
 | Installer slides | „Bors Desktop: Un desktop cald și rapid, construit pe GNOME. Proaspăt din oală." / „Ciorba Store: … Fără snap-uri, cu extra smântână." | „Aproape gata: Se copiază fișierele și se configurează sistemul. Poate dura câteva minute." |
@@ -356,6 +361,8 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 **Standing decisions (all given by the owner, still in force)**
 * Before v1.0, CiorbaOS focuses on theming, polish and small fun features on stock Ubuntu and GNOME. Prefer native
   APIs, installed apps and working upstream defaults. Compatibility comes first. Broader custom OS features are for after v1.0.
+* Use Material 3 / Material You as visual direction. Keep Ciorba's warm themes and recognizable motion, with tonal
+  accent surfaces and deliberate transitions across UI that CiorbaOS controls.
 * ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
 * Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
 * Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The wallpapers are the owner's upscaled 3840×2160 versions (same file names, PNG); `generate.py` resizes to 3840×2160 (no-op).
@@ -401,7 +408,9 @@ CiorbaOS has no database. State is plain files and settings:
 
 ## 8. Roadmap, naming, ideas not done yet
 
-**Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4: **0.4 Cimbru** (thyme). Unused good ones: Leuștean (lovage, the herb that makes ciorbă taste like ciorbă), Pătrunjel, Mărar, Tarhon, Usturoi, Smântână, Ardei, Țelină, Păstârnac, Cartof.
+**Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4 onward: 0.4 Cimbru,
+0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Unused names include Leuștean, Pătrunjel, Mărar,
+Usturoi, Smântână, Ardei, Țelină, Păstârnac and Cartof.
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.

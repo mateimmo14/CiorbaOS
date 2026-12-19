@@ -149,7 +149,6 @@ stage { color: #2B1810; }
 .overview-tile:hover,
 .grid-search-result:hover {
   background-color: rgba(226, 85, 43, 0.28);
-  box-shadow: 0 6px 14px 0 rgba(10, 5, 3, 0.30);
 }
 .overview-tile:active,
 .grid-search-result:active { background-color: rgba(226, 85, 43, 0.42); }

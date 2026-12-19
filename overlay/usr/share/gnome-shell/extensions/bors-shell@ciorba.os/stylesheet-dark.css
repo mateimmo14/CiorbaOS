@@ -148,7 +148,6 @@ stage { color: #FFF4DE; }
 .overview-tile:hover,
 .grid-search-result:hover {
   background-color: rgba(226, 85, 43, 0.22);
-  box-shadow: 0 6px 14px 0 rgba(10, 5, 3, 0.35);
 }
 .overview-tile:active,
 .grid-search-result:active { background-color: rgba(226, 85, 43, 0.38); }
@@ -160,23 +159,23 @@ stage { color: #FFF4DE; }
 .app-folder { background-color: rgba(255, 244, 222, 0.10); color: #FFF4DE; }
 .app-folder:hover { background-color: rgba(226, 85, 43, 0.26); }
 
-/* an open folder: the cream bowl */
+/* Keep the folder in the same dark palette as the overview. */
 .app-folder-dialog {
-  background-color: #FFF4DE;
-  color: #2B1810;
+  background-color: #2D1D16;
+  color: #FFF4DE;
   border-color: rgba(226, 85, 43, 0.55);
   box-shadow: 0 8px 20px 0 rgba(10, 5, 3, 0.55);
 }
-.app-folder-dialog .folder-name-container .folder-name-label { color: #2B1810; }
-.app-folder-dialog .folder-name-container .folder-name-entry { background-color: #F3E1BD; color: #2B1810; }
-.app-folder-dialog .edit-folder-button { background-color: #F3E1BD; color: #2B1810; }
-.app-folder-dialog .edit-folder-button:hover { background-color: #EBD3A4; }
+.app-folder-dialog .folder-name-container .folder-name-label { color: #FFF4DE; }
+.app-folder-dialog .folder-name-container .folder-name-entry { background-color: #473025; color: #FFF4DE; }
+.app-folder-dialog .edit-folder-button { background-color: #473025; color: #FFF4DE; }
+.app-folder-dialog .edit-folder-button:hover { background-color: #57392A; }
 .app-folder-dialog .overview-tile,
-.app-folder-dialog .grid-search-result { background-color: transparent; color: #2B1810; }
+.app-folder-dialog .grid-search-result { background-color: transparent; color: #FFF4DE; }
 .app-folder-dialog .overview-tile:hover { background-color: rgba(226, 85, 43, 0.16); box-shadow: none; }
-.app-folder-dialog .page-navigation-arrow { background-color: #F3E1BD; color: #2B1810; }
-.app-folder-dialog .page-navigation-arrow:hover { background-color: #EBD3A4; }
-.app-folder-dialog .page-navigation-arrow > StIcon { color: #2B1810; }
+.app-folder-dialog .page-navigation-arrow { background-color: #473025; color: #FFF4DE; }
+.app-folder-dialog .page-navigation-arrow:hover { background-color: #57392A; }
+.app-folder-dialog .page-navigation-arrow > StIcon { color: #FFF4DE; }
 .app-folder-dialog-container { background-color: rgba(15, 8, 5, 0.45); }
 
 .page-indicator .page-indicator-icon { background-color: #E2552B; }

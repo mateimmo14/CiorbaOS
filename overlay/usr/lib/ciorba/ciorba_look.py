@@ -24,10 +24,10 @@ ICON_THEME = "Ciorba"
 
 # (title, subtitle, colour-scheme, gtk-theme, preview file)
 LOOKS = [
-    ("Ciorbă caldă", "Întunecată, cea implicită", "prefer-dark", "Ciorba-dark", "ciorba-de-seara.jpg"),
-    ("Smântână", "Luminoasă și cremoasă", "prefer-light", "Ciorba", "smantana.jpg"),
+    ("Ciorbă caldă", "Întunecat", "prefer-dark", "Ciorba-dark", "ciorba-de-seara.jpg"),
+    ("Smântână", "Luminos", "prefer-light", "Ciorba", "smantana.jpg"),
 ]
-AUTO_LOOK = ("Automat (zi/noapte)", "Luminoasă ziua, întunecată seara")
+AUTO_LOOK = ("Automat", "Zi și noapte")
 
 # --- "Condimentul tău": the accent colour --------------------------------------------------------------
 # The pure parts (accent table, managed blocks for GTK4 + GTK3, the Oala/kitty file, the writers) live in
@@ -300,6 +300,19 @@ def _preview_picture(path, height=120, width=120):
     return _Thumb(path, width, height)
 
 
+def recipe_thumbnail(wallpaper):
+    """Use the small copy shipped with the desktop, even for full-resolution photos."""
+    path = os.path.join(PREVIEW_DIR, wallpaper + ".jpg")
+    if os.path.isfile(path):
+        thumb = _preview_picture(path, height=36, width=64)
+        thumb.add_css_class("recipe-thumbnail")
+        return thumb
+    icon = Gtk.Image.new_from_icon_name("preferences-desktop-wallpaper-symbolic")
+    icon.add_css_class("dim-label")
+    icon.set_size_request(64, 36)
+    return icon
+
+
 class LookPicker(Gtk.FlowBox):
     """"Alege-ți zeama": the two looks as preview cards, optionally a third "Automat (zi/noapte)" card.
 
@@ -320,13 +333,13 @@ class LookPicker(Gtk.FlowBox):
         group = None
         for name, desc, scheme, theme, preview in LOOKS:
             key = "dark" if scheme == "prefer-dark" else "light"
-            btn = _picture_card(_preview_picture(os.path.join(preview_dir, preview)), name, desc)
+            btn = _picture_card(_preview_picture(os.path.join(preview_dir, preview), height=76), name, desc)
             group = self._add(key, btn, group)
             btn.connect("toggled", self._look_toggled, scheme, theme)
         if self._with_auto:
             half = Gtk.Box(homogeneous=True)
             for preview in ("smantana.jpg", "ciorba-de-seara.jpg"):  # day on the left, night on the right
-                half.append(_preview_picture(os.path.join(preview_dir, preview), 120, 60))
+                half.append(_preview_picture(os.path.join(preview_dir, preview), 76, 60))
             over = Gtk.Overlay(child=half)
             for icon, align in (("weather-clear-symbolic", Gtk.Align.START), ("weather-clear-night-symbolic", Gtk.Align.END)):
                 badge = Gtk.Image.new_from_icon_name(icon)
@@ -507,9 +520,9 @@ PREVIEW_DOCK_ICONS = ("os.ciorba.Store", "org.gnome.Nautilus", "kitty", "os.cior
 def _preview_css(accent_id, dark):
     dock = dock_preview_colours(accent_id, dark)
     term = kitty_preview_colours(accent_id, dark)
-    return (f".ciorba-preview-dock {{ background-color: {dock['background']}; border-radius: 16px; padding: 6px 10px; }}\n"
+    return (f".ciorba-preview-dock {{ background-color: {dock['background']}; border-radius: 8px; padding: 6px 10px; }}\n"
             f".ciorba-preview-dot {{ background-color: {dock['dot']}; border-radius: 2px; min-width: 8px; min-height: 3px; }}\n"
-            f".ciorba-preview-term {{ background-color: {term['background']}; color: {term['foreground']}; border-radius: 12px;"
+            f".ciorba-preview-term {{ background-color: {term['background']}; color: {term['foreground']}; border-radius: 6px;"
             f" padding: 10px 12px; font-family: monospace; }}\n")
 
 

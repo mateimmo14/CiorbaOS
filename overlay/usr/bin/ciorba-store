@@ -955,6 +955,7 @@ class StoreWindow(Adw.ApplicationWindow):
         header.pack_start(self.search_btn)
         self.stack = Adw.ViewStack()
         switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        switcher.add_css_class("ciorba-tabs")
         header.set_title_widget(switcher)
         menu = Gio.Menu()
         menu.append("Reîmprospătează listele de pachete", "win.refresh")
@@ -978,7 +979,7 @@ class StoreWindow(Adw.ApplicationWindow):
         view.add_top_bar(self.banner)
 
         # pages
-        self.outer = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=250)
+        self.outer = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=240)
         self.outer.add_named(self.stack, "browse")
         self.search_page = self._build_search_page()
         self.outer.add_named(self.search_page, "search")
@@ -1029,23 +1030,24 @@ class StoreWindow(Adw.ApplicationWindow):
         clamp = Adw.Clamp(maximum_size=960, tightening_threshold=700, margin_top=18, margin_bottom=28,
                           margin_start=18, margin_end=18)
         scroll.set_child(clamp)
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.explore_col = col
         clamp.set_child(col)
 
-        hero = Gtk.Box(spacing=26)
+        hero = Gtk.Box(spacing=16)
         hero.add_css_class("hero")
-        logo = Gtk.Image.new_from_icon_name("ciorba-logo")
-        logo.set_pixel_size(104)
-        hero.append(logo)
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER, hexpand=True)
-        t = Gtk.Label(label="Servește-te cu aplicații!", xalign=0, wrap=True)
+        hero.add_css_class("store-hero")
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
+        t = Gtk.Label(label="Aplicații pentru CiorbaOS", xalign=0, wrap=True)
         t.add_css_class("hero-title")
-        s = Gtk.Label(label="Mii de aplicații din Ubuntu și Flathub. Zero snap-uri, extra smântână.", xalign=0, wrap=True)
+        s = Gtk.Label(label="Descoperă și instalează aplicații din Ubuntu și Flathub.", xalign=0, wrap=True)
         s.add_css_class("hero-sub")
         text.append(t)
         text.append(s)
         hero.append(text)
+        logo = Gtk.Image.new_from_icon_name("ciorba-logo")
+        logo.set_pixel_size(64)
+        hero.append(logo)
         col.append(hero)
 
         # chips
@@ -1070,11 +1072,8 @@ class StoreWindow(Adw.ApplicationWindow):
 
         # featured (curated, works offline)
         self.featured_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        eyebrow = Gtk.Label(label="Servit fierbinte", xalign=0)
-        eyebrow.add_css_class("eyebrow")
         ft = Gtk.Label(label="Meniul zilei", xalign=0)
         ft.add_css_class("section-title")
-        self.featured_box.append(eyebrow)
         self.featured_box.append(ft)
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
                            homogeneous=True, row_spacing=14, column_spacing=14)
