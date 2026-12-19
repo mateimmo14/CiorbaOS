@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Owner requested v0.6 Piper on a separate branch from 8f81cdf. Sare build untouched.
-Next: Implement desktop features and test locally.
+Now: Piper version, Store rotation and CLI changes committed locally.
+Next: Add Gusturi presets, sound theme and Bors animation.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
