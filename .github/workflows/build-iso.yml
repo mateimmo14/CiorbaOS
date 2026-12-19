@@ -46,6 +46,13 @@ jobs:
       iso: ${{ steps.find.outputs.iso }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare archive trust
+        env:
+          CIORBA_APT_PUBLIC_KEY: ${{ vars.CIORBA_APT_PUBLIC_KEY }}
+          RELEASE: ${{ github.event.inputs.release }}
+        run: bash build/updates/key.sh
 
       - name: Free disk space (debootstrap + squashfs + ISO need ~25 GB)
         run: |
@@ -55,6 +62,13 @@ jobs:
 
       - name: Build
         run: sudo env MIRROR=http://azure.archive.ubuntu.com/ubuntu bash ./build/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciorba-debs
+          path: apt-debs/*.deb
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Locate ISO
         id: find
@@ -135,6 +149,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4     # for the commit message (release title/description) and release.sh
       - uses: actions/download-artifact@v4
@@ -142,7 +157,27 @@ jobs:
           name: ciorbaos-iso
           path: out/
 
+      - uses: actions/download-artifact@v4
+        if: github.ref == 'refs/heads/deploy'
+        with:
+          name: ciorba-debs
+          path: apt-debs
+      - name: Prepare stable indexes
+        if: github.ref == 'refs/heads/deploy'
+        run: sudo apt-get update && sudo apt-get install -y apt-utils dpkg-dev
+      - name: Sign and validate repository with the ISO public key
+        if: github.ref == 'refs/heads/deploy'
+        env:
+          CIORBA_APT_PRIVATE_KEY: ${{ secrets.CIORBA_APT_PRIVATE_KEY }}
+        run: bash build/updates/repository.sh apt-debs repository
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash build/ci/release.sh out
+
+      - name: Publish stable APT snapshot and refresh Pages
+        if: github.ref == 'refs/heads/deploy'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/updates/publish.sh

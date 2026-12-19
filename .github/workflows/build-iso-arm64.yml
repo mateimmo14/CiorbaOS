@@ -48,6 +48,13 @@ jobs:
       iso: ${{ steps.find.outputs.iso }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare archive trust
+        env:
+          CIORBA_APT_PUBLIC_KEY: ${{ vars.CIORBA_APT_PUBLIC_KEY }}
+          RELEASE: ${{ github.event.inputs.release }}
+        run: bash build/updates/key.sh
 
       - name: Free disk space (debootstrap + squashfs + ISO need ~25 GB)
         run: |
