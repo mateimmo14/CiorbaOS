@@ -29,6 +29,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 * **Oala** uses the GNOME window frame with its standard controls. The rest of the session stays on Wayland.
 * The CPU gauge shows **Ciorbă arsă** above 90% load, or above 70% on Intel CPUs.
 * Open the Bors bowl menu and choose **La foc mic** for a 5-, 15-, or 25-minute timer with a panel countdown and a notification at the end.
+* **Mese de lucru** in the same menu opens a set of installed apps for **Programare**, **Birou** or **Lectură** using GNOME's existing workspaces.
 
 ## What shipped in Piper
 

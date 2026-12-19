@@ -27,6 +27,7 @@ import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -43,6 +44,7 @@ import * as Theme from './theme-logic.js';
 import * as Look from './look-logic.js';
 import * as ShellLook from './shell-look.js';
 import {countdown} from './timer-logic.js';
+import {PRESETS, openPreset} from './workspace-presets.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -118,6 +120,7 @@ class BorsButton extends PanelMenu.Button {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addWorkspacePresets();
         if (settings)
             this._addHabitSwitches(settings);
 
@@ -149,6 +152,24 @@ class BorsButton extends PanelMenu.Button {
                 this._settings.disconnect(id);
             this._settingsIds = [];
         });
+    }
+
+    _addWorkspacePresets() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Mese de lucru', true);
+        submenu.icon.icon_name = 'view-grid-symbolic';
+        this.menu.addMenuItem(submenu);
+        for (const preset of PRESETS) {
+            const names = preset.apps.map(([, name]) => name).join(', ');
+            submenu.menu.addAction(`${preset.name} · ${names}`, () => {
+                const apps = Shell.AppSystem.get_default();
+                const skipped = openPreset(preset, global.workspace_manager, id => apps.lookup_app(id),
+                    global.get_current_time(), (error, name) => logError(error, `bors-shell: could not open ${name}`));
+                if (skipped.length < preset.apps.length)
+                    Main.overview.hide();
+                if (skipped.length)
+                    Main.notify('Mese de lucru', `Aplicații care nu au putut fi deschise aici: ${skipped.join(', ')}.`);
+            });
+        }
     }
 
     _addTimer(board) {

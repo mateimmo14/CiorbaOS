@@ -44,6 +44,9 @@ single rounded highlight, a keyboard focus ring and short hover/focus motion. Oa
 controls with Ubuntu Noble's Kitty 0.32. The CPU gauge burns above 90% load, or above 70% on Intel. The Bors bowl menu
 has **La foc mic**, a local countdown and completion notification. The branch includes the Calamares missing-by-id guard
 from the 0.6.2 patch. The legacy handoff stays on its separate branch. See its v0.7 entry for build status.
+**Mese de lucru** in the Bors menu adds Programare, Birou and Lectură. Presets launch installed apps with GNOME Shell's
+normal workspace and new-window APIs. They use an existing matching or empty workspace when available, falling back to
+the current workspace and leaving existing windows in place.
 Verified locally with all Node and Python test scripts (GTK apps under Xvfb), shell syntax, strict Bors schema
 compilation and actionlint. The signed APT smoke test passed on amd64 and arm64 with a temporary local archive.
 Verify the dock and timer in a real Bors session and the bootloader in an arm64 VM install.
@@ -348,6 +351,8 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 ## 6. The owner: standing decisions, do and don't
 
 **Standing decisions (all given by the owner, still in force)**
+* Before v1.0, CiorbaOS focuses on theming, polish and small fun features on stock Ubuntu and GNOME. Prefer native
+  APIs, installed apps and working upstream defaults. Compatibility comes first. Broader custom OS features are for after v1.0.
 * ISO only via GitHub Actions workflows; releases only via a push to `deploy` that the owner asks for; the commit message becomes the release title/description (`release.sh` strips `Co-Authored-By`/`Claude-Session`/`Signed-off-by` lines), so write release-style subjects/bodies for those pushes.
 * Romanian everywhere a user looks (see §2 Language). Flathub descriptions stay English.
 * Supplied images (logo, 2 wallpapers, ciorbafetch photo, avatar) are used as given; everything else is drawn from code. The wallpapers are the owner's upscaled 3840×2160 versions (same file names, PNG); `generate.py` resizes to 3840×2160 (no-op).
