@@ -1,6 +1,6 @@
 ## Piper (feature/piper-v0.6)
-Now: Piper in progress. Calamares checkboxes, ciorba host, disk guard and logs, desktop captions and unified Condimente updates, Wine and presets committed locally. Noble amd64 and arm64 package simulations passed. No ISO run.
-Next: Check gov.ciorba.me for the requested 13:30–14:30 soup break, implement in Obiceiuri de bucătar. Finish signed APT + Pages and push feature only.
+Now: Pushed 5bcb284 on feature/piper-v0.6, based on Sare 8f81cdf. URGENT installer failure on current ISO: repeat rsync error 11. Owner lsblk screenshot shows sda 39.3G, sda1 300M mounted inside /tmp/calamares-root-.../boot/efi, sda2 3.9G unmounted, NO mounted target / and no other sda partition visible. Likely writes to live RAM when mount fails. No log. Noble Calamares mount only warns on failure. Piper adds mounted-root, capacity and write checks, rsync stderr log, EFI fix, live swap/automount suppression, explicit erase confirmation, ciorba hostname and selectable QML checkboxes. No install or ISO validated.
+Next: First inspect actual partition table and root assignment, ensure auto layout creates / with remaining space, avoid destructive retries. Other Piper changes: English CLI, app captions, Condimente updates, daily 13:30-14:30 reminder (gov site blocked), gaming and dev presets, Wine, Steam x86, Neovim/LazyVim headless active with 27/27 parsers. Local tests, Qt clicks, Noble simulations, workflow lint and throwaway signed APT test passed. Stable deployment needs Pages static.yml on main, signing variable/secret and redirect verification (see build/updates/README.md). Never push deploy without explicit request.
 
 # HANDOFF.md lives on its own branch: `handoff`
 
