@@ -2,6 +2,7 @@
 [Desktop Entry]
 Type=Application
 Name=Curățenie
+GenericName=Eliberare spațiu
 Exec=kitty --class os.ciorba.Clean ciorba-clean
 Icon=user-trash
 Terminal=false

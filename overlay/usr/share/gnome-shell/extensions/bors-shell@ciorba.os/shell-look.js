@@ -15,6 +15,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -159,6 +160,7 @@ export class AppGridAnimator {
     constructor(settings) {
         this._settings = settings;
         this._animated = new Set();          // BaseIcons we touched (reset on hide / destroy)
+        this._captions = new Map();
         this._hover = new Map();             // AppViewItem -> [hover id, destroy id]
         this._ids = [];
         this._appDisplay = Main.overview?._overview?._controls?._appDisplay ?? null;
@@ -208,7 +210,35 @@ export class AppGridAnimator {
         return items.filter(item => item?.icon);
     }
 
+    _describe(items) {
+        for (const item of items) {
+            if (item.view?._orderedItems)
+                this._describe(item.view._orderedItems);
+            const info = item.app?.get_app_info();
+            const box = item.icon?._box;
+            if (!info || !box || this._captions.has(item))
+                continue;
+            const generic = info.get_locale_string('GenericName');
+            const text = generic && generic !== item.app.get_name()
+                ? generic : info.get_description() || 'Aplicație';
+            const label = new St.Label({
+                text, x_align: Clutter.ActorAlign.CENTER,
+                style: 'font-size: 0.8em; font-weight: normal;',
+                opacity: 200,
+            });
+            label.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
+            box.add_child(label);
+            this._captions.set(item, label);
+            label.connect('destroy', () => this._captions.delete(item));
+        }
+    }
+
     _onGridShown() {
+        try {
+            this._describe(this._allItems());
+        } catch (e) {
+            logError(e, 'bors-shell: app captions unavailable');
+        }
         if (!this._enabled())
             return;
         try {
@@ -286,6 +316,9 @@ export class AppGridAnimator {
     }
 
     destroy() {
+        for (const label of this._captions.values())
+            label.destroy();
+        this._captions.clear();
         for (const [obj, id] of this._ids)
             obj.disconnect(id);
         this._ids = [];

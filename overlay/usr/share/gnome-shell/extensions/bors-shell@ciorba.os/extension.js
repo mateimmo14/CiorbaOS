@@ -103,7 +103,7 @@ class BorsButton extends PanelMenu.Button {
             ['Ciorba Store', 'os.ciorba.Store.desktop'],
             ['Bun venit', 'os.ciorba.Welcome.desktop'],
             ['Gusturi (aspect și setări rapide)', 'os.ciorba.Gusturi.desktop'],
-            ['Setări de sistem', 'org.gnome.Settings.desktop'],
+            ['Condimente', 'org.gnome.Settings.desktop'],
             ['Oala (Terminal)', 'kitty.desktop'],
         ];
         for (const [label, id] of entries) {

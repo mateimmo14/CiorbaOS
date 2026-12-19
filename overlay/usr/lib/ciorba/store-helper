@@ -33,7 +33,7 @@ FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 # Parts of the system that the Store must never remove, whatever the user clicks (the GUI shows them as locked
 # too; keep this pattern identical to PROTECTED_APT in /usr/bin/ciorba-store, tests/store-protected-test.py checks).
 PROTECTED_APT = re.compile(
-    r"^(gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
 MAX_EXTRAS = 8
 MAX_REMOVED_WITH = 40  # removing one app must not drag a whole stack of packages with it
 
@@ -143,9 +143,9 @@ def main(argv):
         return 2
 
     if cmd == "apt-update":
-        return run(["apt-get", "update"])
+        return run(["apt-get", "--error-on=any", "update"])
     if cmd == "apt-install":
-        if lists_empty() and run(["apt-get", "update"]) != 0:
+        if lists_empty() and run(["apt-get", "--error-on=any", "update"]) != 0:
             return 1
         return run(["apt-get", "install", "-y"] + APT_OPTS + [args[0]] + usable_extras(args[1:]))
     if cmd == "apt-remove":
@@ -155,7 +155,7 @@ def main(argv):
             return 3
         return run(["apt-get", "remove", "-y", "--autoremove", args[0]])
     if cmd == "apt-upgrade":
-        if run(["apt-get", "update"]) != 0:
+        if run(["apt-get", "--error-on=any", "update"]) != 0:
             return 1
         return run(["apt-get", "dist-upgrade", "-y"] + APT_OPTS)
     if cmd.startswith("flatpak") and not shutil.which("flatpak", path=ENV["PATH"]):

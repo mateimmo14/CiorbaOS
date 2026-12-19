@@ -2,6 +2,7 @@
 [Desktop Entry]
 Type=Application
 Name=Despre CiorbaOS
+GenericName=Informații sistem
 Exec=ciorba-info
 Icon=ciorba-logo
 Terminal=false

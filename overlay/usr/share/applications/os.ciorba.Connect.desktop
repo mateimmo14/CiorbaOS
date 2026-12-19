@@ -2,6 +2,7 @@
 [Desktop Entry]
 Type=Application
 Name=Ciorba Connect
+GenericName=Legătură cu telefonul
 Exec=ciorba-info --connect
 Icon=phone
 Terminal=false

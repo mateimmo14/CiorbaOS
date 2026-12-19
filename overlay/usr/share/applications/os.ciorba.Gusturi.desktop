@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Gusturi
-GenericName=Aspect și setări rapide
+GenericName=Teme și aspect
 Comment=Schimbă tema, culoarea, fundalul și dock-ul, apoi pune sare după gust
 Keywords=settings;preferences;appearance;theme;dark;light;accent;colour;color;wallpaper;background;dock;panel;gusturi;setări;preferințe;aspect;temă;tema;culoare;accent;fundal;dock;bară;bara;întunecat;intunecat;luminos;personalizare;
 Exec=ciorba-gusturi

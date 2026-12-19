@@ -51,4 +51,11 @@ with patch("subprocess.check_output", side_effect=["a", "a\nb"]), patch("subproc
         patch("builtins.input", return_value="DA"):
     clean["empty_trash"]()
     remove.assert_not_called()
+
+summary = daily.__globals__["update_summary"]
+assert summary("", "") == (0, "Lista CiorbaOS nu este disponibilă")
+assert "la zi" in summary("", "https://repo.os.ciorba.me")[1]
+assert summary("Inst ciorba-release [0.6.0+1] (0.7.0+2 CiorbaOS:stable [all])\nInst firefox (1)", "") == (
+    2, "CiorbaOS 0.7.0 este disponibil")
+assert "Actualizări pentru CiorbaOS" == summary("Inst ciorba-desktop [1] (2)", "")[1]
 print("Piper checks passed")

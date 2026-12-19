@@ -151,7 +151,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         for label, sub_, icon, desktop in [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
             ("Gusturi", "Aspect, culoare, fundal, animații și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
-            ("Setări de sistem", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
+            ("Condimente", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
             ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Murături", "Copii de rezervă ale fișierelor tale", ("org.gnome.DejaDup", "drive-harddisk-symbolic"), BACKUP_DESKTOP),
             ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),

@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 mateimmo14
 """Gusturi - CiorbaOS' own quick settings: look, accent colour, wallpaper, dock and the Bors Desktop habits.
 
-GNOME Settings (Setări de sistem) stays for Wi-Fi, screen, sound...; this app is the friendly front for what
+GNOME Settings (Condimente) stays for Wi-Fi, screen, sound...; this app is the friendly front for what
 makes CiorbaOS look like CiorbaOS. Every control writes straight to gsettings (or the managed gtk.css block for
 the accent) and a control whose schema or key does not exist is simply not shown.
 

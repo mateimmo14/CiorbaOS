@@ -562,7 +562,7 @@ def badge(app):
 # Parts of the system that must never be offered for removal. Keep identical to PROTECTED_APT in
 # /usr/lib/ciorba/store-helper, which enforces it as root (tests/store-protected-test.py compares the two).
 PROTECTED_APT = re.compile(
-    r"^(gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
 
 
 @functools.lru_cache(maxsize=None)
@@ -689,6 +689,29 @@ def app_card(window, app):
     click.connect("released", clicked)
     card.add_controller(click)
     return card
+
+
+def installed_release():
+    try:
+        with open("/usr/lib/ciorba/release.env", encoding="utf-8") as file:
+            fields = dict(line.rstrip().split("=", 1) for line in file if "=" in line)
+        return "CiorbaOS " + fields["OS_VERSION"].strip('"') + " „" + fields["OS_CODENAME"].strip('"') + "”"
+    except (OSError, KeyError):
+        return "CiorbaOS " + VERSION
+
+
+def update_summary(plan, sources):
+    installs = [line for line in plan.splitlines() if line.startswith("Inst ")]
+    release = re.search(r"^Inst ciorba-release(?::\S+)? (?:\[[^]]+\] )?\(([0-9.]+)", plan, re.M)
+    if release:
+        title = "CiorbaOS " + release[1] + " este disponibil"
+    elif any(line.startswith("Inst ciorba-") for line in installs):
+        title = "Actualizări pentru CiorbaOS"
+    elif "repo.os.ciorba.me" not in sources:
+        title = "Lista CiorbaOS nu este disponibilă"
+    else:
+        title = "CiorbaOS este la zi conform listei locale"
+    return len(installs), title
 
 
 def update_count_title(n):
@@ -860,6 +883,8 @@ class StoreWindow(Adw.ApplicationWindow):
         self.search_timer = 0
         self.selected_cat = None
         self.updates = None
+        self.check_id = 0
+        self.release_status = "Caută actualizări pentru CiorbaOS"
         self.task_active = False   # one helper job chain at a time (apt/dpkg hold a lock)
         self.task_waiting = []
 
@@ -947,7 +972,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         self.banner = Adw.Banner(title="Cămara e goală: reîmprospătează listele de pachete ca să cauți în tot Ubuntu.",
                                  button_label="Reîmprospătează", revealed=False)
-        self.banner.connect("button-clicked", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]]))
+        self.banner.connect("button-clicked", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], done=self.after_update_check))
         view.add_top_bar(self.banner)
 
         # pages
@@ -982,7 +1007,7 @@ class StoreWindow(Adw.ApplicationWindow):
         view.add_bottom_bar(self.activity)
 
         # actions
-        for name, cb in (("refresh", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]])),
+        for name, cb in (("refresh", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], done=self.after_update_check)),
                          ("log", lambda *_: self.show_log()),
                          ("about", lambda *_: self.show_about())):
             act = Gio.SimpleAction.new(name, None)
@@ -1147,43 +1172,67 @@ class StoreWindow(Adw.ApplicationWindow):
     def rebuild_updates_page(self):
         check = Gtk.Button(label="Caută actualizări")
         check.add_css_class("pill")
-        check.connect("clicked", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], then=self.check_updates))
-        if self.updates is None:
-            page = status_page("software-update-available-symbolic", "Să vedem ce fierbe la foc mic",
-                               "Verifică dacă sistemul și aplicațiile au actualizări noi.", check)
-        elif self.updates == 0:
-            page = status_page("emblem-ok-symbolic", "Totul e la zi",
-                               "Sistemul tău este actualizat. Nu e nimic de reîncălzit.", check)
-        else:
-            go = Gtk.Button(label="Reîncălzește tot")
-            go.add_css_class("suggested-action")
-            go.add_css_class("pill")
-            go.connect("clicked", lambda *_: self.reheat())
-            page = status_page("software-update-available-symbolic", update_count_title(self.updates),
-                               "Reîncălzirea instalează cele mai noi remedieri de securitate și versiuni de aplicații.", go, check)
+        check.connect("clicked", lambda *_: self.run_task(
+            "Se verifică sursele de pachete…", [["apt-update"]], done=self.after_update_check))
+        go = Gtk.Button(label="Actualizează tot", css_classes=["suggested-action", "pill"])
+        go.connect("clicked", lambda *_: self.reheat())
+        notes = Gtk.LinkButton(label="Vezi noutățile", uri="https://github.com/mateimmo14/CiorbaOS/releases")
+        title = self.release_status
+        description = "Versiune instalată: " + installed_release()
+        if self.updates is not None:
+            description += "\n" + (update_count_title(self.updates) if self.updates else "Nicio actualizare APT în lista locală.")
+        description += ("\n\n„Actualizează tot” verifică și instalează actualizările pentru CiorbaOS, "
+                        "sistem și aplicații, inclusiv Flatpak.\nDupă actualizarea desktopului, reconectează-te.")
+        page = status_page("software-update-available-symbolic", title, description)
+        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER)
+        for button in (go, check, notes):
+            actions.append(button)
+        page.set_child(actions)
         self.updates_holder.set_child(page)
         self.updates_page.set_needs_attention(bool(self.updates))
         self.updates_page.set_badge_number(self.updates or 0)
 
-    def check_updates(self):
-        proc = Gio.Subprocess.new(["apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade"],
-                                  Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
-
-        def done(p, res):
-            try:
-                _ok, out, _err = p.communicate_utf8_finish(res)
-            except GLib.Error:
-                return
-            self.updates = sum(1 for l in (out or "").splitlines() if l.startswith("Inst "))
+    def after_update_check(self, ok):
+        if ok:
+            self.refresh_installed(then=self.check_updates)
+        else:
+            self.check_id += 1
+            self.updates = None
+            self.release_status = "Verificarea a eșuat. Consultă detaliile."
             self.rebuild_updates_page()
 
-        proc.communicate_utf8_async(None, None, done)
+    def check_updates(self):
+        self.check_id += 1
+        check_id = self.check_id
+
+        def done(result):
+            if check_id == self.check_id:
+                self.updates, self.release_status = result
+                self.rebuild_updates_page()
+            return False
+
+        def work():
+            try:
+                def query(*args):
+                    return subprocess.check_output(args, text=True, timeout=60, stderr=subprocess.DEVNULL,
+                                                   env={**os.environ, "LC_ALL": "C"})
+                plan = query("apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade")
+                sources = query("apt-cache", "madison", "ciorba-release")
+                result = update_summary(plan, sources)
+            except (OSError, subprocess.SubprocessError):
+                result = None, "Nu am putut verifica actualizările."
+            GLib.idle_add(done, result)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def reheat(self):
         jobs = [["apt-upgrade"]]
         if GLib.find_program_in_path("flatpak"):
-            jobs += flatpak_update_jobs(self.installed_fp_scopes.values())
-        self.run_task("Se reîncălzește tot…", jobs, then=lambda: (self.refresh_installed(), self.check_updates()))
+            jobs += [["flatpak-update"], ["user-flatpak-update"]]
+        self.run_task("Se actualizează sistemul…", jobs, then=self.after_success)
+
+    def after_success(self):
+        self.refresh_installed(then=self.check_updates)
 
     # ---- search ---------------------------------------------------------------------------
     def _build_search_page(self):
@@ -1533,7 +1582,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
 class StoreApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -1547,8 +1596,20 @@ class StoreApp(Adw.Application):
         except GLib.Error as e:
             print("ciorba-store: stylesheet not loaded:", e.message, file=sys.stderr)
 
+    def do_command_line(self, command):
+        self.activate()
+        if "--updates" in command.get_arguments():
+            win = next(w for w in self.get_windows() if isinstance(w, StoreWindow))
+            win.search_entry.set_text("")
+            win.search_btn.set_active(False)
+            win.outer.set_visible_child_name("browse")
+            win.stack.set_visible_child_name("updates")
+            win.check_updates()
+            win.present()
+        return 0
+
     def do_activate(self):
-        win = self.props.active_window or StoreWindow(self)
+        win = next((w for w in self.get_windows() if isinstance(w, StoreWindow)), None) or StoreWindow(self)
         win.present()
 
 

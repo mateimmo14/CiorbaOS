@@ -262,7 +262,7 @@ def desktop_file_and_launcher_wiring():
     assert "'org.gnome.Settings.desktop', 'os.ciorba.Gusturi.desktop'" in favs, favs
     rename = read(os.path.join(ROOT, "overlay/usr/lib/ciorba/rename-apps.py"))
     row = [l for l in rename.splitlines() if '"org.gnome.Settings.desktop"' in l][0]
-    assert '("Setări de sistem", "Setări"' in row and "Condimente" not in row, row
+    assert '("Condimente", "Setări de sistem"' in row, row
     sys.path.insert(0, os.path.join(ROOT, "artwork"))
     import appicons
     assert "os.ciorba.Gusturi" in appicons.APP_ICONS and appicons.APP_ICONS["os.ciorba.Gusturi"]().startswith("<svg")

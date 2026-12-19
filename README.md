@@ -63,7 +63,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 | First-run window | **Bun venit** | pick dark/light, shortcuts, "Install CiorbaOS" on the live ISO |
 | Installer | **Instalează CiorbaOS** | [Calamares](https://calamares.io), BIOS + UEFI |
 | Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / kitty / Text Editor |
-| Settings / System monitor | Setări de sistem / Cuptor | GNOME Settings / System Monitor |
+| Settings / System monitor | Condimente / Cuptor | GNOME Settings / System Monitor |
 | Quick settings (ours) | Gusturi | look, accent, wallpaper, dock |
 | Browser / Calculator | Gustă / Abac | Epiphany / Calculator |
 | Disks / Archives / Videos | Frigider / Borcan / Televizorul | Disks / File Roller / Totem |

@@ -1,0 +1,3 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+exec /usr/bin/ciorba-store --updates
