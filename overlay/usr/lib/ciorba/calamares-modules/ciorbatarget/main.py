@@ -15,6 +15,10 @@ def run():
     target = libcalamares.globalstorage.value("rootMountPoint")
     title = "Nu se poate copia sistemul"
     if not target or os.path.realpath(target) == "/" or not os.path.ismount(target):
+        parts = libcalamares.globalstorage.value("partitions")
+        libcalamares.utils.warning(
+            f"ciorbatarget: root not mounted (rootMountPoint={target!r}, partitions={parts!r})"
+        )
         return title, "Partiția rădăcină (/) nu este montată. Verifică partițiile alese."
     try:
         size = int(Path("/cdrom/casper/filesystem.size").read_text())

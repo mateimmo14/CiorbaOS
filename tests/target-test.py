@@ -18,3 +18,20 @@ with patch.dict("sys.modules", libcalamares=cal), tempfile.TemporaryDirectory() 
         with patch("os.fsync", side_effect=OSError("I/O error")):
             assert "I/O error" in check()[1]
 print("Target guard passed")
+
+import yaml  # noqa: E402
+
+partition_conf = Path(__file__).resolve().parents[1] / "overlay/etc/calamares/modules/partition.conf"
+cfg = yaml.safe_load(partition_conf.read_text(encoding="utf-8"))
+layout = cfg.get("partitionLayout")
+assert isinstance(layout, list) and layout, "partition.conf must define a non-empty partitionLayout"
+root_entries = [entry for entry in layout if isinstance(entry, dict) and entry.get("mountPoint") == "/"]
+assert len(root_entries) == 1, f"expected one / entry in partitionLayout, got {root_entries!r}"
+root_entry = root_entries[0]
+assert isinstance(root_entry.get("name"), str) and root_entry["name"].strip(), "root entry needs a non-empty name"
+assert root_entry.get("size") == "100%", f"unexpected root size: {root_entry.get('size')!r}"
+assert root_entry.get("filesystem") == "unknown", f"unexpected root filesystem: {root_entry.get('filesystem')!r}"
+assert root_entry.get("onlyPresentWithEncryption") is False, (
+    f"root entry must set onlyPresentWithEncryption: false, got {root_entry.get('onlyPresentWithEncryption')!r}"
+)
+print("Partition layout regression check passed")
