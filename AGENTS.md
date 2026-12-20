@@ -41,12 +41,12 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 headline “S-a ars ciorba!” and the failed unit before display handoff. Esc opens Plymouth’s startup details;
 recovery reports the journal command. The site, README and Calamares now use a 10 GB minimum.
 The manual Pi 5 workflow builds a native-boot USB installer; Calamares creates a FAT boot partition and
-an ext4 system partition on the SD card. The amd64 deploy workflow completion triggers the mailing webhook
-for the published release SHA because GitHub suppresses the release event from its workflow token.
+an ext4 system partition on the SD card. The ISO job that publishes the release with its first download dispatches the mailing workflow immediately.
+The other architecture attaches its assets without dispatching a second mailing run.
 Verified locally: Ubuntu Noble Plymouth script parser, boot status and installer target tests, actionlint,
 shell and schema checks, Node suite, and Pi image layout/readback with a Noble DTB and fixture kernel/rootfs.
-The full Pi build, USB boot and SD install need CI and a physical board. The local Calamares apps check
-requires a populated APT cache for its candidate checks.
+The full Pi build, USB boot and SD install need CI and a physical board. The Calamares app resolver
+check passed with a populated local APT cache.
 
 **v0.7.0 „Leuștean” (2026-12-19, merged to `main` and released on `deploy`).**
 Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. The three
