@@ -1,3 +1,6 @@
+## v1.0 ISO build repair
+Both initial builds (50678152174 and 50678152181) failed during dpkg unpack. The owner supplied the error. Both ciorba-desktop and ciorba-tools owned `/usr/share/gnome-shell/search-providers/os.ciorba.Converter.ini`. Fix `0ecd1ed` keeps the descriptor in desktop and the D-Bus service and implementation in tools. Local archive inspection confirmed the collision before the patch and disjoint file ownership across all seven packages after it. Added an APT smoke regression check. Next: push to main and run normal feature branch ISO checks.
+
 ## CiorbaOS 1.0 „Burtă” — DEPLOYED TO `deploy` (`d3b7e4a`, 2026-12-20)
 Scope (owner decision): Sections 1, 2, 4, 5, 6 in 4 waves on `main` (`deploy` UNTOUCHED awaiting owner request).
 Excluded: Section 3 (extra soup personality jokes), extra ISO flavours (single amd64+arm64 ISO + Store bundles + Gusturi Mod ușor), Minimalist layout (ONLY 3 layouts: `clasic`, `traditional`, `compact`).
