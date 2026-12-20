@@ -43,7 +43,6 @@ FILES = {
         usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py
         usr/lib/ciorba/ciorba-battery-limit
         usr/share/polkit-1/actions/os.ciorba.battery.policy
-        usr/share/gnome-shell/search-providers/os.ciorba.Converter.ini
         usr/share/dbus-1/services/os.ciorba.Converter.service
         usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
         usr/share/applications/os.ciorba.Cheatsheet.desktop usr/share/applications/os.ciorba.Pipeta.desktop

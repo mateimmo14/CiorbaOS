@@ -11,6 +11,16 @@ mkdir -m 700 "$GNUPGHOME"
 gpg --batch --passphrase '' --quick-generate-key 'Piper CI <ci@example.invalid>' ed25519 sign 1d
 gpg --armor --export > "$work/test.asc"
 python3 -I build/updates/packages.py "$art" "$work/debs" "$OS_VERSION" "$OS_CODENAME" --key "$work/test.asc"
+# The ISO installs these components together. Shared directories are fine, but
+# two packages owning the same file makes dpkg fail during chroot setup.
+for deb in "$work"/debs/*.deb; do
+    dpkg-deb --fsys-tarfile "$deb" | tar -tf - | sed '/\/$/d'
+done > "$work/package-paths"
+duplicates=$(sort "$work/package-paths" | uniq -d)
+if [[ -n "$duplicates" ]]; then
+    printf 'Files owned by more than one CiorbaOS package:\n%s\n' "$duplicates" >&2
+    exit 1
+fi
 CIORBA_APT_PRIVATE_KEY=$(gpg --armor --export-secret-keys) bash build/updates/repository.sh "$work/debs" "$work/site"
 cd "$work"
 mkdir -p lists/partial cache/archives/partial empty
