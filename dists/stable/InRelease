@@ -4,34 +4,34 @@ Hash: SHA256
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Sat, 19 Dec 2026 19:51:31 +0000
+Date: Sun, 20 Dec 2026 10:49:24 +0000
 Label: CiorbaOS
 Origin: CiorbaOS
 Suite: stable
 MD5Sum:
- f8bb1822c77cbd9ce342a1097bc18922             2244 main/binary-amd64/Packages
- dfab8788cd8afd297f36f7de3170e76f              768 main/binary-amd64/Packages.gz
- f8bb1822c77cbd9ce342a1097bc18922             2244 main/binary-arm64/Packages
- dfab8788cd8afd297f36f7de3170e76f              768 main/binary-arm64/Packages.gz
+ fe5845cb19cd10b5458e64b2ff65802b             2244 main/binary-amd64/Packages
+ a094902c7d0c7754cd14ba19501fb387              768 main/binary-amd64/Packages.gz
+ fe5845cb19cd10b5458e64b2ff65802b             2244 main/binary-arm64/Packages
+ a094902c7d0c7754cd14ba19501fb387              768 main/binary-arm64/Packages.gz
 SHA1:
- e24ce0f30ca6b26bf60ccdf6431ae9ed488f190d             2244 main/binary-amd64/Packages
- 56452837709bc976eda42c944e8a732e5a1916c5              768 main/binary-amd64/Packages.gz
- e24ce0f30ca6b26bf60ccdf6431ae9ed488f190d             2244 main/binary-arm64/Packages
- 56452837709bc976eda42c944e8a732e5a1916c5              768 main/binary-arm64/Packages.gz
+ 2dfb2178634e69b3f7f8a268381c47c5fb7e968d             2244 main/binary-amd64/Packages
+ 96fa519b2472173cdd3cffcc6c6618a53f669f26              768 main/binary-amd64/Packages.gz
+ 2dfb2178634e69b3f7f8a268381c47c5fb7e968d             2244 main/binary-arm64/Packages
+ 96fa519b2472173cdd3cffcc6c6618a53f669f26              768 main/binary-arm64/Packages.gz
 SHA256:
- 99e48c249093837df79234a0772a90142da064d9f2dfd53a5f08da693e607dc9             2244 main/binary-amd64/Packages
- 5499d2218dfb997c6fd89c89a1277fc74234a99f412c88d40779e781b7578883              768 main/binary-amd64/Packages.gz
- 99e48c249093837df79234a0772a90142da064d9f2dfd53a5f08da693e607dc9             2244 main/binary-arm64/Packages
- 5499d2218dfb997c6fd89c89a1277fc74234a99f412c88d40779e781b7578883              768 main/binary-arm64/Packages.gz
+ bfb2825fc69948d9e9f1aa08446b45aae66d3efc3c51a62b0528e1b3dabf5b72             2244 main/binary-amd64/Packages
+ baff9ec11f6d44af1c22a0a88497ca56531ee3b60b017fd1be906f74d366de0b              768 main/binary-amd64/Packages.gz
+ bfb2825fc69948d9e9f1aa08446b45aae66d3efc3c51a62b0528e1b3dabf5b72             2244 main/binary-arm64/Packages
+ baff9ec11f6d44af1c22a0a88497ca56531ee3b60b017fd1be906f74d366de0b              768 main/binary-arm64/Packages.gz
 SHA512:
- adb565553fdd8ec6794c38145c72a908dc1dfa9116501836abc430fe35580bcf34f2ff00a9474c3c5c7ea6e7181ef51b7990c9427d0369a669653f1b89ef2412             2244 main/binary-amd64/Packages
- 939c958ea8a60c7571d5d5ab74272b99696f80d87927661bda2e56cc68e072dab2c94a4d7991972f4abc8ceee05404f122702e6b8926433020b1ca4108cf2a60              768 main/binary-amd64/Packages.gz
- adb565553fdd8ec6794c38145c72a908dc1dfa9116501836abc430fe35580bcf34f2ff00a9474c3c5c7ea6e7181ef51b7990c9427d0369a669653f1b89ef2412             2244 main/binary-arm64/Packages
- 939c958ea8a60c7571d5d5ab74272b99696f80d87927661bda2e56cc68e072dab2c94a4d7991972f4abc8ceee05404f122702e6b8926433020b1ca4108cf2a60              768 main/binary-arm64/Packages.gz
+ 85264cf193931a3233b7b8d0c51e0d0c30e98018e9a866e3dbd8757906760221f48e557784b4edd30d694c375795f3f9cc93a023362f3152b68e079d19865302             2244 main/binary-amd64/Packages
+ 29e20c178ee9240d5f6447cf77ff27732ba4c130a751e648bf1e38c72f2a609af238c93ac0cca71759ec55e35f3ee20ffe0485654c6c8206653ea481933fd3cb              768 main/binary-amd64/Packages.gz
+ 85264cf193931a3233b7b8d0c51e0d0c30e98018e9a866e3dbd8757906760221f48e557784b4edd30d694c375795f3f9cc93a023362f3152b68e079d19865302             2244 main/binary-arm64/Packages
+ 29e20c178ee9240d5f6447cf77ff27732ba4c130a751e648bf1e38c72f2a609af238c93ac0cca71759ec55e35f3ee20ffe0485654c6c8206653ea481933fd3cb              768 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQQ/ArWUbDz8oyd9PxMSTTjbVkEq/QUCaybgQwAKCRASTTjbVkEq
-/e9vAP9zQCTHkhQOzQQJozsog1wdSsHu6+szlQUgwEQ5xBITFAD/QT0r0BfcSTps
-Uypdyd5XL1QzDbPkXKmeuV+kh5picwc=
-=Va23
+iHUEARYIAB0WIQQ/ArWUbDz8oyd9PxMSTTjbVkEq/QUCayeytAAKCRASTTjbVkEq
+/S+oAQDvY7PmNwBbq683+29+gUeNGYhYxNMW6TIg0DuqxndnNQD/ZBnIHQsuauu7
+1wJJAgLbzLVpWc7IskB/UVDr6H8v5Ak=
+=JE1V
 -----END PGP SIGNATURE-----
