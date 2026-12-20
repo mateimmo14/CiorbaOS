@@ -1,3 +1,8 @@
+## v0.7.1 boot status
+
+Now: Pulled main at `27601af` and started `feature/boot-status-v0.7.1` at the owner's request. They asked for the final failure headline to be “S-a ars ciorba!”.
+Next: Integrate a read-only boot status panel with the existing Plymouth theme and verify the success, failure and details paths locally before CI.
+
 ## v0.7 (`feature/v0.7`)
 Released: CiorbaOS 0.7.0 „Leuștean” is live on `deploy` (`66be3d2`, tag `v0.7.0`, amd64 #50530059541 and arm64 #50530059550 both succeeded, signed APT live at `https://os.ciorba.me/apt/` with `ciorba-release 0.7.0+17`). Pages on `main` (`320f98a`, deploy #50541487479 succeeded) now includes a release mailing list signup card at the bottom of `.github/pages/index.html` (`POST https://mail.ciorba.me` with JSON `{"email": "..."}`, plus `Sinceritate` removed earlier in `1c7ef5e`).
 Logo and Pages: Astra’s vector bowl and matching symbolic icon are on feature/v0.7 at `334681b`. Original upload and ministry crest were preserved. Checked 16–512 px renders and regenerated the app, boot, login and installer assets. Terra’s website-only changes are on main at `d3344e3`. The homepage uses the new mark, lists the verified v0.6.1 Piper release and labels older screenshots. Mobile and desktop checks covered offline downloads and the latest-release API path. Pages deployment run `50527710486` succeeded, including the existing signed APT staging step. The Cloud proxy returned HTTP 403 for a direct custom-domain check.
