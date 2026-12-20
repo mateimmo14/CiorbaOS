@@ -1,25 +1,310 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Interactive cleanup. No privilege elevation or recursive filesystem deletion."""
+"""Disk usage visualizer and safe cleanup (GTK4/libadwaita GUI by default, --cli for terminal)."""
 import os
+import re
+import shutil
 import stat
 import subprocess
+import sys
+import threading
 from pathlib import Path
+
+APP_ID = "os.ciorba.Clean"
+WINDOW_TITLE = "Curățenie — Ce e în frigider?"
+STORE_HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+
+CLEAN_CSS = """
+levelbar.clean-bar > trough {
+  min-height: 8px;
+  border-radius: 4px;
+  background-color: alpha(currentColor, 0.10);
+}
+levelbar.clean-bar > trough > block.filled {
+  border-radius: 4px;
+  background-color: @accent_bg_color;
+}
+levelbar.clean-bar > trough > block.empty {
+  background-color: transparent;
+}
+"""
+
+
+def format_size(n):
+    """Format a byte count in human-readable binary units with Romanian decimal comma."""
+    try:
+        val = float(n)
+    except (TypeError, ValueError):
+        return "0 B"
+    if val <= 0:
+        return "0 B"
+    if val < 1024:
+        return f"{int(val)} B"
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        val /= 1024.0
+        if val < 1024.0 or unit == "TiB":
+            return f"{val:.1f} {unit}".replace(".", ",")
+    return "0 B"
+
+
+def plural_ro(n, singular, plural):
+    """Romanian plural formatting: 1 <sg>, 0 or 2..19 <pl>, 20+ de <pl>."""
+    if n == 1:
+        return f"1 {singular}"
+    if n == 0 or 0 < n % 100 < 20:
+        return f"{n} {plural}"
+    return f"{n} de {plural}"
+
+
+def dir_size(path):
+    """Total byte size of regular files under `path`, skipping symlinks and never escaping."""
+    p = Path(path)
+    try:
+        root_info = p.lstat()
+    except OSError:
+        return 0
+    if stat.S_ISLNK(root_info.st_mode):
+        return 0
+    if stat.S_ISREG(root_info.st_mode):
+        return root_info.st_size
+    if not stat.S_ISDIR(root_info.st_mode):
+        return 0
+
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    try:
+        root_fd = os.open(p, flags)
+    except OSError:
+        return 0
+
+    total = 0
+    seen_dirs = {(root_info.st_dev, root_info.st_ino)}
+    seen_inodes = set()
+
+    def walk_fd(fd):
+        nonlocal total
+        subdirs = []
+        try:
+            with os.scandir(fd) as it:
+                for entry in it:
+                    try:
+                        if entry.is_symlink():
+                            continue
+                        st = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISLNK(st.st_mode):
+                        continue
+                    if stat.S_ISREG(st.st_mode):
+                        if st.st_nlink > 1:
+                            key = (st.st_dev, st.st_ino)
+                            if key in seen_inodes:
+                                continue
+                            seen_inodes.add(key)
+                        total += st.st_size
+                    elif stat.S_ISDIR(st.st_mode):
+                        dkey = (st.st_dev, st.st_ino)
+                        if dkey not in seen_dirs:
+                            seen_dirs.add(dkey)
+                            subdirs.append(entry.name)
+        except OSError:
+            return
+        for name in subdirs:
+            try:
+                sub_fd = os.open(name, flags, dir_fd=fd)
+            except OSError:
+                continue
+            try:
+                walk_fd(sub_fd)
+            finally:
+                os.close(sub_fd)
+
+    try:
+        walk_fd(root_fd)
+    finally:
+        os.close(root_fd)
+    return total
 
 
 def thumbnails(cache):
-    root = cache / "thumbnails"
+    root = Path(cache) / "thumbnails"
     if root.is_symlink():
         return
     for size in ("normal", "large", "x-large", "xx-large"):
         folder = root / size
-        if folder.is_symlink():
+        if folder.is_symlink() or not folder.is_dir():
             continue
         for path in folder.glob("*.png"):
-            info = path.lstat()
+            try:
+                info = path.lstat()
+            except OSError:
+                continue
             if stat.S_ISREG(info.st_mode):
                 yield path, info
+
+
+def _default_downloads_dir():
+    env_dir = os.environ.get("XDG_DOWNLOAD_DIR")
+    if env_dir and os.path.isabs(env_dir):
+        return Path(env_dir)
+    user_dirs = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "user-dirs.dirs"
+    try:
+        for line in user_dirs.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if line.startswith("XDG_DOWNLOAD_DIR="):
+                raw = line.split("=", 1)[1].strip().strip('"')
+                raw = raw.replace("$HOME", str(Path.home()))
+                if os.path.isabs(raw):
+                    return Path(raw)
+    except OSError:
+        pass
+    return Path.home() / "Downloads"
+
+
+def _trash_list():
+    out = subprocess.check_output(["gio", "trash", "--list"], text=True, stderr=subprocess.DEVNULL, timeout=10)
+    return [line for line in out.splitlines() if line.strip()]
+
+
+def _parse_size_text(text):
+    m = re.match(r"^\s*([0-9]+(?:[.,][0-9]+)?)\s*([kKmMgGtT]?[iI]?[bB])\s*$", text or "")
+    if not m:
+        return 0
+    num = float(m.group(1).replace(",", "."))
+    unit = m.group(2).lower()
+    mult = {
+        "b": 1,
+        "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4,
+        "kib": 1024, "mib": 1024**2, "gib": 1024**3, "tib": 1024**4,
+    }.get(unit, 1)
+    return int(num * mult)
+
+
+def _scan_flatpak_unused(data_home):
+    flatpak_bin = shutil.which("flatpak")
+    if not flatpak_bin:
+        return {"available": False, "bytes": 0, "count": 0, "items": [], "reclaimable": True}
+    if not (data_home / "flatpak").is_dir():
+        return {"available": True, "bytes": 0, "count": 0, "items": [], "reclaimable": True}
+    items = []
+    try:
+        res = subprocess.run(
+            [flatpak_bin, "uninstall", "--user", "--unused"],
+            input="n\n",
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        for line in (res.stdout or "").splitlines():
+            m = re.match(r"^\s*\d+\.\s+(\S+)", line)
+            if m:
+                items.append(m.group(1))
+    except (OSError, subprocess.SubprocessError):
+        return {"available": True, "bytes": 0, "count": 0, "items": [], "reclaimable": True}
+
+    fp_bytes = 0
+    if items:
+        try:
+            list_res = subprocess.run(
+                [flatpak_bin, "list", "--user", "--columns=application,size"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            size_map = {}
+            for line in (list_res.stdout or "").splitlines():
+                parts = [p.strip() for p in line.split("\t")]
+                if len(parts) >= 2:
+                    size_map[parts[0]] = size_map.get(parts[0], 0) + _parse_size_text(parts[1])
+            fp_bytes = sum(size_map.get(ref, 0) for ref in items)
+        except (OSError, subprocess.SubprocessError):
+            fp_bytes = 0
+
+    return {
+        "available": True,
+        "bytes": fp_bytes,
+        "count": len(items),
+        "items": items,
+        "reclaimable": True,
+    }
+
+
+def scan_cleanup(cache_dir=None, apt_dir="/var/cache/apt/archives", downloads_dir=None):
+    """Read-only scan of cleanup categories and ~/Downloads. Returns a structured summary dict."""
+    cache = Path(cache_dir) if cache_dir is not None else Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache")
+    data_home = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+    apt_path = Path(apt_dir)
+    dl_path = Path(downloads_dir) if downloads_dir is not None else _default_downloads_dir()
+
+    thumb_entries = list(thumbnails(cache))
+    thumb_bytes = sum(info.st_size for _, info in thumb_entries)
+
+    trash_files = data_home / "Trash" / "files"
+    trash_bytes = dir_size(trash_files)
+    try:
+        trash_items = _trash_list()
+        trash_count = len(trash_items)
+    except (OSError, subprocess.SubprocessError):
+        trash_items = []
+        if trash_files.is_dir() and not trash_files.is_symlink():
+            try:
+                trash_items = [p.name for p in trash_files.iterdir()]
+            except OSError:
+                trash_items = []
+        trash_count = len(trash_items)
+
+    flatpak_info = _scan_flatpak_unused(data_home)
+    apt_bytes = dir_size(apt_path)
+    dl_bytes = dir_size(dl_path)
+
+    total_reclaimable = thumb_bytes + trash_bytes + flatpak_info["bytes"] + apt_bytes
+    total_bytes = total_reclaimable + dl_bytes
+
+    return {
+        "thumbnails": {
+            "path": str(cache / "thumbnails"),
+            "cache_dir": str(cache),
+            "bytes": thumb_bytes,
+            "count": len(thumb_entries),
+            "reclaimable": True,
+        },
+        "trash": {
+            "path": str(trash_files),
+            "bytes": trash_bytes,
+            "count": trash_count,
+            "items": trash_items,
+            "reclaimable": True,
+        },
+        "flatpak": flatpak_info,
+        "apt": {
+            "path": str(apt_path),
+            "bytes": apt_bytes,
+            "reclaimable": True,
+        },
+        "downloads": {
+            "path": str(dl_path),
+            "bytes": dl_bytes,
+            "exists": dl_path.is_dir() and not dl_path.is_symlink(),
+            "reclaimable": False,
+        },
+        "total_reclaimable": total_reclaimable,
+        "total_bytes": total_bytes,
+    }
+
+
+def _delete_thumbnails(cache):
+    deleted = 0
+    freed = 0
+    for path, info in list(thumbnails(cache)):
+        try:
+            if path.lstat() == info:
+                path.unlink()
+                deleted += 1
+                freed += info.st_size
+        except OSError:
+            pass
+    return deleted, freed
 
 
 def confirm():
@@ -44,6 +329,7 @@ def clear_cache():
 def empty_trash():
     def preview():
         return subprocess.check_output(["gio", "trash", "--list"], text=True).splitlines()
+
     items = preview()
     if not items:
         print("Trash is empty.")
@@ -57,14 +343,14 @@ def empty_trash():
         subprocess.run(["gio", "trash", "--empty"], check=True)
 
 
-def main():
+def cli_main():
     while True:
         print("\nCleanup\n1  Cached thumbnails\n2  Trash (including folder contents)"
               "\n3  Unused Flatpak packages in your account\n0  Quit")
         choice = input("Choose an option: ")
         try:
             if choice == "0":
-                return
+                return 0
             if choice == "1":
                 clear_cache()
             elif choice == "2":
@@ -76,8 +362,443 @@ def main():
             print("Operation incomplete. Check your permissions and the file list.")
 
 
+def gui_main(argv):
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+    def load_css():
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        ui_css = os.environ.get("CIORBA_UI_CSS", UI_CSS)
+        if os.path.isfile(ui_css):
+            prov = Gtk.CssProvider()
+            try:
+                prov.load_from_path(ui_css)
+                Gtk.StyleContext.add_provider_for_display(display, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            except GLib.Error:
+                pass
+        prov = Gtk.CssProvider()
+        try:
+            prov.load_from_string(CLEAN_CSS)
+            Gtk.StyleContext.add_provider_for_display(display, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        except GLib.Error:
+            pass
+
+    class CategoryRow(Adw.PreferencesRow):
+        def __init__(self, icon_name, title, button_label, destructive=False):
+            super().__init__(activatable=False)
+            outer = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=8,
+                margin_top=12,
+                margin_bottom=12,
+                margin_start=14,
+                margin_end=14,
+            )
+            top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+
+            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon.set_pixel_size(22)
+            icon.set_valign(Gtk.Align.CENTER)
+            top.append(icon)
+
+            labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            self.title_label = Gtk.Label(label=title, xalign=0, wrap=True, css_classes=["heading"])
+            self.subtitle_label = Gtk.Label(label="", xalign=0, wrap=True, css_classes=["caption", "dim-label"])
+            labels.append(self.title_label)
+            labels.append(self.subtitle_label)
+            top.append(labels)
+
+            self.size_label = Gtk.Label(label="0 B", valign=Gtk.Align.CENTER, css_classes=["heading", "numeric"])
+            top.append(self.size_label)
+
+            self.button = Gtk.Button(label=button_label, valign=Gtk.Align.CENTER)
+            if destructive:
+                self.button.add_css_class("destructive-action")
+            top.append(self.button)
+
+            self.bar = Gtk.LevelBar.new_for_interval(0.0, 1.0)
+            self.bar.set_mode(Gtk.LevelBarMode.CONTINUOUS)
+            self.bar.set_hexpand(True)
+            self.bar.add_css_class("clean-bar")
+            for offset in (Gtk.LEVEL_BAR_OFFSET_LOW, Gtk.LEVEL_BAR_OFFSET_HIGH, Gtk.LEVEL_BAR_OFFSET_FULL):
+                self.bar.remove_offset_value(offset)
+
+            outer.append(top)
+            outer.append(self.bar)
+            self.set_child(outer)
+
+    class CleanWindow(Adw.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(application=app, title=WINDOW_TITLE, default_width=640, default_height=640)
+            self.set_size_request(360, 420)
+            self._busy = False
+            self._scan_seq = 0
+            self._data = None
+
+            view = Adw.ToolbarView()
+            header = Adw.HeaderBar()
+            self.spinner = Gtk.Spinner(spinning=False, visible=False)
+            self.refresh_btn = Gtk.Button(
+                icon_name="view-refresh-symbolic",
+                tooltip_text="Reîmprospătează",
+            )
+            self.refresh_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Reîmprospătează"])
+            self.refresh_btn.connect("clicked", lambda *_: self.refresh())
+            header.pack_end(self.refresh_btn)
+            header.pack_end(self.spinner)
+            view.add_top_bar(header)
+
+            self.toasts = Adw.ToastOverlay()
+            view.set_content(self.toasts)
+            self.set_content(view)
+
+            scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            self.toasts.set_child(scrolled)
+
+            clamp = Adw.Clamp(
+                maximum_size=680,
+                margin_top=18,
+                margin_bottom=24,
+                margin_start=14,
+                margin_end=14,
+            )
+            scrolled.set_child(clamp)
+
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+            clamp.set_child(content)
+
+            hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["hero"])
+            hero.append(Gtk.Label(label="Spațiu recuperabil", xalign=0, css_classes=["hero-sub"]))
+            self.hero_size = Gtk.Label(label="Se scanează…", xalign=0, css_classes=["hero-title", "numeric"])
+            self.hero_sub = Gtk.Label(
+                label="Miniaturi în cache, coș de gunoi, pachete Flatpak nefolosite și cache APT.",
+                xalign=0,
+                wrap=True,
+                css_classes=["hero-sub"],
+            )
+            hero.append(self.hero_size)
+            hero.append(self.hero_sub)
+            content.append(hero)
+
+            group = Adw.PreferencesGroup(
+                title="Ce ocupă loc",
+                description="Barele arată mărimea fiecărei categorii față de cea mai mare dintre ele.",
+            )
+            content.append(group)
+
+            self.row_thumbs = CategoryRow("image-x-generic-symbolic", "Miniaturi în cache", "Curăță")
+            self.row_trash = CategoryRow("user-trash-symbolic", "Coș de gunoi", "Golește")
+            self.row_flatpak = CategoryRow("package-x-generic-symbolic", "Pachete Flatpak nefolosite", "Elimină")
+            self.row_apt = CategoryRow("system-software-install-symbolic", "Cache APT", "Curăță")
+            self.row_downloads = CategoryRow("folder-download-symbolic", "Descărcări", "Deschide dosarul")
+
+            for row in (self.row_thumbs, self.row_trash, self.row_flatpak, self.row_apt, self.row_downloads):
+                group.add(row)
+
+            self.row_thumbs.button.connect("clicked", lambda *_: self._confirm_thumbnails())
+            self.row_trash.button.connect("clicked", lambda *_: self._confirm_trash())
+            self.row_flatpak.button.connect("clicked", lambda *_: self._confirm_flatpak())
+            self.row_apt.button.connect("clicked", lambda *_: self._confirm_apt())
+            self.row_downloads.button.connect("clicked", lambda *_: self._open_downloads())
+
+            self.refresh()
+
+        def _set_scanning(self, scanning):
+            self.spinner.set_visible(scanning)
+            self.spinner.set_spinning(scanning)
+            self.refresh_btn.set_sensitive(not scanning and not self._busy)
+
+        def _sync_sensitivity(self):
+            d = self._data or {}
+            can_act = not self._busy
+            self.refresh_btn.set_sensitive(can_act)
+            t = d.get("thumbnails", {})
+            tr = d.get("trash", {})
+            fp = d.get("flatpak", {})
+            apt = d.get("apt", {})
+            dl = d.get("downloads", {})
+            self.row_thumbs.button.set_sensitive(can_act and t.get("count", 0) > 0)
+            self.row_trash.button.set_sensitive(can_act and (tr.get("count", 0) > 0 or tr.get("bytes", 0) > 0))
+            self.row_flatpak.button.set_sensitive(can_act and fp.get("available", False) and fp.get("count", 0) > 0)
+            self.row_apt.button.set_sensitive(can_act and apt.get("bytes", 0) > 0)
+            self.row_downloads.button.set_sensitive(can_act and dl.get("exists", False))
+
+        def refresh(self):
+            self._scan_seq += 1
+            seq = self._scan_seq
+            self._set_scanning(True)
+
+            def worker():
+                data = scan_cleanup()
+                GLib.idle_add(self._apply_scan, seq, data)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def _apply_scan(self, seq, data):
+            if seq != self._scan_seq:
+                return False
+            self._data = data
+            self._set_scanning(False)
+
+            reclaimable = data["total_reclaimable"]
+            self.hero_size.set_label(format_size(reclaimable))
+            if reclaimable > 0:
+                self.hero_sub.set_label("Miniaturi în cache, coș de gunoi, pachete Flatpak nefolosite și cache APT.")
+            else:
+                self.hero_sub.set_label("Nu există fișiere temporare de eliberat în categoriile scanate.")
+
+            t = data["thumbnails"]
+            tr = data["trash"]
+            fp = data["flatpak"]
+            apt = data["apt"]
+            dl = data["downloads"]
+
+            max_bytes = max(t["bytes"], tr["bytes"], fp["bytes"], apt["bytes"], dl["bytes"], 1)
+
+            self.row_thumbs.subtitle_label.set_label(
+                f"{t['path']} · {plural_ro(t['count'], 'fișier', 'fișiere')}"
+            )
+            self.row_thumbs.size_label.set_label(format_size(t["bytes"]))
+            self.row_thumbs.bar.set_value(t["bytes"] / max_bytes if t["bytes"] > 0 else 0.0)
+
+            if tr["count"] > 0:
+                tr_sub = f"{plural_ro(tr['count'], 'element', 'elemente')} (inclusiv conținutul dosarelor)"
+            else:
+                tr_sub = "Coșul de gunoi este gol"
+            self.row_trash.subtitle_label.set_label(tr_sub)
+            self.row_trash.size_label.set_label(format_size(tr["bytes"]))
+            self.row_trash.bar.set_value(tr["bytes"] / max_bytes if tr["bytes"] > 0 else 0.0)
+
+            if not fp["available"]:
+                self.row_flatpak.subtitle_label.set_label("Flatpak nu este instalat")
+                self.row_flatpak.size_label.set_label("Indisponibil")
+            elif fp["count"] > 0:
+                self.row_flatpak.subtitle_label.set_label(
+                    f"{plural_ro(fp['count'], 'pachet nefolosit', 'pachete nefolosite')} în contul tău"
+                )
+                self.row_flatpak.size_label.set_label(
+                    format_size(fp["bytes"]) if fp["bytes"] > 0 else plural_ro(fp["count"], "pachet", "pachete")
+                )
+            else:
+                self.row_flatpak.subtitle_label.set_label("Niciun pachet nefolosit")
+                self.row_flatpak.size_label.set_label("0 B")
+            self.row_flatpak.bar.set_value(fp["bytes"] / max_bytes if fp["bytes"] > 0 else 0.0)
+
+            self.row_apt.subtitle_label.set_label(f"Pachete păstrate în {apt['path']}")
+            self.row_apt.size_label.set_label(format_size(apt["bytes"]))
+            self.row_apt.bar.set_value(apt["bytes"] / max_bytes if apt["bytes"] > 0 else 0.0)
+
+            self.row_downloads.subtitle_label.set_label(
+                f"{dl['path']} · doar verificare, nu se șterge automat"
+            )
+            self.row_downloads.size_label.set_label(format_size(dl["bytes"]))
+            self.row_downloads.bar.set_value(dl["bytes"] / max_bytes if dl["bytes"] > 0 else 0.0)
+
+            self._sync_sensitivity()
+            return False
+
+        def _toast(self, text):
+            self.toasts.add_toast(Adw.Toast(title=text))
+
+        def _ask_confirm(self, heading, body, action_label, on_confirm):
+            dlg = Adw.AlertDialog(heading=heading, body=body)
+            dlg.add_response("cancel", "Anulează")
+            dlg.add_response("confirm", action_label)
+            dlg.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
+            dlg.set_default_response("cancel")
+            dlg.set_close_response("cancel")
+
+            def chosen(d, res):
+                if d.choose_finish(res) == "confirm":
+                    on_confirm()
+
+            dlg.choose(self, None, chosen)
+
+        def _run_action(self, worker_fn):
+            if self._busy:
+                return
+            self._busy = True
+            self._sync_sensitivity()
+
+            def runner():
+                ok, msg = worker_fn()
+                GLib.idle_add(self._finish_action, ok, msg)
+
+            threading.Thread(target=runner, daemon=True).start()
+
+        def _finish_action(self, _ok, msg):
+            self._busy = False
+            if msg:
+                self._toast(msg)
+            self.refresh()
+            return False
+
+        def _confirm_thumbnails(self):
+            if not self._data or self._busy:
+                return
+            t = self._data["thumbnails"]
+            if t["count"] <= 0:
+                return
+            body = (
+                f"Vor fi șterse definitiv {plural_ro(t['count'], 'fișier', 'fișiere')} din cache-ul de miniaturi "
+                f"({format_size(t['bytes'])}). Miniaturile necesare vor fi recreate automat mai târziu."
+            )
+            self._ask_confirm(
+                "Ștergi miniaturile din cache?",
+                body,
+                "Șterge definitiv",
+                lambda: self._run_action(lambda: self._do_thumbnails(t["cache_dir"])),
+            )
+
+        def _do_thumbnails(self, cache_dir):
+            deleted, freed = _delete_thumbnails(cache_dir)
+            if deleted == 0:
+                return True, "Nu au fost găsite miniaturi de șters."
+            return True, f"Au fost șterse {plural_ro(deleted, 'miniatură', 'miniaturi')} ({format_size(freed)})."
+
+        def _confirm_trash(self):
+            if self._busy:
+                return
+            try:
+                items = _trash_list()
+            except (OSError, subprocess.SubprocessError):
+                self._toast("Nu s-a putut citi lista coșului de gunoi.")
+                return
+            if not items:
+                self._toast("Coșul de gunoi este deja gol.")
+                self.refresh()
+                return
+            count = len(items)
+            body = (
+                f"Vor fi șterse definitiv {plural_ro(count, 'element', 'elemente')} din coșul de gunoi, "
+                f"inclusiv tot conținutul dosarelor. Această acțiune nu poate fi anulată."
+            )
+            self._ask_confirm(
+                "Golești coșul de gunoi?",
+                body,
+                "Golește definitiv",
+                lambda: self._run_action(lambda: self._do_trash(items)),
+            )
+
+        def _do_trash(self, snapshot):
+            try:
+                current = _trash_list()
+                if sorted(current) != sorted(snapshot):
+                    return False, "Conținutul coșului de gunoi s-a schimbat. Verifică lista din nou."
+                subprocess.run(["gio", "trash", "--empty"], check=True, timeout=30)
+                return True, "Coșul de gunoi a fost golit."
+            except (OSError, subprocess.SubprocessError):
+                return False, "Nu s-a putut goli coșul de gunoi."
+
+        def _confirm_flatpak(self):
+            if not self._data or self._busy:
+                return
+            fp = self._data["flatpak"]
+            if not fp.get("available") or fp.get("count", 0) <= 0:
+                return
+            body = (
+                f"Vor fi dezinstalate definitiv {plural_ro(fp['count'], 'pachet Flatpak nefolosit', 'pachete Flatpak nefolosite')} "
+                f"din contul tău. Aplicațiile instalate nu vor fi afectate."
+            )
+            self._ask_confirm(
+                "Elimini pachetele Flatpak nefolosite?",
+                body,
+                "Elimină",
+                lambda: self._run_action(self._do_flatpak),
+            )
+
+        def _do_flatpak(self):
+            try:
+                res = subprocess.run(
+                    ["flatpak", "uninstall", "--user", "--unused", "-y"],
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                if res.returncode == 0:
+                    return True, "Pachetele Flatpak nefolosite au fost eliminate."
+                return False, "Nu s-au putut elimina pachetele Flatpak."
+            except (OSError, subprocess.SubprocessError):
+                return False, "Nu s-au putut elimina pachetele Flatpak."
+
+        def _confirm_apt(self):
+            if not self._data or self._busy:
+                return
+            apt = self._data["apt"]
+            if apt["bytes"] <= 0:
+                return
+            body = (
+                f"Vor fi șterse pachetele descărcate din {apt['path']} ({format_size(apt['bytes'])}). "
+                f"Această operațiune necesită autentificare de administrator."
+            )
+            self._ask_confirm(
+                "Ștergi cache-ul APT?",
+                body,
+                "Șterge",
+                lambda: self._run_action(self._do_apt),
+            )
+
+        def _do_apt(self):
+            try:
+                res = subprocess.run(
+                    ["pkexec", STORE_HELPER, "apt-clean"],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                if res.returncode == 0:
+                    return True, "Cache-ul APT a fost curățat."
+                if res.returncode in (126, 127):
+                    return False, "Autentificarea a fost anulată."
+                return False, "Nu s-a putut curăța cache-ul APT."
+            except (OSError, subprocess.SubprocessError):
+                return False, "Nu s-a putut rula curățarea APT."
+
+        def _open_downloads(self):
+            if not self._data:
+                return
+            dl_path = self._data["downloads"]["path"]
+            if not os.path.isdir(dl_path):
+                self._toast("Dosarul Descărcări nu există.")
+                return
+            try:
+                launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(dl_path))
+                launcher.launch(self, None, None)
+            except GLib.Error:
+                try:
+                    subprocess.Popen(["xdg-open", dl_path], start_new_session=True)
+                except OSError:
+                    self._toast("Nu s-a putut deschide dosarul Descărcări.")
+
+    class CleanApp(Adw.Application):
+        def __init__(self):
+            super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+        def do_startup(self):
+            Adw.Application.do_startup(self)
+            load_css()
+
+        def do_activate(self):
+            win = self.props.active_window or CleanWindow(self)
+            win.present()
+
+    return CleanApp().run(argv)
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    if "--cli" in args:
+        return cli_main()
+    return gui_main([sys.argv[0], *args])
+
+
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except (KeyboardInterrupt, EOFError):
         pass

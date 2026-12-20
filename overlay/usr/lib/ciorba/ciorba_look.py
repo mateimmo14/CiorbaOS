@@ -43,8 +43,8 @@ AUTO_LOOK = ("Automat", "Zi și noapte")
 from ciorba_theme import (  # noqa: E402,F401
     ACCENT_END, ACCENT_START, ACCENT_WALLPAPERS, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id,
     accent_css, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
-    gtk4_user_dir, kitty_look_conf, kitty_preview_colours,
-    read_accent, read_accent_id, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
+    gtk4_user_dir, kitty_look_conf, kitty_preview_colours, normalize_custom_hex,
+    read_accent, read_accent_id, resolve_accent, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
 from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
 
@@ -90,7 +90,11 @@ def interface_settings():
 def set_bors_accent(bors, accent_id):
     """Write the accent's button colour into the extension's `accent-color` key, when the schema has it."""
     accent = accent_by_id(accent_id)
-    if accent is None or not has_key(bors, BORS_ACCENT_KEY):
+    if accent is None:
+        if normalize_custom_hex(accent_id) is None:
+            return False
+        accent = resolve_accent(accent_id)
+    if not has_key(bors, BORS_ACCENT_KEY):
         return False
     bors.set_string(BORS_ACCENT_KEY, accent[2].lower())
     return True
@@ -400,7 +404,7 @@ def accent_note(dock_follows):
 
 
 class AccentPicker(Gtk.Box):
-    """"Condimentul tău": swatches + the honest note. Writes gtk.css/gtk-dark.css (and the extension's
+    """"Condimentul tău": swatches + custom hex + the honest note. Writes gtk.css/gtk-dark.css (and the extension's
     `accent-color` key when the schema has it) and recolours the window it is in right away."""
 
     def __init__(self, toasts, bors=None, background=None):
@@ -413,6 +417,7 @@ class AccentPicker(Gtk.Box):
         row = Gtk.Box(spacing=20, halign=Gtk.Align.START)
         current = self._saved_accent = read_accent()
         self._accent_reverting = False
+        self._custom_syncing = False
         self._accent_buttons = {}
         group = None
         for accent_id, name, *_rest in ACCENTS:
@@ -433,6 +438,47 @@ class AccentPicker(Gtk.Box):
             cell.append(Gtk.Label(label=name, css_classes=["caption"]))
             row.append(cell)
         self.append(row)
+
+        custom_group = Adw.PreferencesGroup()
+        self.custom_row = Adw.PreferencesRow(title="Culoare personalizată", activatable=False)
+        custom_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8,
+            margin_top=10, margin_bottom=10, margin_start=12, margin_end=12,
+        )
+        custom_head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        custom_head.append(Gtk.Label(label="Culoare personalizată", xalign=0, css_classes=["heading"]))
+        custom_head.append(Gtk.Label(
+            label="Alege din paletă sau scrie un cod hex (#RRGGBB)",
+            xalign=0, wrap=True, css_classes=["caption", "dim-label"],
+        ))
+        custom_box.append(custom_head)
+
+        controls = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        self._color_dialog = Gtk.ColorDialog(title="Culoare personalizată", with_alpha=False)
+        self.custom_color_button = Gtk.ColorDialogButton(dialog=self._color_dialog, valign=Gtk.Align.CENTER)
+        self.custom_color_button.update_property([Gtk.AccessibleProperty.LABEL], ["Alege o culoare personalizată"])
+        self.custom_hex_entry = Gtk.Entry(
+            placeholder_text="#E2552B",
+            max_length=7,
+            width_chars=8,
+            hexpand=True,
+            valign=Gtk.Align.CENTER,
+        )
+        self.custom_hex_entry.update_property([Gtk.AccessibleProperty.LABEL], ["Cod hex culoare personalizată"])
+        self.custom_apply_button = Gtk.Button(label="Aplică", valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        controls.append(self.custom_color_button)
+        controls.append(self.custom_hex_entry)
+        controls.append(self.custom_apply_button)
+        custom_box.append(controls)
+        self.custom_row.set_child(custom_box)
+        custom_group.add(self.custom_row)
+        self.append(custom_group)
+        self._sync_custom_controls(current)
+        self.custom_color_button.connect("notify::rgba", self._on_custom_color_picked)
+        self.custom_hex_entry.connect("changed", lambda e: e.remove_css_class("error"))
+        self.custom_hex_entry.connect("activate", lambda *_: self._apply_custom_from_entry())
+        self.custom_apply_button.connect("clicked", lambda *_: self._apply_custom_from_entry())
+
         # Honest about the limits: what follows the accent, and what cannot (the shell theme is one fixed file).
         self.note = Gtk.Label(label=accent_note(self._with_key), xalign=0, wrap=True, css_classes=["caption", "section-sub"])
         self.append(self.note)
@@ -442,9 +488,9 @@ class AccentPicker(Gtk.Box):
             self.wallpaper_row = Adw.ActionRow(title="Fundaluri pentru culoarea aleasă",
                                               activatable_widget=self.wallpaper_button)
             self.wallpaper_row.add_suffix(self.wallpaper_button)
-            group = Adw.PreferencesGroup()
-            group.add(self.wallpaper_row)
-            self.append(group)
+            self._wallpaper_group = Adw.PreferencesGroup()
+            self._wallpaper_group.add(self.wallpaper_row)
+            self.append(self._wallpaper_group)
             for key in ("picture-uri", "picture-uri-dark"):
                 if has_key(self.background, key):
                     self.background.connect(f"changed::{key}", self._refresh_wallpaper_action)
@@ -457,6 +503,36 @@ class AccentPicker(Gtk.Box):
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._refresh_accent_provider())
 
+    @staticmethod
+    def _rgba_to_hex(rgba):
+        r = max(0, min(255, round(rgba.red * 255)))
+        g = max(0, min(255, round(rgba.green * 255)))
+        b = max(0, min(255, round(rgba.blue * 255)))
+        return f"#{r:02X}{g:02X}{b:02X}"
+
+    def _sync_custom_controls(self, accent_id):
+        hex_val = resolve_accent(accent_id)[2]
+        self._custom_syncing = True
+        try:
+            rgba = Gdk.RGBA()
+            if rgba.parse(hex_val):
+                self.custom_color_button.set_rgba(rgba)
+            self.custom_hex_entry.set_text(hex_val)
+            self.custom_hex_entry.remove_css_class("error")
+        finally:
+            self._custom_syncing = False
+
+    def _sync_buttons_to(self, target_id):
+        self._accent_reverting = True
+        try:
+            if target_id in self._accent_buttons:
+                self._accent_buttons[target_id].set_active(True)
+            else:
+                for b in self._accent_buttons.values():
+                    b.set_active(False)
+        finally:
+            self._accent_reverting = False
+
     def _refresh_accent_provider(self):
         if self._runtime_accent is None:
             return  # nothing chosen in this window: GTK already loaded the user's files at startup
@@ -466,30 +542,71 @@ class AccentPicker(Gtk.Box):
         else:
             self._accent_provider.load_from_data(css.encode())
 
+    def _apply_accent(self, accent_id):
+        if accent_by_id(accent_id) is None and normalize_custom_hex(accent_id) is None:
+            return False
+        target_id = resolve_accent(accent_id)[0]
+        try:
+            write_accent(target_id)
+        except OSError:
+            if self.toasts is not None:
+                self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea. Verifică dacă îți poți scrie în folderul personal."))
+            self._sync_buttons_to(self._saved_accent)
+            self._sync_custom_controls(self._saved_accent)
+            return False
+        self._sync_buttons_to(target_id)
+        set_bors_accent(self.bors, target_id)
+        follow_look(desktop_is_dark(), target_id)  # GTK3 apps + Oala (reloaded on the spot)
+        self._saved_accent = target_id
+        self._runtime_accent = target_id  # recolour this window right away, same colours as the files now hold
+        self._refresh_accent_provider()
+        refresh_previews(target_id)
+        self._refresh_wallpaper_action()
+        self._sync_custom_controls(target_id)
+        return True
+
+    def set_accent(self, accent_id):
+        """Apply either a preset accent ID or a custom hex accent (#RRGGBB / custom-RRGGBB)."""
+        if accent_id in self._accent_buttons:
+            btn = self._accent_buttons[accent_id]
+            if not btn.get_active():
+                btn.set_active(True)
+            else:
+                self._apply_accent(accent_id)
+            return True
+        return self._apply_accent(accent_id)
+
+    def _on_custom_color_picked(self, _btn, _pspec):
+        if self._custom_syncing or self._accent_reverting:
+            return
+        hex_val = self._rgba_to_hex(self.custom_color_button.get_rgba())
+        self.custom_hex_entry.set_text(hex_val)
+        self.custom_hex_entry.remove_css_class("error")
+        self._apply_accent(hex_val)
+
+    def _apply_custom_from_entry(self):
+        raw = (self.custom_hex_entry.get_text() or "").strip()
+        if len(raw) == 6 and all(c in "0123456789abcdefABCDEF" for c in raw):
+            raw = f"#{raw}"
+        hex_val = normalize_custom_hex(raw)
+        if hex_val is None:
+            self.custom_hex_entry.add_css_class("error")
+            if self.toasts is not None:
+                self.toasts.add_toast(Adw.Toast(title="Cod de culoare invalid. Folosește formatul #RRGGBB."))
+            return False
+        return self._apply_accent(hex_val)
+
     def _accent_toggled(self, btn, accent_id):
         if not btn.get_active() or self._accent_reverting:
             return
-        try:
-            write_accent(accent_id)
-        except OSError:
-            self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea. Verifică dacă îți poți scrie în folderul personal."))
-            self._accent_reverting = True  # put the check mark back on the colour that is really saved
-            self._accent_buttons[self._saved_accent].set_active(True)
-            self._accent_reverting = False
-            return
-        set_bors_accent(self.bors, accent_id)
-        follow_look(desktop_is_dark(), accent_id)  # GTK3 apps + Oala (reloaded on the spot)
-        self._saved_accent = accent_id
-        self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
-        self._refresh_accent_provider()
-        refresh_previews(accent_id)
-        self._refresh_wallpaper_action()
+        self._apply_accent(accent_id)
 
     def _refresh_wallpaper_action(self, *_):
         if not has_key(self.background, "picture-uri"):
             return
         pair = accent_wallpaper_pair(self._saved_accent)
         self.wallpaper_row.set_visible(pair is not None)
+        self._wallpaper_group.set_visible(pair is not None)
         if pair is None:
             return
         light_path, dark_path = pair

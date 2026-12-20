@@ -27,12 +27,20 @@ FILES = {
         usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop""",
     "gusturi": """
         usr/bin/ciorba-gusturi usr/lib/ciorba/ciorba_look.py usr/lib/ciorba/ciorba_theme.py
-        usr/lib/ciorba/look-sync usr/share/applications/os.ciorba.Gusturi.desktop
+        usr/lib/ciorba/ciorba_profile.py usr/lib/ciorba/look-sync
+        usr/share/applications/os.ciorba.Gusturi.desktop
         etc/xdg/autostart/ciorba-look-sync.desktop""",
     "tools": """
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
-        usr/bin/ciorba-radio usr/bin/ciorba-zilei
+        usr/bin/ciorba-radio usr/bin/ciorba-zilei usr/bin/ciorba-cheatsheet usr/bin/ciorba-pipeta
+        usr/bin/ciorba-dex usr/bin/ciorba-startup
+        usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba-converter-provider
+        usr/lib/ciorba/ciorba_radio_data.py usr/lib/ciorba/ciorba_dex.py
+        usr/share/gnome-shell/search-providers/os.ciorba.Converter.ini
+        usr/share/dbus-1/services/os.ciorba.Converter.service
         usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
+        usr/share/applications/os.ciorba.Cheatsheet.desktop usr/share/applications/os.ciorba.Pipeta.desktop
+        usr/share/applications/os.ciorba.Dex.desktop usr/share/applications/os.ciorba.Startup.desktop
         usr/share/icons/hicolor/48x48/apps/os.ciorba.Radio.png
         usr/share/icons/hicolor/128x128/apps/os.ciorba.Radio.png
         usr/share/icons/hicolor/256x256/apps/os.ciorba.Radio.png

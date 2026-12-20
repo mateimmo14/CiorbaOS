@@ -393,6 +393,7 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
   logo and other original artwork through the normal build pipeline.
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others), except the GNOME Shell extensions (`bors-shell@ciorba.os`, `tarhon-lock@ciorba.os`), which are `GPL-2.0-or-later` (updated 2026-12-20). New files get the matching SPDX header.
 * No VirtualBox Guest Additions on arm64 (owner decision, 2026-12-20): do not pursue arm64 Guest Additions or shared-clipboard workarounds; leave existing amd64 packages unchanged.
+* **v2 roadmap (owner decision, 2026-12-20):** v2 will add a secondary desktop environment (v1.0 „Burtă” stays single-ISO on Ubuntu + Bors Desktop / GNOME 46 with Gusturi „Mod ușor” and Store app bundles).
 * Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
 * Other models: each on its own branch + PRs; Claude reviews and merges when the owner says so.
@@ -437,6 +438,9 @@ CiorbaOS has no database. State is plain files and settings:
 **Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4 onward: 0.4 Cimbru,
 0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Unused names include Leuștean, Pătrunjel, Mărar,
 Usturoi, Smântână, Ardei, Țelină, Păstârnac and Cartof.
+
+**Planned for v2 (owner decision, 2026-12-20)**
+* **v2 will add a secondary desktop environment** (v1.0 „Burtă” stays single-ISO on Ubuntu + Bors Desktop / GNOME 46 with Gusturi „Mod ușor” and Store app bundles).
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.

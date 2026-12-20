@@ -1,94 +1,443 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-"""Play live Romanian manele stations with automatic failover."""
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Play live Romanian and ambient radio stations with automatic failover."""
+import os
 import sys
 
 import gi
+
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-# Public station streams, listed in the Romanian radio playlist.
-# https://github.com/junguler/m3u-radio-music-playlists/blob/main/romanian.m3u
-STATIONS = (
-    ("Radio Pro Manele", "http://radiopromanele.zapto.org:8000/"),
-    ("Radiouri Manele", "https://play.wrhradios.com/8044/stream"),
-    ("Radio VIP FM Manele", "https://radio.sonicpanel.ro/8270/stream"),
-    ("RadioGoogleVirtual Manele Hit", "https://radio.sonicpanel.ro/8104/stream"),
-)
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_radio_data as radio_data  # noqa: E402
+
+APP_ID = "os.ciorba.Radio"
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+CATEGORY_ALL = "Toate"
+CATEGORY_FAVORITES = "Favorite"
+FILTER_CHOICES = (CATEGORY_ALL, CATEGORY_FAVORITES, *radio_data.CATEGORIES)
+SLEEP_OPTIONS = (("Oprit", 0), ("15 min", 15), ("30 min", 30), ("60 min", 60))
+
+
+def _load_css():
+    if not os.path.isfile(UI_CSS):
+        return
+    display = Gdk.Display.get_default()
+    if not display:
+        return
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_path(UI_CSS)
+        Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    except GLib.Error:
+        pass
 
 
 class Radio(Adw.Application):
     def __init__(self):
-        super().__init__(application_id="os.ciorba.Radio")
+        super().__init__(application_id=APP_ID)
+        self.cfg = radio_data.load_config()
         self.player = None
         self.retry = 0
+        self.sleep_source = 0
+        self.active_station = None
+        self.current_stations = []
+        self._updating_ui = False
+        self.window = None
+        self.category_row = None
+        self.station = None
+        self.fav_button = None
+        self.remove_button = None
+        self.sleep_row = None
+        self.status = None
+        self.play_button = None
 
     def do_activate(self):
         if self.props.active_window:
             self.props.active_window.present()
             return
-        window = Adw.ApplicationWindow(application=self, title="Radio Ciorba",
-                                       default_width=390, default_height=400)
+        _load_css()
+        self.cfg = radio_data.load_config()
+
+        window = Adw.ApplicationWindow(
+            application=self,
+            title="Radio Ciorba",
+            default_width=420,
+            default_height=490,
+        )
+        self.window = window
+
         toolbar = Adw.ToolbarView()
-        toolbar.add_top_bar(Adw.HeaderBar())
-        page = Adw.StatusPage(title="Radio Ciorba", icon_name="os.ciorba.Radio",
-                              description="Manele în direct, zi și noapte.")
-        controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
-        self.station = Adw.ComboRow(title="Post", model=Gtk.StringList.new([name for name, _ in STATIONS]))
-        stations = Adw.PreferencesGroup()
-        stations.set_size_request(280, -1)
-        stations.add(self.station)
-        controls.append(stations)
+        header = Adw.HeaderBar()
+        add_btn = Gtk.Button(
+            icon_name="list-add-symbolic",
+            tooltip_text="Adaugă post personalizat",
+        )
+        add_btn.connect("clicked", lambda *_: self.open_add_dialog())
+        header.pack_start(add_btn)
+        toolbar.add_top_bar(header)
+
+        page = Adw.StatusPage(
+            title="Radio Ciorba",
+            icon_name="os.ciorba.Radio",
+            description="Posturi românești și muzică de atmosferă, în direct.",
+        )
+
+        controls = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            halign=Gtk.Align.CENTER,
+        )
+
+        group = Adw.PreferencesGroup()
+        group.set_size_request(330, -1)
+
+        self.category_row = Adw.ComboRow(
+            title="Categorie",
+            model=Gtk.StringList.new(list(FILTER_CHOICES)),
+        )
+        self.category_row.connect("notify::selected", self.on_category_changed)
+        group.add(self.category_row)
+
+        self.station = Adw.ComboRow(title="Post")
+        self.fav_button = Gtk.Button(
+            icon_name="non-starred-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Adaugă la favorite",
+        )
+        self.fav_button.add_css_class("flat")
+        self.fav_button.connect("clicked", self.on_toggle_favorite)
+        self.station.add_suffix(self.fav_button)
+
+        self.remove_button = Gtk.Button(
+            icon_name="user-trash-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Șterge postul personalizat",
+            visible=False,
+        )
+        self.remove_button.add_css_class("flat")
+        self.remove_button.connect("clicked", self.on_remove_custom)
+        self.station.add_suffix(self.remove_button)
+
+        self.station.connect("notify::selected", self.on_station_changed)
+        group.add(self.station)
+
+        self.sleep_row = Adw.ComboRow(
+            title="Temporizator somn",
+            model=Gtk.StringList.new([label for label, _ in SLEEP_OPTIONS]),
+        )
+        self.sleep_row.connect("notify::selected", self.on_sleep_changed)
+        group.add(self.sleep_row)
+
+        controls.append(group)
+
         self.status = Gtk.Label(label="Oprit", wrap=True)
         controls.append(self.status)
-        button = Gtk.ToggleButton(label="Redă")
-        button.add_css_class("suggested-action")
-        button.connect("toggled", self.toggle)
-        controls.append(button)
-        self.station.connect("notify::selected", lambda *_: self.toggle(button))
+
+        self.play_button = Gtk.ToggleButton(label="Redă", halign=Gtk.Align.CENTER)
+        self.play_button.add_css_class("suggested-action")
+        self.play_button.add_css_class("pill")
+        self.play_button.connect("toggled", self.toggle)
+        controls.append(self.play_button)
+
+        self._refresh_stations()
+
         page.set_child(controls)
         toolbar.set_content(page)
         window.set_content(toolbar)
-        window.connect("close-request", lambda *_: self.stop() or False)
+        window.connect("close-request", self._on_close_request)
         window.present()
 
-    def toggle(self, button):
-        self.stop()
-        button.set_label("Oprește" if button.get_active() else "Redă")
-        if button.get_active():
-            self.play(self.station.get_selected())
+    def _on_close_request(self, *_args):
+        self.stop(clear_sleep=True)
+        return False
 
-    def play(self, index):
-        self.retry = 0
-        name, url = STATIONS[index]
+    def _selected_category(self):
+        idx = self.category_row.get_selected()
+        if 0 <= idx < len(FILTER_CHOICES):
+            return FILTER_CHOICES[idx]
+        return CATEGORY_ALL
+
+    def _selected_station(self):
+        idx = self.station.get_selected()
+        if 0 <= idx < len(self.current_stations):
+            return self.current_stations[idx]
+        return None
+
+    def _refresh_stations(self, select_url=None):
+        self._updating_ui = True
         try:
-            process = Gio.Subprocess.new([
-                "mpv", "--no-config", "--no-video", "--no-terminal", "--network-timeout=12", "--", url
-            ], Gio.SubprocessFlags.NONE)
+            category = self._selected_category()
+            stations = radio_data.filter_stations(
+                radio_data.all_stations(self.cfg),
+                category,
+                self.cfg.get("favorites", []),
+            )
+            self.current_stations = stations
+            if stations:
+                self.station.set_model(Gtk.StringList.new([s["name"] for s in stations]))
+                self.station.set_sensitive(True)
+                target_idx = 0
+                if select_url:
+                    for idx, st in enumerate(stations):
+                        if st["url"] == select_url:
+                            target_idx = idx
+                            break
+                self.station.set_selected(target_idx)
+                self.play_button.set_sensitive(True)
+            else:
+                empty_label = (
+                    "Niciun post favorit"
+                    if category == CATEGORY_FAVORITES
+                    else "Niciun post în această categorie"
+                )
+                self.station.set_model(Gtk.StringList.new([empty_label]))
+                self.station.set_selected(0)
+                self.station.set_sensitive(False)
+                self.play_button.set_sensitive(self.play_button.get_active())
+        finally:
+            self._updating_ui = False
+        self._sync_station_actions()
+
+    def _sync_station_actions(self):
+        station = self._selected_station()
+        if not station:
+            self.fav_button.set_sensitive(False)
+            self.fav_button.set_icon_name("non-starred-symbolic")
+            self.fav_button.set_tooltip_text("Adaugă la favorite")
+            self.remove_button.set_visible(False)
+            return
+        self.fav_button.set_sensitive(True)
+        is_fav = station["url"] in self.cfg.get("favorites", [])
+        self.fav_button.set_icon_name("starred-symbolic" if is_fav else "non-starred-symbolic")
+        self.fav_button.set_tooltip_text(
+            "Elimină de la favorite" if is_fav else "Adaugă la favorite"
+        )
+        self.remove_button.set_visible(radio_data.is_custom_station(self.cfg, station["url"]))
+
+    def on_category_changed(self, *_args):
+        if self._updating_ui:
+            return
+        keep_url = self.active_station["url"] if self.active_station else None
+        self._refresh_stations(select_url=keep_url)
+
+    def on_station_changed(self, *_args):
+        if self._updating_ui:
+            return
+        self._sync_station_actions()
+        if self.play_button.get_active():
+            self.toggle(self.play_button)
+
+    def on_toggle_favorite(self, *_args):
+        station = self._selected_station()
+        if not station:
+            return
+        is_fav = radio_data.toggle_favorite(self.cfg, station["url"])
+        radio_data.save_config(self.cfg)
+        if self._selected_category() == CATEGORY_FAVORITES and not is_fav:
+            self._refresh_stations()
+        else:
+            self._sync_station_actions()
+
+    def on_remove_custom(self, *_args):
+        station = self._selected_station()
+        if not station:
+            return
+        url = station["url"]
+        if not radio_data.remove_custom_station(self.cfg, url):
+            return
+        if url in self.cfg.get("favorites", []):
+            radio_data.toggle_favorite(self.cfg, url)
+        radio_data.save_config(self.cfg)
+        if self.active_station and self.active_station.get("url") == url:
+            self._updating_ui = True
+            self.play_button.set_active(False)
+            self.play_button.set_label("Redă")
+            self._updating_ui = False
+            self.stop()
+        self._refresh_stations()
+
+    def open_add_dialog(self):
+        dlg = Adw.Dialog(title="Adaugă post personalizat", content_width=360)
+        view = Adw.ToolbarView()
+        bar = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        cancel_btn = Gtk.Button(label="Anulează")
+        cancel_btn.connect("clicked", lambda *_: dlg.close())
+        add_btn = Gtk.Button(label="Adaugă")
+        add_btn.add_css_class("suggested-action")
+        bar.pack_start(cancel_btn)
+        bar.pack_end(add_btn)
+        view.add_top_bar(bar)
+
+        body = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_top=16,
+            margin_bottom=16,
+            margin_start=16,
+            margin_end=16,
+        )
+        group = Adw.PreferencesGroup()
+        name_row = Adw.EntryRow(title="Nume post")
+        url_row = Adw.EntryRow(title="Adresă flux (http:// sau https://)")
+        cat_row = Adw.ComboRow(
+            title="Categorie",
+            model=Gtk.StringList.new(list(radio_data.CATEGORIES)),
+        )
+        current_cat = self._selected_category()
+        if current_cat in radio_data.CATEGORIES:
+            cat_row.set_selected(radio_data.CATEGORIES.index(current_cat))
+        group.add(name_row)
+        group.add(url_row)
+        group.add(cat_row)
+        body.append(group)
+
+        error_label = Gtk.Label(xalign=0, wrap=True, visible=False)
+        error_label.add_css_class("error")
+        body.append(error_label)
+
+        def submit(*_args):
+            name = name_row.get_text().strip()
+            url = url_row.get_text().strip()
+            cat_idx = cat_row.get_selected()
+            category = (
+                radio_data.CATEGORIES[cat_idx]
+                if 0 <= cat_idx < len(radio_data.CATEGORIES)
+                else radio_data.CATEGORIES[0]
+            )
+            if not name:
+                error_label.set_text("Introdu un nume pentru post.")
+                error_label.set_visible(True)
+                return
+            if not radio_data.validate_stream_url(url):
+                error_label.set_text(
+                    "Adresa trebuie să înceapă cu http:// sau https://, fără spații."
+                )
+                error_label.set_visible(True)
+                return
+            radio_data.add_custom_station(self.cfg, name, url, category)
+            radio_data.save_config(self.cfg)
+            dlg.close()
+            cur = self._selected_category()
+            if cur not in (CATEGORY_ALL, category):
+                self._updating_ui = True
+                self.category_row.set_selected(FILTER_CHOICES.index(category))
+                self._updating_ui = False
+            self._refresh_stations(select_url=url)
+
+        add_btn.connect("clicked", submit)
+        url_row.connect("entry-activated", submit)
+        view.set_content(body)
+        dlg.set_child(view)
+        dlg.present(self.window)
+
+    def on_sleep_changed(self, *_args):
+        if self._updating_ui:
+            return
+        if self.sleep_source:
+            GLib.source_remove(self.sleep_source)
+            self.sleep_source = 0
+        idx = self.sleep_row.get_selected()
+        minutes = SLEEP_OPTIONS[idx][1] if 0 <= idx < len(SLEEP_OPTIONS) else 0
+        if minutes > 0:
+            self.sleep_source = GLib.timeout_add_seconds(minutes * 60, self._on_sleep_expired)
+            self.sleep_row.set_subtitle(f"Oprire automată peste {minutes} min")
+        else:
+            self.sleep_row.set_subtitle("")
+
+    def _on_sleep_expired(self):
+        self.sleep_source = 0
+        self._updating_ui = True
+        self.sleep_row.set_selected(0)
+        self.sleep_row.set_subtitle("")
+        self.play_button.set_active(False)
+        self.play_button.set_label("Redă")
+        self._updating_ui = False
+        self.stop(status_text="Oprit · Temporizator expirat")
+        return GLib.SOURCE_REMOVE
+
+    def toggle(self, button):
+        if self._updating_ui:
+            return
+        self.stop()
+        active = button.get_active()
+        button.set_label("Oprește" if active else "Redă")
+        if active:
+            if not self.current_stations:
+                self._updating_ui = True
+                button.set_active(False)
+                button.set_label("Redă")
+                self._updating_ui = False
+                self._refresh_stations()
+                return
+            idx = self.station.get_selected()
+            if not (0 <= idx < len(self.current_stations)):
+                idx = 0
+            self.play(list(self.current_stations), idx)
+        else:
+            self._refresh_stations()
+
+    def play(self, stations, index):
+        self.retry = 0
+        if not stations:
+            self.stop()
+            return GLib.SOURCE_REMOVE
+        station = stations[index % len(stations)]
+        name = station["name"]
+        url = station["url"]
+        try:
+            process = Gio.Subprocess.new(
+                [
+                    "mpv",
+                    "--no-config",
+                    "--no-video",
+                    "--no-terminal",
+                    "--network-timeout=12",
+                    "--",
+                    url,
+                ],
+                Gio.SubprocessFlags.NONE,
+            )
         except GLib.Error:
+            self.active_station = None
+            radio_data.update_lock_radio_status(None)
             self.status.set_text("Playerul audio nu este disponibil.")
             return GLib.SOURCE_REMOVE
         self.player = process
+        self.active_station = station
         self.status.set_text(f"Post în direct · {name}")
-        process.wait_async(None, self.finished, index)
+        radio_data.update_lock_radio_status(name)
+        process.wait_async(None, self.finished, stations, index)
         return GLib.SOURCE_REMOVE
 
-    def finished(self, process, result, index):
+    def finished(self, process, result, stations, index):
         process.wait_finish(result)
         if self.player is process:
             self.player = None
-            self.status.set_text("Semnal pierdut. Se încearcă următorul post…")
-            self.retry = GLib.timeout_add_seconds(4, self.play, (index + 1) % len(STATIONS))
+            radio_data.update_lock_radio_status(None)
+            if stations:
+                self.status.set_text("Semnal pierdut. Se încearcă următorul post…")
+                self.retry = GLib.timeout_add_seconds(
+                    4, self.play, stations, (index + 1) % len(stations)
+                )
 
-    def stop(self):
+    def stop(self, status_text="Oprit", clear_sleep=False):
         if self.retry:
             GLib.source_remove(self.retry)
             self.retry = 0
+        if clear_sleep and self.sleep_source:
+            GLib.source_remove(self.sleep_source)
+            self.sleep_source = 0
         process, self.player = self.player, None
+        self.active_station = None
         if process:
             process.force_exit()
-        self.status.set_text("Oprit")
+        radio_data.update_lock_radio_status(None)
+        if self.status is not None:
+            self.status.set_text(status_text)
 
 
 if __name__ == "__main__":

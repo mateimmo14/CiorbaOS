@@ -20,6 +20,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
+import ciorba_profile as profile  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
 VERSION = "1.0.0"
@@ -658,7 +659,185 @@ class GusturiWindow(Adw.ApplicationWindow):
                            [("bucuresti", "București"), ("cluj", "Cluj-Napoca"), ("iasi", "Iași"),
                             ("timisoara", "Timișoara"), ("baia", "Baia Mare"), ("brasov", "Brașov")]),
         ])
-        return self._page(group, weather, widgets)
+
+        profile_group = Adw.PreferencesGroup(
+            title="Pachet la pachet (Export / Import setări)",
+            description="Salvează sau restaurează aspectul, condimentul, dock-ul și obiceiurile într-un fișier .ciorba.",
+        )
+        export_row = Adw.ActionRow(
+            title="Exportă setările (.ciorba)",
+            subtitle="Salvează configurația curentă într-un fișier portabil",
+            activatable=True,
+        )
+        export_row.add_prefix(Gtk.Image.new_from_icon_name("document-save-symbolic"))
+        export_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        export_row.connect("activated", lambda *_: self.export_settings_dialog())
+        profile_group.add(export_row)
+
+        import_row = Adw.ActionRow(
+            title="Importă setările (.ciorba)",
+            subtitle="Aplică setările dintr-un fișier .ciorba salvat anterior",
+            activatable=True,
+        )
+        import_row.add_prefix(Gtk.Image.new_from_icon_name("document-open-symbolic"))
+        import_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        import_row.connect("activated", lambda *_: self.import_settings_dialog())
+        profile_group.add(import_row)
+
+        shortcuts = Adw.PreferencesGroup(
+            title="Utilitare și ghid",
+            description="Aplicații utile pentru pornirea automată și manualul de scurtături.",
+        )
+        startup_row = Adw.ActionRow(
+            title="Ce fierbe la pornire",
+            subtitle="Alege ce aplicații pornesc automat la autentificare",
+            activatable=True,
+        )
+        startup_row.add_prefix(Gtk.Image.new_from_icon_name("system-run-symbolic"))
+        startup_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        startup_row.connect(
+            "activated",
+            lambda *_: self._launch_app("os.ciorba.Startup.desktop", ["ciorba-startup"], "Ce fierbe la pornire"),
+        )
+        shortcuts.add(startup_row)
+
+        cheatsheet_row = Adw.ActionRow(
+            title="Cartea de bucate",
+            subtitle="Manualul de scurtături și dicționarul de nume CiorbaOS",
+            activatable=True,
+        )
+        cheatsheet_row.add_prefix(Gtk.Image.new_from_icon_name("help-contents-symbolic"))
+        cheatsheet_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        cheatsheet_row.connect(
+            "activated",
+            lambda *_: self._launch_app("os.ciorba.Cheatsheet.desktop", ["ciorba-cheatsheet"], "Cartea de bucate"),
+        )
+        shortcuts.add(cheatsheet_row)
+
+        return self._page(group, weather, widgets, profile_group, shortcuts)
+
+    def _launch_app(self, desktop_id, fallback_cmd, label):
+        if not look.launch_desktop(desktop_id, fallback_cmd):
+            self.toasts.add_toast(Adw.Toast(title=f"Nu am putut deschide „{label}”."))
+
+    @staticmethod
+    def _ciorba_file_filters():
+        flt = Gtk.FileFilter(name="Profil CiorbaOS (.ciorba)")
+        flt.add_pattern("*.ciorba")
+        flt.add_suffix("ciorba")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(flt)
+        return filters, flt
+
+    @staticmethod
+    def _dialog_cancelled(err):
+        return err.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED) or err.matches(
+            Gtk.dialog_error_quark(), Gtk.DialogError.CANCELLED
+        )
+
+    def export_settings_dialog(self):
+        dialog = Gtk.FileDialog(title="Exportă setările (.ciorba)", modal=True)
+        filters, flt = self._ciorba_file_filters()
+        dialog.set_filters(filters)
+        dialog.set_default_filter(flt)
+        dialog.set_initial_name("profil-ciorba.ciorba")
+        home = GLib.get_home_dir()
+        if home and os.path.isdir(home):
+            dialog.set_initial_folder(Gio.File.new_for_path(home))
+
+        def done(dlg, result):
+            try:
+                gfile = dlg.save_finish(result)
+            except GLib.Error as err:
+                if not self._dialog_cancelled(err):
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut deschide dialogul de salvare."))
+                return
+            if gfile is None:
+                return
+            path = gfile.get_path()
+            if not path:
+                self.toasts.add_toast(Adw.Toast(title="Fișierul ales trebuie să fie pe acest calculator."))
+                return
+            if not path.endswith(".ciorba"):
+                path = f"{path}.ciorba"
+            self.export_settings_to(path)
+
+        dialog.save(self, None, done)
+
+    def export_settings_to(self, path):
+        if not path:
+            self.toasts.add_toast(Adw.Toast(title="Calea aleasă nu este validă."))
+            return False
+        try:
+            data = profile.collect_current_profile(
+                interface_s=self.iface,
+                bors_s=self.bors,
+                dock_s=self._dock,
+                bg_s=self.background,
+            )
+            profile.export_profile(path, data)
+        except (OSError, ValueError, TypeError):
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut exporta setările."))
+            return False
+        self.toasts.add_toast(Adw.Toast(title=f"Setările au fost exportate în {os.path.basename(path)}."))
+        return True
+
+    def import_settings_dialog(self):
+        dialog = Gtk.FileDialog(title="Importă setările (.ciorba)", modal=True)
+        filters, flt = self._ciorba_file_filters()
+        dialog.set_filters(filters)
+        dialog.set_default_filter(flt)
+        home = GLib.get_home_dir()
+        if home and os.path.isdir(home):
+            dialog.set_initial_folder(Gio.File.new_for_path(home))
+
+        def done(dlg, result):
+            try:
+                gfile = dlg.open_finish(result)
+            except GLib.Error as err:
+                if not self._dialog_cancelled(err):
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut deschide dialogul de fișiere."))
+                return
+            if gfile is None:
+                return
+            path = gfile.get_path()
+            if not path:
+                self.toasts.add_toast(Adw.Toast(title="Fișierul ales trebuie să fie pe acest calculator."))
+                return
+            self.import_settings_from(path)
+
+        dialog.open(self, None, done)
+
+    def import_settings_from(self, path):
+        if not path:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut citi fișierul ales."))
+            return False
+        try:
+            imported = profile.import_profile(path)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut citi fișierul ales."))
+            return False
+        except ValueError:
+            self.toasts.add_toast(Adw.Toast(title="Fișierul ales nu este un profil .ciorba valid."))
+            return False
+        profile.apply_profile(
+            imported,
+            interface_s=self.iface,
+            bors_s=self.bors,
+            dock_s=self._dock,
+            bg_s=self.background,
+        )
+        accent_val = imported.get("accent")
+        if accent_val and hasattr(self, "accent_picker"):
+            if look.accent_by_id(accent_val) is not None or look.normalize_custom_hex(accent_val) is not None:
+                self.accent_picker.set_accent(accent_val)
+        else:
+            dark = look.desktop_is_dark()
+            look.follow_look(dark, accent_val)
+            look.refresh_previews(accent_val, dark)
+        self.toasts.add_toast(Adw.Toast(title="Setările au fost importate."))
+        return True
+
 
 
 class GusturiApp(Adw.Application):

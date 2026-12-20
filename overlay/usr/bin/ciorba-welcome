@@ -36,7 +36,47 @@ DRIVERS_DESKTOP = "software-properties-drivers.desktop"  # "Additional Drivers",
 DRIVERS_FALLBACK = ["software-properties-gtk", "--open-tab=4"]
 BACKUP_DESKTOP = "org.gnome.DejaDup.desktop"  # "Murături" (Déjà Dup)
 GUSTURI_DESKTOP = "os.ciorba.Gusturi.desktop"
+CONNECT_DESKTOP = "os.ciorba.Connect.desktop"
+CHEATSHEET_DESKTOP = "os.ciorba.Cheatsheet.desktop"
 OPTIONAL_DESKTOPS = (BACKUP_DESKTOP, GUSTURI_DESKTOP)  # shortcut rows that disappear when the app is not installed
+WEATHER_CITIES = [
+    ("bucuresti", "București"),
+    ("cluj", "Cluj-Napoca"),
+    ("iasi", "Iași"),
+    ("timisoara", "Timișoara"),
+    ("baia", "Baia Mare"),
+    ("brasov", "Brașov"),
+]
+
+
+def _combo_row_enum(settings, key, title, subtitle, choices):
+    """Adw.ComboRow over a string-valued gsettings key; returns None when the key is missing."""
+    if not look.has_key(settings, key):
+        return None
+    values = [v for v, _l in choices]
+    row = Adw.ComboRow(title=title, model=Gtk.StringList.new([l for _v, l in choices]))
+    if subtitle:
+        row.set_subtitle(subtitle)
+    guard = [False]
+
+    def from_settings(*_):
+        guard[0] = True
+        try:
+            cur = settings.get_string(key)
+            if cur in values:
+                row.set_selected(values.index(cur))
+        finally:
+            guard[0] = False
+
+    def to_settings(r, _p):
+        if guard[0] or r.get_selected() >= len(values):
+            return
+        settings.set_string(key, values[r.get_selected()])
+
+    from_settings()
+    row.connect("notify::selected", to_settings)
+    settings.connect(f"changed::{key}", from_settings)
+    return row
 
 
 def is_live():
@@ -54,10 +94,22 @@ class WelcomeWindow(Adw.ApplicationWindow):
         super().__init__(application=app, title="Bun venit în CiorbaOS", default_width=720, default_height=780)
         self.live = live
         self.settings = interface_settings()
+        self._bors = bors_settings()
+        self._dock = look.schema_settings("org.gnome.shell.extensions.dash-to-dock")
+        self._color = look.schema_settings("org.gnome.settings-daemon.plugins.color")
+        self._keep = [s for s in (self.settings, self._bors, self._dock, self._color) if s is not None]
+        self._lite_guard = False
 
         view = Adw.ToolbarView()
         header = Adw.HeaderBar()
-        header.set_show_title(False)
+        if live:
+            header.set_show_title(False)
+        else:
+            self._header_title = Adw.WindowTitle(
+                title="Bun venit în CiorbaOS",
+                subtitle="Pasul 1 din 4 · Aspect & Condiment",
+            )
+            header.set_title_widget(self._header_title)
         view.add_top_bar(header)
 
         # Apps picked in the installer that could not be downloaded (no internet) are listed by the
@@ -84,19 +136,29 @@ class WelcomeWindow(Adw.ApplicationWindow):
                 banner.connect("button-clicked", self._open_drivers_for_missing)
                 view.add_top_bar(banner)
 
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
-        clamp = Adw.Clamp(maximum_size=620, margin_top=8, margin_bottom=28, margin_start=18, margin_end=18)
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
-        clamp.set_child(col)
-        scroller.set_child(clamp)
-        self.toasts = Adw.ToastOverlay(child=scroller)
+        self.toasts = Adw.ToastOverlay()
         view.set_content(self.toasts)
         self.set_content(view)
 
-        # --- hero --------------------------------------------------------------
+        if live:
+            self._build_live_view()
+        else:
+            self._build_wizard_view(view)
+
+        # soft fade-in; Adw skips it when animations are disabled system-wide
+        self.set_opacity(0.0)
+        target = Adw.PropertyAnimationTarget.new(self, "opacity")
+        self._fade = Adw.TimedAnimation.new(self, 0.0, 1.0, 350, target)
+        self._fade.set_easing(Adw.Easing.EASE_OUT_CUBIC)
+        self.connect("map", lambda *_: self._fade.play())
+        # Safety net: if the compositor stalls frame callbacks (window behind the overview, VM, ...) the
+        # animation can freeze half way. After 700 ms the window is fully visible no matter what.
+        self.connect("map", lambda *_: GLib.timeout_add(700, self._ensure_visible))
+
+    def _build_hero(self, pixel_size=112):
         hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER)
         logo = Gtk.Image.new_from_icon_name("ciorba-logo")
-        logo.set_pixel_size(112)
+        logo.set_pixel_size(pixel_size)
         hero.append(logo)
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
@@ -104,59 +166,27 @@ class WelcomeWindow(Adw.ApplicationWindow):
         sub = Gtk.Label(label=f"Bors Desktop · versiunea {VERSION} „Burtă”")
         sub.add_css_class("section-sub")
         hero.append(sub)
-        col.append(hero)
+        return hero
 
-        # --- live: install -----------------------------------------------------
-        if live:
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-            card.add_css_class("hero")
-            t = Gtk.Label(label="Gata de instalare?", xalign=0)
-            t.add_css_class("hero-title")
-            card.append(t)
-            s = Gtk.Label(label="Rulezi CiorbaOS de pe stick-ul USB sau de pe ISO. Nimic nu se modifică pe "
-                                "calculatorul tău până nu apeși Instalează și nu confirmi pasul cu discul.",
-                          xalign=0, wrap=True)
-            s.add_css_class("hero-sub")
-            card.append(s)
-            row = Gtk.Box(spacing=12, margin_top=6)
-            install = Gtk.Button(label="Instalează CiorbaOS")
-            install.add_css_class("big-button")
-            install.add_css_class("pill")
-            install.add_css_class("install-main")
-            install.connect("clicked", self._install)
-            row.append(install)
-            try_it = Gtk.Button(label="Continuă să o încerc")
-            try_it.add_css_class("big-button")
-            try_it.add_css_class("pill")
-            try_it.connect("clicked", lambda *_: self.close())
-            row.append(try_it)
-            card.append(row)
-            col.append(card)
-
-        # --- look picker (shared with Gusturi; here only the two looks, the day/night switch is below) ---
-        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
-            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
-                                                        "se potrivesc singure."))
-            col.append(LookPicker(self.settings, PREVIEW_DIR))
-
-        # --- accent colour -------------------------------------------------------
-        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
-                                                     "Mai multe gusturi găsești în Gusturi."))
-        self._bors = bors_settings()
-        col.append(AccentPicker(self.toasts, self._bors))
-
-        # --- shortcuts ---------------------------------------------------------
-        col.append(section_header("Începe de aici", "Aplicațiile de bază, cu nume de bucătărie."))
-        shortcuts = Adw.PreferencesGroup()
-        for label, sub_, icon, desktop in [
+    def _build_shortcuts_group(self, include_extras=False):
+        entries = [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
             ("Gusturi", "Aspect, culoare, fundal, animații și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
             ("Condimente", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
             ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Murături", "Copii de rezervă ale fișierelor tale", ("org.gnome.DejaDup", "drive-harddisk-symbolic"), BACKUP_DESKTOP),
+        ]
+        if include_extras:
+            entries.extend([
+                ("Ciorba Connect", "Legătură cu telefonul prin KDE Connect / GSConnect", ("phone", "phone-symbolic"), CONNECT_DESKTOP),
+                ("Cartea de bucate", "Scurtături de tastatură și dicționar CiorbaOS", ("os.ciorba.Cheatsheet", "help-contents-symbolic"), CHEATSHEET_DESKTOP),
+            ])
+        entries.extend([
             ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),
             ("Gustă", "Browser web", "web-browser-symbolic", "org.gnome.Epiphany.desktop"),
-        ]:
+        ])
+        shortcuts = Adw.PreferencesGroup()
+        for label, sub_, icon, desktop in entries:
             if desktop in OPTIONAL_DESKTOPS and desktop_info(desktop) is None:
                 continue  # app not installed (e.g. removed in Ciorba Store): no dead row
             r = Adw.ActionRow(title=label, subtitle=sub_, activatable=True)
@@ -169,7 +199,59 @@ class WelcomeWindow(Adw.ApplicationWindow):
         pr.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
         pr.connect("activated", lambda *_: Gtk.UriLauncher.new(PROJECT_URL).launch(self, None, None, None))
         shortcuts.add(pr)
-        col.append(shortcuts)
+        return shortcuts
+
+    def _build_live_view(self):
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        clamp = Adw.Clamp(maximum_size=620, margin_top=8, margin_bottom=28, margin_start=18, margin_end=18)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
+        clamp.set_child(col)
+        scroller.set_child(clamp)
+        self.toasts.set_child(scroller)
+
+        # --- hero --------------------------------------------------------------
+        col.append(self._build_hero(112))
+
+        # --- live: install -----------------------------------------------------
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        card.add_css_class("hero")
+        t = Gtk.Label(label="Gata de instalare?", xalign=0)
+        t.add_css_class("hero-title")
+        card.append(t)
+        s = Gtk.Label(label="Rulezi CiorbaOS de pe stick-ul USB sau de pe ISO. Nimic nu se modifică pe "
+                            "calculatorul tău până nu apeși Instalează și nu confirmi pasul cu discul.",
+                      xalign=0, wrap=True)
+        s.add_css_class("hero-sub")
+        card.append(s)
+        row = Gtk.Box(spacing=12, margin_top=6)
+        install = Gtk.Button(label="Instalează CiorbaOS")
+        install.add_css_class("big-button")
+        install.add_css_class("pill")
+        install.add_css_class("install-main")
+        install.connect("clicked", self._install)
+        row.append(install)
+        try_it = Gtk.Button(label="Continuă să o încerc")
+        try_it.add_css_class("big-button")
+        try_it.add_css_class("pill")
+        try_it.connect("clicked", lambda *_: self.close())
+        row.append(try_it)
+        card.append(row)
+        col.append(card)
+
+        # --- look picker (shared with Gusturi; here only the two looks, the day/night switch is below) ---
+        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
+            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
+                                                        "se potrivesc singure."))
+            col.append(LookPicker(self.settings, PREVIEW_DIR))
+
+        # --- accent colour -------------------------------------------------------
+        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
+                                                     "Mai multe gusturi găsești în Gusturi."))
+        col.append(AccentPicker(self.toasts, self._bors))
+
+        # --- shortcuts ---------------------------------------------------------
+        col.append(section_header("Începe de aici", "Aplicațiile de bază, cu nume de bucătărie."))
+        col.append(self._build_shortcuts_group(include_extras=False))
 
         # --- the shell extension's switches (hidden when the extension is not installed) ----------
         more = more_switches_group(self._bors)
@@ -179,24 +261,227 @@ class WelcomeWindow(Adw.ApplicationWindow):
             box.append(more)
             col.append(box)
 
-        # --- show at login (installed system only) ----------------------------------
-        if not live:
-            grp = Adw.PreferencesGroup()
-            sw = Adw.SwitchRow(title="Arată această fereastră la autentificare")
-            sw.set_active(not os.path.exists(SKIP_FLAG))
-            sw.connect("notify::active", self._show_toggled)
-            grp.add(sw)
-            col.append(grp)
+    def _build_wizard_page(self, col):
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True, vexpand=True)
+        clamp = Adw.Clamp(maximum_size=620, margin_top=12, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp.set_child(col)
+        scroller.set_child(clamp)
+        return scroller
 
-        # soft fade-in; Adw skips it when animations are disabled system-wide
-        self.set_opacity(0.0)
-        target = Adw.PropertyAnimationTarget.new(self, "opacity")
-        self._fade = Adw.TimedAnimation.new(self, 0.0, 1.0, 350, target)
-        self._fade.set_easing(Adw.Easing.EASE_OUT_CUBIC)
-        self.connect("map", lambda *_: self._fade.play())
-        # Safety net: if the compositor stalls frame callbacks (window behind the overview, VM, ...) the
-        # animation can freeze half way. After 700 ms the window is fully visible no matter what.
-        self.connect("map", lambda *_: GLib.timeout_add(700, self._ensure_visible))
+    def _build_wizard_view(self, view):
+        steps = [
+            ("1. Aspect", "Aspect & Condiment", self._step_aspect),
+            ("2. Masă & Mod ușor", "Aranjarea mesei & Mod ușor", self._step_layout),
+            ("3. Obiceiuri & Vreme", "Obiceiuri & Vreme", self._step_habits),
+            ("4. Aplicații", "Aplicații & Conectare", self._step_apps),
+        ]
+        self._step_meta = steps
+        self._current_step = 0
+        self._step_guard = False
+
+        wizard_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
+        step_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, halign=Gtk.Align.CENTER,
+                           margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
+        step_bar.add_css_class("ciorba-tabs")
+        self._step_buttons = []
+        group = None
+        for idx, (short_label, full_title, _builder) in enumerate(steps):
+            btn = Gtk.ToggleButton(label=short_label, tooltip_text=full_title)
+            btn.add_css_class("flat")
+            if group is None:
+                group = btn
+            else:
+                btn.set_group(group)
+            btn.set_active(idx == 0)
+            btn.connect("toggled", self._on_step_button_toggled, idx)
+            step_bar.append(btn)
+            self._step_buttons.append(btn)
+        wizard_box.append(step_bar)
+        wizard_box.append(Gtk.Separator())
+
+        self.carousel = Adw.Carousel(hexpand=True, vexpand=True, allow_mouse_drag=True, allow_scroll_wheel=False)
+        self._wizard_pages = []
+        for _short, _full, builder in steps:
+            page = self._build_wizard_page(builder())
+            self._wizard_pages.append(page)
+            self.carousel.append(page)
+        self.carousel.connect("page-changed", self._on_carousel_page_changed)
+        wizard_box.append(self.carousel)
+        self.toasts.set_child(wizard_box)
+
+        bottom_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        bottom_wrap.append(Gtk.Separator())
+        bottom = Gtk.CenterBox(margin_top=10, margin_bottom=10, margin_start=18, margin_end=18)
+
+        self.back_btn = Gtk.Button(label="Înapoi", valign=Gtk.Align.CENTER)
+        self.back_btn.add_css_class("pill")
+        self.back_btn.connect("clicked", lambda *_: self._go_to_step(self._current_step - 1))
+        bottom.set_start_widget(self.back_btn)
+
+        self.dots = Adw.CarouselIndicatorDots(carousel=self.carousel, valign=Gtk.Align.CENTER)
+        bottom.set_center_widget(self.dots)
+
+        end_box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        self.next_btn = Gtk.Button(label="Înainte")
+        self.next_btn.add_css_class("suggested-action")
+        self.next_btn.add_css_class("pill")
+        self.next_btn.connect("clicked", lambda *_: self._go_to_step(self._current_step + 1))
+        end_box.append(self.next_btn)
+
+        self.done_btn = Gtk.Button(label="Gata")
+        self.done_btn.add_css_class("suggested-action")
+        self.done_btn.add_css_class("pill")
+        self.done_btn.connect("clicked", lambda *_: self.close())
+        end_box.append(self.done_btn)
+
+        bottom.set_end_widget(end_box)
+        bottom_wrap.append(bottom)
+        view.add_bottom_bar(bottom_wrap)
+        self._update_step_ui(0)
+
+    def _step_aspect(self):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        col.append(self._build_hero(88))
+        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
+            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
+                                                        "se potrivesc singure."))
+            col.append(LookPicker(self.settings, PREVIEW_DIR))
+        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
+                                                     "Mai multe gusturi găsești în Gusturi."))
+        col.append(AccentPicker(self.toasts, self._bors))
+        return col
+
+    def _step_layout(self):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        col.append(section_header("Aranjarea mesei & Mod ușor",
+                                  "Potrivește desktopul după ecranul tău și alege dacă vrei efecte ușoare."))
+        col.append(look.layout_chooser_group(self._bors, self._dock))
+
+        lite_group = Adw.PreferencesGroup(
+            title="Performanță",
+            description="Potrivit pentru calculatoare mai vechi sau mașini virtuale.",
+        )
+        self.lite_row = Adw.SwitchRow(
+            title="Mod ușor",
+            subtitle="Oprește animațiile, fundalurile video și widgeturile de pe desktop",
+        )
+        lite_active = (
+            self._bors.get_boolean("lite-mode-enabled")
+            if look.has_key(self._bors, "lite-mode-enabled")
+            else False
+        )
+        self.lite_row.set_active(lite_active)
+        self.lite_row.connect("notify::active", self._on_lite_toggled)
+        if look.has_key(self._bors, "lite-mode-enabled"):
+            self._bors.connect("changed::lite-mode-enabled", self._on_lite_changed)
+        lite_group.add(self.lite_row)
+        col.append(lite_group)
+        return col
+
+    def _step_habits(self):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        col.append(section_header("Obiceiuri & Vreme",
+                                  "Mici obiceiuri ale Bors Desktop, orașul pentru prognoză și lumina de noapte."))
+
+        added = False
+        more = more_switches_group(self._bors)
+        if more is not None:
+            col.append(more)
+            added = True
+
+        env_group = Adw.PreferencesGroup(title="Vreme și ecran")
+        env_rows = 0
+        city_row = _combo_row_enum(self._bors, "weather-city", "Oraș pentru vreme", "Prognoză de la Open-Meteo", WEATHER_CITIES)
+        if city_row is not None:
+            env_group.add(city_row)
+            env_rows += 1
+        if look.has_key(self._color, "night-light-enabled"):
+            night_row = Adw.SwitchRow(
+                title="Lumină de noapte",
+                subtitle="Culori mai calde seara, mai blânde pentru ochi",
+            )
+            self._color.bind("night-light-enabled", night_row, "active", Gio.SettingsBindFlags.DEFAULT)
+            env_group.add(night_row)
+            env_rows += 1
+        if env_rows:
+            col.append(env_group)
+            added = True
+
+        if not added:
+            fallback = Adw.PreferencesGroup(title="Setări indisponibile")
+            fallback.add(Adw.ActionRow(
+                title="Opțiunile Bors Desktop nu sunt instalate aici",
+                subtitle="Într-o sesiune CiorbaOS completă poți alege obiceiurile, orașul și lumina de noapte.",
+            ))
+            col.append(fallback)
+        return col
+
+    def _step_apps(self):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        col.append(section_header("Aplicații & Conectare",
+                                  "Uneltele de bază, Cartea de bucate și legătura cu telefonul."))
+        col.append(self._build_shortcuts_group(include_extras=True))
+
+        grp = Adw.PreferencesGroup()
+        sw = Adw.SwitchRow(title="Arată această fereastră la autentificare")
+        sw.set_active(not os.path.exists(SKIP_FLAG))
+        sw.connect("notify::active", self._show_toggled)
+        grp.add(sw)
+        col.append(grp)
+        return col
+
+    def _on_step_button_toggled(self, btn, idx):
+        if self._step_guard or not btn.get_active():
+            return
+        self._go_to_step(idx)
+
+    def _on_carousel_page_changed(self, _carousel, idx):
+        if 0 <= idx < len(self._wizard_pages) and idx != self._current_step:
+            self._current_step = idx
+            self._update_step_ui(idx)
+
+    def _go_to_step(self, idx):
+        idx = max(0, min(idx, len(self._wizard_pages) - 1))
+        self._current_step = idx
+        self._update_step_ui(idx)
+        self.carousel.scroll_to(self._wizard_pages[idx], True)
+
+    def _update_step_ui(self, idx):
+        self._step_guard = True
+        try:
+            for i, btn in enumerate(self._step_buttons):
+                if btn.get_active() != (i == idx):
+                    btn.set_active(i == idx)
+        finally:
+            self._step_guard = False
+        self._header_title.set_subtitle(f"Pasul {idx + 1} din {len(self._step_meta)} · {self._step_meta[idx][1]}")
+        last = len(self._wizard_pages) - 1
+        self.back_btn.set_sensitive(idx > 0)
+        self.next_btn.set_visible(idx < last)
+        self.done_btn.set_visible(idx == last)
+
+    def _on_lite_toggled(self, row, _pspec):
+        if self._lite_guard:
+            return
+        self._lite_guard = True
+        try:
+            if row.get_active():
+                look.enable_lite_mode(self.settings, self._bors)
+            else:
+                look.disable_lite_mode(self.settings, self._bors)
+        finally:
+            self._lite_guard = False
+
+    def _on_lite_changed(self, *_):
+        if self._lite_guard or not look.has_key(self._bors, "lite-mode-enabled"):
+            return
+        self._lite_guard = True
+        try:
+            active = self._bors.get_boolean("lite-mode-enabled")
+            if self.lite_row.get_active() != active:
+                self.lite_row.set_active(active)
+        finally:
+            self._lite_guard = False
 
     def _open_store_for_missing(self, banner):
         launch_desktop("os.ciorba.Store.desktop")

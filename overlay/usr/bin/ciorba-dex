@@ -1,0 +1,564 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""DEX rapid — Dicționar românesc (local + dexonline.ro) și ajutor pentru diacritice."""
+
+import os
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_dex  # noqa: E402
+
+APP_ID = "os.ciorba.Dex"
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+INPUT_SOURCES_SCHEMA = "org.gnome.desktop.input-sources"
+SAMPLE_WORDS = ("ciorbă", "borș", "tarhon", "leuștean", "dor", "tihnă")
+
+
+def _load_css():
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+    if os.path.isfile(UI_CSS):
+        prov = Gtk.CssProvider()
+        try:
+            prov.load_from_path(UI_CSS)
+            Gtk.StyleContext.add_provider_for_display(
+                display, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except GLib.Error:
+            pass
+    extra = Gtk.CssProvider()
+    extra.load_from_string(
+        ".dex-char-badge {"
+        "  min-width: 44px;"
+        "  padding: 6px 8px;"
+        "  border-radius: 8px;"
+        "  font-weight: 700;"
+        "  font-size: 16px;"
+        "  background-color: alpha(@accent_bg_color, 0.14);"
+        "  color: @accent_color;"
+        "}"
+        ".dex-source-tag {"
+        "  padding: 2px 8px;"
+        "  border-radius: 6px;"
+        "  font-size: 11px;"
+        "  font-weight: 600;"
+        "  background-color: alpha(@card_fg_color, 0.08);"
+        "}"
+        ".dex-editor {"
+        "  padding: 8px;"
+        "  font-size: 14px;"
+        "}"
+    )
+    Gtk.StyleContext.add_provider_for_display(
+        display, extra, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
+
+def _input_sources_settings():
+    src = Gio.SettingsSchemaSource.get_default()
+    if src is None or src.lookup(INPUT_SOURCES_SCHEMA, True) is None:
+        return None
+    return Gio.Settings.new(INPUT_SOURCES_SCHEMA)
+
+
+class DexWindow(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(
+            application=app,
+            title="DEX rapid",
+            default_width=660,
+            default_height=580,
+        )
+        self._search_seq = 0
+        self._debounce_id = 0
+        self._cedilla_idle_id = 0
+        self._fixing_cedillas = False
+        self._cedilla_count = 0
+        self._input_settings = _input_sources_settings()
+
+        self._build_ui()
+        self.connect("close-request", self._on_close)
+
+    def _on_close(self, *_args):
+        if self._debounce_id:
+            GLib.source_remove(self._debounce_id)
+            self._debounce_id = 0
+        if self._cedilla_idle_id:
+            GLib.source_remove(self._cedilla_idle_id)
+            self._cedilla_idle_id = 0
+        self._search_seq += 1
+        return False
+
+    def _toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+
+    def _copy_text(self, text, notice="Copiat în clipboard."):
+        display = self.get_display() or Gdk.Display.get_default()
+        if display is not None:
+            display.get_clipboard().set(text)
+            self._toast(notice)
+
+    def _build_ui(self):
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+
+        view = Adw.ToolbarView()
+        self.toasts.set_child(view)
+
+        header = Adw.HeaderBar()
+        self.stack = Adw.ViewStack()
+        switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        switcher.add_css_class("ciorba-tabs")
+        header.set_title_widget(switcher)
+        view.add_top_bar(header)
+
+        self.stack.add_titled_with_icon(
+            self._build_dex_tab(), "dex", "DEX rapid", "system-search-symbolic"
+        )
+        self.stack.add_titled_with_icon(
+            self._build_diacritics_tab(), "diacritice", "Diacritice", "input-keyboard-symbolic"
+        )
+        view.set_content(self.stack)
+
+    # ---- Tab 1: DEX rapid -----------------------------------------------------
+    def _build_dex_tab(self):
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=16,
+            margin_top=18,
+            margin_bottom=24,
+            margin_start=18,
+            margin_end=18,
+        )
+
+        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.search_entry = Gtk.SearchEntry(
+            placeholder_text="Caută un cuvânt românesc (ex: ciorbă, dor, tarhon)…",
+            hexpand=True,
+        )
+        self.search_entry.connect("search-changed", self._on_search_changed)
+        self.search_entry.connect("activate", lambda *_: self._start_search(immediate=True))
+        search_row.append(self.search_entry)
+
+        search_btn = Gtk.Button(label="Caută")
+        search_btn.add_css_class("suggested-action")
+        search_btn.connect("clicked", lambda *_: self._start_search(immediate=True))
+        search_row.append(search_btn)
+        box.append(search_row)
+
+        self.samples_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        samples_lbl = Gtk.Label(
+            label=(
+                f"Glosar local disponibil cu {len(ciorba_dex.OFFLINE_GLOSSARY)} de cuvinte "
+                "și căutare online pe dexonline.ro."
+            ),
+            xalign=0,
+            wrap=True,
+        )
+        samples_lbl.add_css_class("dim-label")
+        self.samples_box.append(samples_lbl)
+
+        chips = Gtk.FlowBox(
+            selection_mode=Gtk.SelectionMode.NONE,
+            column_spacing=6,
+            row_spacing=6,
+            homogeneous=False,
+        )
+        for sample in SAMPLE_WORDS:
+            btn = Gtk.Button(label=sample)
+            btn.add_css_class("pill")
+            btn.connect("clicked", lambda _b, w=sample: self._pick_sample(w))
+            chips.append(btn)
+        self.samples_box.append(chips)
+        box.append(self.samples_box)
+
+        self.local_group = Adw.PreferencesGroup(title="Dicționar local")
+        self.local_group.set_visible(False)
+        self._local_rows = []
+        box.append(self.local_group)
+
+        self.online_group = Adw.PreferencesGroup(title="dexonline.ro")
+        self.online_group.set_visible(False)
+        self._online_rows = []
+        box.append(self.online_group)
+
+        clamp = Adw.Clamp(maximum_size=760, child=box)
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=clamp)
+        return scroller
+
+    def _pick_sample(self, word):
+        self.search_entry.set_text(word)
+        self._start_search(immediate=True)
+
+    def _clear_group(self, group, rows_list):
+        for row in rows_list:
+            group.remove(row)
+        rows_list.clear()
+
+    def _make_definition_row(self, word, definition, source):
+        row = Adw.ActionRow(
+            title=word or "Definiție",
+            subtitle=definition,
+            subtitle_lines=0,
+            use_markup=False,
+        )
+        tag = Gtk.Label(label=source, valign=Gtk.Align.CENTER)
+        tag.add_css_class("dex-source-tag")
+        row.add_suffix(tag)
+
+        copy_btn = Gtk.Button(
+            icon_name="edit-copy-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text="Copiază definiția",
+        )
+        copy_btn.add_css_class("flat")
+        payload = f"{word} — {definition}" if word else definition
+        copy_btn.connect("clicked", lambda *_: self._copy_text(payload, "Definiția a fost copiată."))
+        row.add_suffix(copy_btn)
+        return row
+
+    def _make_status_row(self, title, subtitle=None, spinning=False):
+        row = Adw.ActionRow(
+            title=title,
+            subtitle=subtitle or "",
+            subtitle_lines=0,
+            use_markup=False,
+        )
+        if spinning:
+            spinner = Gtk.Spinner(spinning=True, valign=Gtk.Align.CENTER)
+            row.add_prefix(spinner)
+        return row
+
+    def _on_search_changed(self, *_args):
+        self._start_search(immediate=False)
+
+    def _start_search(self, immediate=False):
+        if self._debounce_id:
+            GLib.source_remove(self._debounce_id)
+            self._debounce_id = 0
+
+        query = self.search_entry.get_text().strip()
+        self._search_seq += 1
+        seq = self._search_seq
+
+        self._clear_group(self.local_group, self._local_rows)
+        self._clear_group(self.online_group, self._online_rows)
+
+        if not query:
+            self.samples_box.set_visible(True)
+            self.local_group.set_visible(False)
+            self.online_group.set_visible(False)
+            return
+
+        self.samples_box.set_visible(False)
+
+        local_hits = ciorba_dex.lookup_offline(query)
+        self.local_group.set_visible(True)
+        if local_hits:
+            for item in local_hits:
+                row = self._make_definition_row(item["word"], item["definition"], "Local")
+                self.local_group.add(row)
+                self._local_rows.append(row)
+        else:
+            row = self._make_status_row(
+                "Niciun rezultat în glosarul local",
+                f"Cuvântul „{query}” nu este în glosarul offline.",
+            )
+            self.local_group.add(row)
+            self._local_rows.append(row)
+
+        self.online_group.set_visible(True)
+        loading = self._make_status_row(
+            "Se caută pe dexonline.ro…",
+            f"Interogare pentru „{query}”",
+            spinning=True,
+        )
+        self.online_group.add(loading)
+        self._online_rows.append(loading)
+
+        if immediate:
+            self._launch_online_fetch(query, seq)
+        else:
+            self._debounce_id = GLib.timeout_add(
+                350, self._debounced_fetch, query, seq
+            )
+
+    def _debounced_fetch(self, query, seq):
+        self._debounce_id = 0
+        if seq == self._search_seq:
+            self._launch_online_fetch(query, seq)
+        return GLib.SOURCE_REMOVE
+
+    def _launch_online_fetch(self, query, seq):
+        def worker():
+            try:
+                results = ciorba_dex.fetch_dexonline(query, timeout=ciorba_dex.DEFAULT_TIMEOUT)
+                error = None
+            except Exception:
+                results = []
+                error = (
+                    "Nu s-a putut contacta dexonline.ro. Verifică conexiunea la internet; "
+                    "rezultatele locale rămân disponibile."
+                )
+            GLib.idle_add(self._apply_online_results, seq, query, results, error)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_online_results(self, seq, query, results, error):
+        if seq != self._search_seq:
+            return GLib.SOURCE_REMOVE
+
+        self._clear_group(self.online_group, self._online_rows)
+        self.online_group.set_visible(True)
+
+        if error:
+            row = self._make_status_row("Fără conexiune la dexonline.ro", error)
+            self.online_group.add(row)
+            self._online_rows.append(row)
+        elif not results:
+            row = self._make_status_row(
+                "Nicio definiție găsită online",
+                f"Nu s-au găsit definiții pe dexonline.ro pentru „{query}”.",
+            )
+            self.online_group.add(row)
+            self._online_rows.append(row)
+        else:
+            for item in results[:15]:
+                word = item["word"] or query
+                row = self._make_definition_row(word, item["definition"], item["source"])
+                self.online_group.add(row)
+                self._online_rows.append(row)
+        return GLib.SOURCE_REMOVE
+
+    # ---- Tab 2: Diacritice ----------------------------------------------------
+    def _build_diacritics_tab(self):
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=18,
+            margin_top=18,
+            margin_bottom=24,
+            margin_start=18,
+            margin_end=18,
+        )
+
+        # 1. Romanian Standard keyboard layout group
+        kbd_group = Adw.PreferencesGroup(
+            title="Tastatură românească",
+            description=(
+                "Adaugă sau activează aspectul Română Standard (ro, std) cu diacritice "
+                "corecte (ș și ț cu virgulă jos), păstrând tastaturile existente."
+            ),
+        )
+        self.kbd_row = Adw.ActionRow(
+            title="Română Standard (ro, std)",
+            subtitle=self._format_sources_subtitle(),
+            subtitle_lines=0,
+            use_markup=False,
+        )
+        self.kbd_btn = Gtk.Button(
+            label="Adaugă / activează",
+            valign=Gtk.Align.CENTER,
+        )
+        self.kbd_btn.add_css_class("suggested-action")
+        self.kbd_btn.set_sensitive(self._input_settings is not None)
+        self.kbd_btn.connect("clicked", self._on_enable_ro_std)
+        self.kbd_row.add_suffix(self.kbd_btn)
+        kbd_group.add(self.kbd_row)
+        box.append(kbd_group)
+
+        # 2. AltGr reference table
+        altgr_group = Adw.PreferencesGroup(
+            title="Combinații AltGr",
+            description=(
+                "Cu aspectul Română (Programatori) sau US Internațional poți tasta "
+                "diacriticele folosind AltGr (tasta Alt din dreapta)."
+            ),
+        )
+        for combo, char, note in ciorba_dex.ALTGR_TABLE:
+            row = Adw.ActionRow(title=combo, subtitle=note, subtitle_lines=0, use_markup=False)
+            badge = Gtk.Label(label=char, valign=Gtk.Align.CENTER, xalign=0.5)
+            badge.add_css_class("dex-char-badge")
+            row.add_prefix(badge)
+
+            copy_btn = Gtk.Button(
+                icon_name="edit-copy-symbolic",
+                valign=Gtk.Align.CENTER,
+                tooltip_text=f"Copiază {char}",
+            )
+            copy_btn.add_css_class("flat")
+            copy_btn.connect(
+                "clicked",
+                lambda _b, c=char: self._copy_text(c, f"Caracterul „{c}” a fost copiat."),
+            )
+            row.add_suffix(copy_btn)
+            altgr_group.add(row)
+        box.append(altgr_group)
+
+        # 3. Live cedilla fixer
+        cedilla_group = Adw.PreferencesGroup(
+            title="Corector de sedile (ş/ţ → ș/ț)",
+            description=(
+                "Scrie sau lipește un text mai jos; caracterele vechi cu sedilă sunt "
+                "transformate automat în diacritice românești corecte cu virgulă jos."
+            ),
+        )
+        editor_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+
+        self.text_buffer = Gtk.TextBuffer()
+        self.text_buffer.connect("changed", self._on_cedilla_buffer_changed)
+        text_view = Gtk.TextView(
+            buffer=self.text_buffer,
+            wrap_mode=Gtk.WrapMode.WORD_CHAR,
+            accepts_tab=False,
+        )
+        text_view.add_css_class("dex-editor")
+
+        text_scroll = Gtk.ScrolledWindow(
+            min_content_height=140,
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+            child=text_view,
+        )
+        frame = Gtk.Frame(child=text_scroll)
+        editor_box.append(frame)
+
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.cedilla_count_lbl = Gtk.Label(
+            label=ciorba_dex.format_cedilla_count(0),
+            xalign=0,
+            hexpand=True,
+        )
+        self.cedilla_count_lbl.add_css_class("dim-label")
+        controls.append(self.cedilla_count_lbl)
+
+        clear_btn = Gtk.Button(label="Curăță")
+        clear_btn.connect("clicked", self._on_clear_editor)
+        controls.append(clear_btn)
+
+        copy_text_btn = Gtk.Button(label="Copiază textul")
+        copy_text_btn.add_css_class("suggested-action")
+        copy_text_btn.connect("clicked", self._on_copy_editor)
+        controls.append(copy_text_btn)
+
+        editor_box.append(controls)
+        cedilla_group.add(editor_box)
+        box.append(cedilla_group)
+
+        clamp = Adw.Clamp(maximum_size=760, child=box)
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=clamp)
+        return scroller
+
+    def _format_sources_subtitle(self):
+        if self._input_settings is None:
+            return "Configurația GNOME pentru surse de intrare nu este disponibilă."
+        sources = self._input_settings.get_value("sources").unpack()
+        if not sources:
+            return "Nicio tastatură configurată încă în GNOME."
+        labels = [layout for _kind, layout in sources]
+        prefix = "Activă în listă" if ciorba_dex.RO_STD_SOURCE in [tuple(x) for x in sources] else "Tastaturi actuale"
+        return f"{prefix}: {', '.join(labels)}"
+
+    def _on_enable_ro_std(self, *_args):
+        settings = self._input_settings
+        if settings is None:
+            self._toast("Schema pentru tastatură nu este disponibilă.")
+            return
+
+        current_sources = settings.get_value("sources").unpack()
+        new_sources, added = ciorba_dex.merge_romanian_standard_sources(current_sources)
+        settings.set_value("sources", GLib.Variant("a(ss)", new_sources))
+
+        schema = settings.props.settings_schema
+        if schema.has_key("mru-sources"):
+            existing_mru = settings.get_value("mru-sources").unpack()
+            reordered = [ciorba_dex.RO_STD_SOURCE] + [
+                (str(k), str(v))
+                for k, v in existing_mru
+                if (str(k), str(v)) != ciorba_dex.RO_STD_SOURCE
+            ]
+            settings.set_value("mru-sources", GLib.Variant("a(ss)", reordered))
+        if schema.has_key("current"):
+            settings.set_uint("current", new_sources.index(ciorba_dex.RO_STD_SOURCE))
+
+        self.kbd_row.set_subtitle(self._format_sources_subtitle())
+        if added:
+            self._toast("Tastatura Română Standard (ro+std) a fost adăugată și activată.")
+        else:
+            self._toast("Tastatura Română Standard (ro+std) a fost selectată.")
+
+    def _on_cedilla_buffer_changed(self, _buf):
+        if self._fixing_cedillas:
+            return
+        if not self._cedilla_idle_id:
+            self._cedilla_idle_id = GLib.idle_add(self._apply_cedilla_fix)
+
+    def _apply_cedilla_fix(self):
+        self._cedilla_idle_id = 0
+        buf = self.text_buffer
+        start, end = buf.get_bounds()
+        text = buf.get_text(start, end, True)
+        if not text:
+            self._cedilla_count = 0
+            self.cedilla_count_lbl.set_text(ciorba_dex.format_cedilla_count(0))
+            return GLib.SOURCE_REMOVE
+
+        fixed, count = ciorba_dex.fix_cedillas(text)
+        if count > 0:
+            insert_mark = buf.get_insert()
+            cursor_offset = buf.get_iter_at_mark(insert_mark).get_offset()
+            self._fixing_cedillas = True
+            try:
+                buf.set_text(fixed)
+                target_offset = min(cursor_offset, buf.get_char_count())
+                target_iter = buf.get_iter_at_offset(target_offset)
+                buf.place_cursor(target_iter)
+            finally:
+                self._fixing_cedillas = False
+            self._cedilla_count += count
+        self.cedilla_count_lbl.set_text(ciorba_dex.format_cedilla_count(self._cedilla_count))
+        return GLib.SOURCE_REMOVE
+
+    def _on_clear_editor(self, *_args):
+        if self._cedilla_idle_id:
+            GLib.source_remove(self._cedilla_idle_id)
+            self._cedilla_idle_id = 0
+        self._cedilla_count = 0
+        self.text_buffer.set_text("")
+        self.cedilla_count_lbl.set_text(ciorba_dex.format_cedilla_count(0))
+
+    def _on_copy_editor(self, *_args):
+        start, end = self.text_buffer.get_bounds()
+        text = self.text_buffer.get_text(start, end, True)
+        if not text:
+            self._toast("Caseta de text este goală.")
+            return
+        self._copy_text(text, "Textul cu diacritice corecte a fost copiat.")
+
+
+class DexApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        _load_css()
+
+    def do_activate(self):
+        win = self.props.active_window or DexWindow(self)
+        win.present()
+
+
+def main():
+    return DexApp().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

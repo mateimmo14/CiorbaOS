@@ -1,0 +1,634 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Pipetă și Convertor - screen colour picker, Gusturi accent setter, and offline converter."""
+import os
+import re
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+_LIB_DIR = os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba"
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+
+import ciorba_convert as conv  # noqa: E402
+import ciorba_look as look  # noqa: E402
+import ciorba_theme as theme  # noqa: E402
+
+APP_ID = "os.ciorba.Pipeta"
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def _contrast_fg(hex_color):
+    return "#FFFFFF" if theme.contrast(hex_color, "#FFFFFF") >= theme.contrast(hex_color, "#2B1810") else "#2B1810"
+
+
+def _readable_text_color(hex_color, bg_color, target_mix):
+    color = hex_color.upper()
+    for _ in range(12):
+        if theme.contrast(color, bg_color) >= 4.5:
+            return color
+        color = theme.mix(color, target_mix, 0.15)
+    return color
+
+
+def _custom_accent_colors(hex_color):
+    bg = hex_color.upper()
+    fg = _contrast_fg(bg)
+    text_light = _readable_text_color(bg, "#FFF4DA", "#2B1810")
+    text_dark = _readable_text_color(bg, "#241406", "#FFF4DE")
+    return bg, fg, text_light, text_dark
+
+
+def _custom_gtk3_css(bg, fg, text_light, text_dark, dark):
+    text = text_dark if dark else text_light
+    hover = theme.mix(bg, "#FFFFFF", 0.12)
+    active = theme.mix(bg, "#000000", 0.16)
+    border = theme.mix(bg, "#000000", 0.25)
+    focus = theme.rgba(theme.mix(bg, "#FFFFFF", 0.25), 0.7)
+    return f"""/* ciorba-accent: custom ({bg}, {'dark' if dark else 'light'}) */
+@define-color theme_selected_bg_color {bg};
+@define-color theme_selected_fg_color {fg};
+@define-color theme_unfocused_selected_bg_color {bg};
+@define-color theme_unfocused_selected_fg_color {fg};
+* {{ -gtk-secondary-caret-color: {bg}; }}
+selection, label selection, entry selection, spinbutton:not(.vertical) selection, textview text selection,
+.view:selected, .view text:selected, textview text:selected, .view text selection, treeview.view:selected,
+iconview:selected, flowbox flowboxchild:selected, row:selected, row.activatable:selected:backdrop, calendar:selected,
+modelbutton.flat:selected, .menuitem.button.flat:selected, menu menuitem:hover, .menu menuitem:hover,
+.context-menu menuitem:hover, .content-view .tile:selected, .nautilus-window flowboxchild:selected .icon-ui-labels-box,
+.nautilus-window .nautilus-canvas-item:selected {{ background-color: {bg}; color: {fg}; }}
+.sidebar row:selected, .sidebar row:selected:backdrop, placessidebar row:selected, placessidebar row:selected:backdrop,
+stacksidebar row:selected, stacksidebar row:selected:backdrop {{
+  background-color: mix(@theme_bg_color, {bg}, 0.22); color: @theme_fg_color; }}
+button.suggested-action:not(:disabled):not(.flat) {{ background-image: image({bg}); border-color: {border}; color: {fg};
+  outline-color: {focus}; text-shadow: none; -gtk-icon-shadow: none; }}
+button.suggested-action:hover:not(:disabled):not(.flat) {{ background-image: image({hover}); }}
+button.suggested-action:active:not(:disabled):not(.flat), button.suggested-action:checked:not(:disabled):not(.flat) {{
+  background-image: image({active}); }}
+button.suggested-action.flat:not(:disabled) {{ color: {text}; }}
+switch:checked:not(:disabled) {{ background-color: {bg}; background-image: none; border-color: {border}; }}
+check:checked:not(:disabled), radio:checked:not(:disabled), check:indeterminate:not(:disabled),
+radio:indeterminate:not(:disabled) {{ background-image: image({bg}); border-color: {border}; color: {fg}; }}
+progressbar:not(:disabled) progress, scale:not(:disabled) highlight, treeview.view.progressbar {{
+  background-color: {bg}; background-image: none; border-color: {border}; }}
+levelbar block.high:not(.empty), levelbar block.full:not(.empty) {{ background-color: {bg}; border-color: {bg}; }}
+spinbutton:focus:not(.vertical), entry:focus {{ border-color: {focus}; box-shadow: inset 0 0 0 1px {focus}; }}
+notebook > header.top > tabs > tab:checked {{ box-shadow: inset 0 -3px {bg}; }}
+notebook > header.bottom > tabs > tab:checked {{ box-shadow: inset 0 3px {bg}; }}
+notebook > header.left > tabs > tab:checked {{ box-shadow: inset -3px 0 {bg}; }}
+notebook > header.right > tabs > tab:checked {{ box-shadow: inset 3px 0 {bg}; }}
+menubar > menuitem:hover, .menubar > menuitem:hover {{ box-shadow: inset 0 -3px {bg}; }}
+*:link:not(:disabled), button:link:not(:disabled), button:visited:not(:disabled), button:link > label:not(:disabled),
+button:visited > label:not(:disabled), placessidebar row.sidebar-new-bookmark-row {{ color: {text}; }}
+"""
+
+
+def _custom_kitty_conf(bg, fg, text_light, dark):
+    lines = [
+        "# Managed by CiorbaOS (Pipeta, Gusturi, Bun venit): Oala follows the desktop look and the accent.",
+        f"# ciorba-look: {'dark' if dark else 'light'}",
+        f"# ciorba-accent: {bg}",
+    ]
+    if not dark:
+        lines.append(f"include {theme.KITTY_SYSTEM_DIR.rstrip('/')}/{theme.KITTY_LIGHT}")
+    lines += [
+        f"selection_background {bg}",
+        f"selection_foreground {fg}",
+        f"cursor {bg if dark else text_light}",
+        f"cursor_text_color {theme.KITTY_BG[dark]}",
+        f"active_tab_background {bg}",
+        f"active_tab_foreground {fg}",
+        f"active_border_color {bg}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def apply_custom_accent(hex_color, bors=None):
+    """Apply `hex_color` (#RRGGBB) via ciorba_look/ciorba_theme and bors GSettings."""
+    if not isinstance(hex_color, str) or not _HEX_RE.match(hex_color):
+        raise ValueError(f"Invalid hex colour: {hex_color!r}")
+    hex_upper = hex_color.upper()
+    dark = look.desktop_is_dark()
+
+    preset = next((a[0] for a in theme.ACCENTS if a[2].upper() == hex_upper), None)
+    if preset is not None:
+        look.write_accent(preset)
+        look.set_bors_accent(bors, preset)
+        look.follow_look(dark, preset)
+        return theme.accent_css(preset, Adw.StyleManager.get_default().get_dark())
+
+    bg, fg, text_light, text_dark = _custom_accent_colors(hex_upper)
+
+    # GTK4
+    user_dir = theme.gtk4_user_dir()
+    skel_dir = theme.gtk4_skel_dir()
+    for name, is_dark in theme.GTK4_FILES:
+        path = os.path.join(user_dir, name)
+        text = theme.read_text(path)
+        if text is None:
+            text = theme.read_text(os.path.join(skel_dir, name)) or ""
+        css = (
+            f"@define-color accent_color {text_dark if is_dark else text_light};\n"
+            f"@define-color accent_bg_color {bg};\n"
+            f"@define-color accent_fg_color {fg};\n"
+        )
+        block = f"{theme.ACCENT_START}\n/* ciorba-accent: custom ({bg}) */\n{css}{theme.ACCENT_END}\n"
+        theme.atomic_write(path, theme.apply_block(text, block))
+
+    # GTK3
+    gtk3_path = os.path.join(theme.gtk3_user_dir(), "gtk.css")
+    gtk3_old = theme.read_text(gtk3_path)
+    gtk3_block = f"{theme.GTK3_START}\n{_custom_gtk3_css(bg, fg, text_light, text_dark, dark)}{theme.ACCENT_END}\n"
+    new_gtk3 = theme.apply_block(gtk3_old or "", gtk3_block)
+    if new_gtk3 != (gtk3_old or ""):
+        theme.atomic_write(gtk3_path, new_gtk3)
+
+    # Oala (kitty)
+    kitty_path = os.path.join(theme.kitty_user_dir(), theme.KITTY_CURRENT)
+    kitty_old = theme.read_text(kitty_path)
+    kitty_new = _custom_kitty_conf(bg, fg, text_light, dark)
+    if kitty_new != (kitty_old or ""):
+        theme.atomic_write(kitty_path, kitty_new)
+        theme.reload_kitty()
+
+    # Bors Shell extension
+    if look.has_key(bors, look.BORS_ACCENT_KEY):
+        bors.set_string(look.BORS_ACCENT_KEY, bg)
+
+    win_dark = Adw.StyleManager.get_default().get_dark()
+    return (
+        f"@define-color accent_color {text_dark if win_dark else text_light};\n"
+        f"@define-color accent_bg_color {bg};\n"
+        f"@define-color accent_fg_color {fg};\n"
+    )
+
+
+class PipetaWindow(Adw.ApplicationWindow):
+    def __init__(self, app, initial_tab="pipeta", initial_query=""):
+        super().__init__(
+            application=app,
+            title="Pipetă și Convertor",
+            default_width=540,
+            default_height=600,
+        )
+        self.set_size_request(360, 420)
+        self.bors = look.bors_settings()
+        self._portal_seq = 0
+        self._portal_sub = None
+        self._portal_bus = None
+        self._current_rgb = (226, 85, 43)
+        self._swatch_guard = False
+
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+
+        self._swatch_provider = Gtk.CssProvider()
+        self._accent_provider = Gtk.CssProvider()
+        display = Gdk.Display.get_default()
+        if display is not None:
+            Gtk.StyleContext.add_provider_for_display(
+                display, self._swatch_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+            )
+            Gtk.StyleContext.add_provider_for_display(
+                display, self._accent_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
+            )
+
+        self.stack = Adw.ViewStack()
+        self.stack.add_titled_with_icon(
+            self._build_pipeta_tab(), "pipeta", "Pipetă", "color-select-symbolic"
+        )
+        self.stack.add_titled_with_icon(
+            self._build_converter_tab(), "convertor", "Convertor rapid", "accessories-calculator-symbolic"
+        )
+
+        switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        header = Adw.HeaderBar(title_widget=switcher)
+        toolbar = Adw.ToolbarView(content=self.stack)
+        toolbar.add_top_bar(header)
+        self.toasts.set_child(toolbar)
+
+        self.set_color(*self._current_rgb)
+        self.show_tab(initial_tab)
+        if initial_query:
+            self.set_converter_query(initial_query)
+
+    def show_tab(self, tab_name):
+        if tab_name in ("pipeta", "convertor"):
+            self.stack.set_visible_child_name(tab_name)
+
+    def set_converter_query(self, query):
+        self.conv_entry.set_text(query)
+        self.conv_entry.set_position(-1)
+
+    # --- Tab 1: Pipeta ---------------------------------------------------------------------------
+    def _build_pipeta_tab(self):
+        page = Adw.PreferencesPage()
+
+        # Preview + Picker controls
+        preview_group = Adw.PreferencesGroup(
+            title="Culoare selectată",
+            description="Alege o culoare de pe ecran sau din selectorul manual.",
+        )
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.swatch_box = Gtk.Box(
+            height_request=96,
+            hexpand=True,
+            valign=Gtk.Align.CENTER,
+        )
+        self.swatch_box.add_css_class("pipeta-swatch")
+        self.swatch_label = Gtk.Label(
+            label="#E2552B",
+            halign=Gtk.Align.CENTER,
+            valign=Gtk.Align.CENTER,
+            hexpand=True,
+            css_classes=["title-1"],
+        )
+        self.swatch_box.append(self.swatch_label)
+        card.append(self.swatch_box)
+
+        controls = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER, margin_top=4)
+        self.pick_btn = Gtk.Button(label="Alege de pe ecran")
+        self.pick_btn.add_css_class("suggested-action")
+        self.pick_btn.add_css_class("pill")
+        self.pick_btn.connect("clicked", self._on_pick_screen)
+        controls.append(self.pick_btn)
+
+        color_dialog = Gtk.ColorDialog(with_alpha=False, title="Alege o culoare")
+        self.color_btn = Gtk.ColorDialogButton(dialog=color_dialog)
+        self.color_btn.set_tooltip_text("Selector manual de culoare")
+        self.color_btn.connect("notify::rgba", self._on_manual_color_changed)
+        controls.append(self.color_btn)
+        card.append(controls)
+
+        self.portal_status = Gtk.Label(
+            label="",
+            xalign=0.5,
+            wrap=True,
+            justify=Gtk.Justification.CENTER,
+            css_classes=["caption", "dim-label"],
+            visible=False,
+        )
+        card.append(self.portal_status)
+        preview_group.add(card)
+        page.add(preview_group)
+
+        # Format rows
+        formats_group = Adw.PreferencesGroup(title="Formate de culoare")
+        self.hex_row = self._copy_row("HEX")
+        self.rgb_row = self._copy_row("RGB")
+        self.hsl_row = self._copy_row("HSL")
+        for row in (self.hex_row, self.rgb_row, self.hsl_row):
+            formats_group.add(row)
+        page.add(formats_group)
+
+        # Accent button
+        accent_group = Adw.PreferencesGroup(
+            title="Integrare cu sistemul",
+            description="Aplică această culoare pentru butoane, selecții, Oala și Bors Desktop.",
+        )
+        self.accent_btn = Gtk.Button(
+            label="Folosește ca accent în Gusturi",
+            valign=Gtk.Align.CENTER,
+        )
+        self.accent_btn.add_css_class("suggested-action")
+        self.accent_btn.connect("clicked", self._on_apply_accent)
+        accent_row = Adw.ActionRow(
+            title="Culoare de accent CiorbaOS",
+            subtitle="Scrie culoarea în profilul GTK4, GTK3, Oala și dock",
+            activatable_widget=self.accent_btn,
+        )
+        accent_row.add_suffix(self.accent_btn)
+        accent_group.add(accent_row)
+        page.add(accent_group)
+
+        return page
+
+    def _copy_row(self, title):
+        btn = Gtk.Button(
+            icon_name="edit-copy-symbolic",
+            valign=Gtk.Align.CENTER,
+            tooltip_text=f"Copiază {title}",
+            css_classes=["flat"],
+        )
+        row = Adw.ActionRow(title=title, subtitle="", activatable_widget=btn)
+        row.add_suffix(btn)
+        btn.connect("clicked", lambda *_: self._copy_text(row.get_subtitle()))
+        return row
+
+    def _load_css(self, provider, css_text):
+        if hasattr(provider, "load_from_string"):
+            provider.load_from_string(css_text)
+        else:
+            provider.load_from_data(css_text.encode("utf-8"))
+
+    def set_color(self, r, g, b):
+        r = max(0, min(255, int(r)))
+        g = max(0, min(255, int(g)))
+        b = max(0, min(255, int(b)))
+        self._current_rgb = (r, g, b)
+
+        hex_val = f"#{r:02X}{g:02X}{b:02X}"
+        rgb_val = f"rgb({r}, {g}, {b})"
+        h_deg, s_pct, l_pct = conv._rgb_to_hsl_tuple(r, g, b)
+        hsl_val = f"hsl({h_deg}, {s_pct}%, {l_pct}%)"
+
+        fg = _contrast_fg(hex_val)
+        self._load_css(
+            self._swatch_provider,
+            f".pipeta-swatch {{ background-color: {hex_val}; color: {fg}; "
+            f"border-radius: 12px; border: 1px solid alpha(currentColor, 0.22); }}\n",
+        )
+        self.swatch_label.set_label(hex_val)
+        self.hex_row.set_subtitle(hex_val)
+        self.rgb_row.set_subtitle(rgb_val)
+        self.hsl_row.set_subtitle(hsl_val)
+
+        rgba = Gdk.RGBA()
+        rgba.red = r / 255.0
+        rgba.green = g / 255.0
+        rgba.blue = b / 255.0
+        rgba.alpha = 1.0
+        self._swatch_guard = True
+        try:
+            self.color_btn.set_rgba(rgba)
+        finally:
+            self._swatch_guard = False
+
+    def _on_manual_color_changed(self, btn, _pspec):
+        if self._swatch_guard:
+            return
+        rgba = btn.get_rgba()
+        self.set_color(
+            round(rgba.red * 255),
+            round(rgba.green * 255),
+            round(rgba.blue * 255),
+        )
+
+    def _set_portal_message(self, message):
+        self.portal_status.set_label(message)
+        self.portal_status.set_visible(bool(message))
+
+    def _cleanup_portal_sub(self):
+        if self._portal_bus is not None and self._portal_sub is not None:
+            try:
+                self._portal_bus.signal_unsubscribe(self._portal_sub)
+            except GLib.Error:
+                pass
+        self._portal_sub = None
+
+    def _on_pick_screen(self, _button):
+        self._cleanup_portal_sub()
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        except GLib.Error:
+            self._set_portal_message(
+                "Selectorul de ecran (portal) nu este disponibil în această sesiune. Folosește selectorul manual."
+            )
+            return
+
+        unique = bus.get_unique_name()
+        if not unique:
+            self._set_portal_message(
+                "Nu am putut conecta portalul de ecran. Folosește selectorul manual."
+            )
+            return
+
+        self._portal_seq += 1
+        token = f"ciorba_pipeta_{os.getpid()}_{self._portal_seq}"
+        sender_clean = unique.lstrip(":").replace(".", "_")
+        request_path = f"/org/freedesktop/portal/desktop/request/{sender_clean}/{token}"
+        self._portal_bus = bus
+        self.pick_btn.set_sensitive(False)
+        self._set_portal_message("Alege o culoare de pe ecran…")
+
+        def on_response(_conn, _sender, _obj_path, _iface, _signal, params):
+            self._cleanup_portal_sub()
+            self.pick_btn.set_sensitive(True)
+            code, results = params.unpack()
+            if code == 0 and "color" in results:
+                rf, gf, bf = results["color"]
+                self.set_color(round(rf * 255), round(gf * 255), round(bf * 255))
+                self._set_portal_message("")
+            elif code == 1:
+                self._set_portal_message("Selecția de pe ecran a fost anulată.")
+            else:
+                self._set_portal_message(
+                    "Nu am putut citi culoarea de pe ecran. Poți folosi selectorul manual."
+                )
+
+        self._portal_sub = bus.signal_subscribe(
+            "org.freedesktop.portal.Desktop",
+            "org.freedesktop.portal.Request",
+            "Response",
+            request_path,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            on_response,
+        )
+
+        def on_call_done(source, res):
+            try:
+                source.call_finish(res)
+            except GLib.Error:
+                self._cleanup_portal_sub()
+                self.pick_btn.set_sensitive(True)
+                self._set_portal_message(
+                    "Selectorul de ecran (portal) nu este disponibil aici. Folosește selectorul manual."
+                )
+
+        bus.call(
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Screenshot",
+            "PickColor",
+            GLib.Variant("(sa{sv})", ("", {"handle_token": GLib.Variant("s", token)})),
+            GLib.VariantType("(o)"),
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+            on_call_done,
+        )
+
+    def _on_apply_accent(self, _button):
+        r, g, b = self._current_rgb
+        hex_val = f"#{r:02X}{g:02X}{b:02X}"
+        try:
+            css = apply_custom_accent(hex_val, self.bors)
+        except (OSError, ValueError):
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea de accent."))
+            return
+        self._load_css(self._accent_provider, css)
+        self.toasts.add_toast(Adw.Toast(title=f"Culoarea {hex_val} a fost aplicată ca accent."))
+
+    # --- Tab 2: Convertor rapid ------------------------------------------------------------------
+    def _build_converter_tab(self):
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=14,
+            margin_top=18,
+            margin_bottom=18,
+            margin_start=18,
+            margin_end=18,
+        )
+
+        self.conv_entry = Gtk.SearchEntry(
+            placeholder_text="Ex: 3,5 eur în ron, 25 c to f, 2 linguri in ml, #E2552B",
+            hexpand=True,
+        )
+        self.conv_entry.connect("changed", self._on_query_changed)
+        box.append(self.conv_entry)
+
+        self.conv_hint = Gtk.Label(
+            label="Poți converti monede (RON, EUR, USD), temperaturi (°C, °F, K), măsuri de bucătărie "
+                  "(lingură, linguriță, cană, ml, g), lungimi, mase și culori (#RRGGBB / rgb).",
+            xalign=0,
+            wrap=True,
+            css_classes=["caption", "dim-label"],
+        )
+        box.append(self.conv_hint)
+
+        self.conv_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        self.conv_list.add_css_class("boxed-list")
+        self.conv_list.connect("row-activated", self._on_result_activated)
+        self.conv_list.set_visible(False)
+
+        self.conv_empty = Adw.StatusPage(
+            icon_name="accessories-calculator-symbolic",
+            title="Convertor rapid",
+            description="Scrie o expresie mai sus sau alege un exemplu rapid.",
+            vexpand=True,
+        )
+        examples_box = Gtk.FlowBox(
+            selection_mode=Gtk.SelectionMode.NONE,
+            halign=Gtk.Align.CENTER,
+            max_children_per_line=3,
+            column_spacing=8,
+            row_spacing=8,
+        )
+        for sample in ("3,5 eur în ron", "25 c to f", "2 linguri in ml", "10 cm in inch", "1,5 kg in lb", "#E2552B"):
+            btn = Gtk.Button(label=sample, css_classes=["pill"])
+            btn.connect("clicked", lambda _b, text=sample: self.set_converter_query(text))
+            examples_box.append(btn)
+        self.conv_empty.set_child(examples_box)
+
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        inner.append(self.conv_list)
+        inner.append(self.conv_empty)
+        scroller.set_child(inner)
+        box.append(scroller)
+        return box
+
+    def _on_query_changed(self, entry):
+        query = entry.get_text().strip()
+        while (child := self.conv_list.get_first_child()) is not None:
+            self.conv_list.remove(child)
+
+        if not query:
+            self.conv_list.set_visible(False)
+            self.conv_empty.set_title("Convertor rapid")
+            self.conv_empty.set_description("Scrie o expresie mai sus sau alege un exemplu rapid.")
+            self.conv_empty.set_visible(True)
+            return
+
+        results = conv.convert_query(query)
+        if not results:
+            self.conv_list.set_visible(False)
+            self.conv_empty.set_title("Nicio conversie recunoscută")
+            self.conv_empty.set_description("Încearcă: 3,5 eur în ron, 25 c to f, 2 linguri in ml sau #E2552B.")
+            self.conv_empty.set_visible(True)
+            return
+
+        self.conv_empty.set_visible(False)
+        self.conv_list.set_visible(True)
+        for item in results:
+            copy_btn = Gtk.Button(
+                icon_name="edit-copy-symbolic",
+                valign=Gtk.Align.CENTER,
+                tooltip_text="Copiază rezultatul",
+                css_classes=["flat"],
+            )
+            row = Adw.ActionRow(
+                title=item["title"],
+                subtitle=item["subtitle"],
+                activatable=True,
+            )
+            row._conv_value = item["value"]
+            row.add_suffix(copy_btn)
+            copy_btn.connect("clicked", lambda _b, val=item["value"]: self._copy_text(val))
+            self.conv_list.append(row)
+
+    def _on_result_activated(self, _listbox, row):
+        val = getattr(row, "_conv_value", "")
+        if val:
+            self._copy_text(val)
+
+    def _copy_text(self, text):
+        if not text:
+            return
+        display = Gdk.Display.get_default()
+        if display is not None:
+            display.get_clipboard().set(text)
+            self.toasts.add_toast(Adw.Toast(title=f"Copiat în clipboard: {text}"))
+
+
+class PipetaApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self._tab = "pipeta"
+        self._query = ""
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        look.load_app_css(UI_CSS)
+
+    def do_command_line(self, command_line):
+        args = command_line.get_arguments()[1:]
+        tab = None
+        query_parts = []
+        for arg in args:
+            if arg.startswith("--tab="):
+                tab = arg.split("=", 1)[1]
+            elif arg in ("--convertor", "--converter"):
+                tab = "convertor"
+            elif arg == "--pipeta":
+                tab = "pipeta"
+            elif not arg.startswith("-"):
+                query_parts.append(arg)
+        if tab in ("pipeta", "convertor"):
+            self._tab = tab
+        if query_parts:
+            self._query = " ".join(query_parts)
+
+        win = self.props.active_window
+        if win is not None:
+            if tab in ("pipeta", "convertor"):
+                win.show_tab(tab)
+            if query_parts:
+                win.set_converter_query(self._query)
+            win.present()
+        else:
+            self.activate()
+        return 0
+
+    def do_activate(self):
+        win = self.props.active_window
+        if win is None:
+            win = PipetaWindow(self, initial_tab=self._tab, initial_query=self._query)
+        win.present()
+
+
+def main():
+    return PipetaApp().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
