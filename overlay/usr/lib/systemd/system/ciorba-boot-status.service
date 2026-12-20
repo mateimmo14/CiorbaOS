@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Unit]
+Description=CiorbaOS boot status
+DefaultDependencies=no
+ConditionKernelCommandLine=splash
+After=plymouth-start.service
+Before=sysinit.target display-manager.service plymouth-quit.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+ExecStart=/usr/lib/ciorba/boot-status watch
+
+[Install]
+WantedBy=sysinit.target

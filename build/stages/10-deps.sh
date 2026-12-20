@@ -15,6 +15,9 @@ case "$ARCH" in
   amd64) BOOT_PKGS="grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed" ;;
   arm64) BOOT_PKGS="grub-efi-arm64-bin grub-efi-arm64-signed shim-signed" ;;   # UEFI only: no BIOS on arm64
 esac
+if [[ ${BUILD_TARGET:-} == raspi5 ]]; then
+  BOOT_PKGS="e2fsprogs fdisk xz-utils"
+fi
 
 apt-get update -qq
 # shellcheck disable=SC2086  # BOOT_PKGS is a word list on purpose

@@ -147,6 +147,7 @@ systemctl set-default graphical.target
 systemctl enable apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service 2>/dev/null || true
 # pending-updates counter for the Bors notification (also skipped on the live ISO)
 systemctl enable ciorba-update-check.timer
+systemctl enable ciorba-boot-status.service
 # printing + network printer discovery (Condimente > Printers), VMware shared folders (only inside VMware)
 systemctl enable cups.socket cups.path cups.service avahi-daemon.service 2>/dev/null || true
 systemctl enable mnt-hgfs.mount 2>/dev/null || true

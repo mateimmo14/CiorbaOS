@@ -3,18 +3,41 @@ name: Notify Vercel on Release
 on:
   release:
     types: [published]
+  # GitHub suppresses release events created with a workflow's GITHUB_TOKEN.
+  # The amd64 release workflow is the single CI notification source.
+  workflow_run:
+    workflows: ["Build CiorbaOS ISO"]
+    branches: [deploy]
+    types: [completed]
+
+permissions:
+  contents: read
 
 jobs:
   notify:
+    if: >-
+      github.event_name == 'release' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - name: Send release version to Vercel
         env:
+          GH_TOKEN: ${{ github.token }}
           VERCEL_URL: ${{ vars.VERCEL_URL }}
           WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
           VERSION: ${{ github.event.release.tag_name }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          if [[ -z "$VERSION" && -n "$RELEASE_SHA" ]]; then
+            VERSION=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -r --arg sha "$RELEASE_SHA" '.[] | select(.target_commitish == $sha and (.draft | not)) | .tag_name')
+          fi
+          if [[ -z "$VERSION" || -z "$VERCEL_URL" || -z "$WEBHOOK_SECRET" ]]; then
+            echo "::error::A published release, VERCEL_URL and WEBHOOK_SECRET are required."
+            exit 1
+          fi
+          payload=$(jq -nc --arg version "$VERSION" '{version: $version}')
           curl -fsSL -X POST "$VERCEL_URL" \
             -H "Content-Type: application/json" \
             -H "X-Webhook-Secret: $WEBHOOK_SECRET" \
-            -d "{\"version\":\"$VERSION\"}"
+            -d "$payload"

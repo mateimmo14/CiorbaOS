@@ -14,9 +14,9 @@ navigation: widget
 strings:
     productName:         CiorbaOS
     shortProductName:    CiorbaOS
-    version:             0.7.0
+    version:             0.7.1
     shortVersion:        0.7
-    versionedName:       CiorbaOS 0.7.0 „Leuștean”
+    versionedName:       CiorbaOS 0.7.1 „Leuștean”
     shortVersionedName:  CiorbaOS 0.7
     bootloaderEntryName: CiorbaOS
     productUrl:          https://github.com/mateimmo14/ciorbaos

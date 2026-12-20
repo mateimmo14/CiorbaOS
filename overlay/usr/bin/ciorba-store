@@ -28,7 +28,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")

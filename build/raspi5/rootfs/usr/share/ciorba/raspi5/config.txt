@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[pi5]
+arm_64bit=1
+kernel=vmlinuz
+initramfs initrd.img followkernel
+cmdline=cmdline.txt
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+disable_overscan=1
+dtparam=audio=on

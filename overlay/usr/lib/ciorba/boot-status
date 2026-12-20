@@ -1,0 +1,111 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Report selected systemd jobs to the Ciorba Plymouth splash."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+STEPS = {
+    "systemd-udev-trigger.service": "Detectarea dispozitivelor",
+    "NetworkManager.service": "Pornirea rețelei",
+    "systemd-logind.service": "Pregătirea autentificării",
+}
+PROPERTIES = "Id,ActiveState,InactiveExitTimestampMonotonic,ActiveEnterTimestampMonotonic"
+FAILED_JOB = "be02cf6855d2428ba40df7e9d022f03d"
+FINISHED = Path("/run/ciorba-boot-status-finished")
+HEADLINE = "S-a ars ciorba!"
+LOG_COMMAND = "journalctl -b -p err"
+
+
+def command(*args):
+    try:
+        return subprocess.run(
+            args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(args, 1, "")
+
+
+def snapshot(output, now):
+    rows = {}
+    for block in output.strip().split("\n\n"):
+        props = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        state = props.get("ActiveState")
+        start = int(props.get("InactiveExitTimestampMonotonic") or 0)
+        end = int(props.get("ActiveEnterTimestampMonotonic") or 0)
+        if state == "failed":
+            label = "Eșuat"
+        elif state in {"active", "activating"} and start:
+            elapsed = max(0, (end if state == "active" else now) - start) / 1_000_000
+            label = f"{elapsed:.1f}".replace(".", ",") + " s"
+            if state == "activating":
+                label = "În curs · " + label
+        else:
+            label = "În așteptare"
+        rows[props.get("Id")] = label
+    return "\n".join(f"{label}  ·  {rows.get(unit, 'În așteptare')}" for unit, label in STEPS.items())
+
+
+def failed_unit(active_failures, journal):
+    for line in journal.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and isinstance(event.get("UNIT"), str):
+            return event["UNIT"]
+    return next((row.split()[0] for row in active_failures.splitlines() if row.strip()), None)
+
+
+def failure_message(unit, *, console=False):
+    if unit:
+        step = STEPS.get(unit, unit)
+        if len(step) > 46:
+            step = step[:45] + "…"
+        detail = f"Pornire eșuată · {step}"
+    else:
+        detail = "Sistemul a intrat în modul de recuperare."
+    hint = f"Jurnal: {LOG_COMMAND}" if console else "Esc pentru mesajele de pornire."
+    return f"{HEADLINE}\n{detail}\n{hint}"
+
+
+def watch():
+    last = None
+    while not FINISHED.exists() and command("plymouth", "--ping").returncode == 0:
+        state = command("systemctl", "show", f"--property={PROPERTIES}", *STEPS)
+        if state.returncode == 0:
+            text = snapshot(state.stdout, time.monotonic_ns() // 1000)
+            if text != last and not FINISHED.exists():
+                command("plymouth", "update", f"--status=ciorba:{text}")
+                last = text
+        time.sleep(0.75)
+
+
+def finish(recovery=False):
+    if FINISHED.exists() and not recovery:
+        return
+    splash = not recovery and command("plymouth", "--ping").returncode == 0
+    if not splash and not recovery:
+        return
+    FINISHED.touch()
+    active = command("systemctl", "list-units", "--failed", "--plain", "--full", "--no-legend", "--no-pager")
+    journal = command(
+        "journalctl", "--boot", "--quiet", "--reverse", "--lines=8", "--output=json",
+        "--output-fields=UNIT", "_PID=1", f"MESSAGE_ID={FAILED_JOB}",
+    )
+    unit = failed_unit(active.stdout, journal.stdout)
+    if recovery:
+        print(failure_message(unit, console=True), flush=True)
+    elif unit:
+        result = command("plymouth", "update", f"--status=ciorba-error:{failure_message(unit)}")
+        if result.returncode == 0:
+            time.sleep(4)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "watch":
+        watch()
+    else:
+        finish(recovery=sys.argv[1] == "recovery")
