@@ -1,0 +1,20 @@
+name: Notify Vercel on Release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send release version to Vercel
+        env:
+          VERCEL_URL: ${{ vars.VERCEL_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          curl -fsSL -X POST "$VERCEL_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-Webhook-Secret: $WEBHOOK_SECRET" \
+            -d "{\"version\":\"$VERSION\"}"
