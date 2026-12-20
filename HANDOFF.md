@@ -5,9 +5,17 @@ v2 roadmap (owner decision, 2026-12-20): recorded in `AGENTS.md` §6 & §8 that 
 
 - **Wave 1 (DONE & PUSHED on `main`: `1564fea` + `de4ba6a`, `[skip ci]`):** v1.0.0 „Burtă”, 19 Bors schema keys, 6 logic modules + Node tests, 8 Shell modules + `extension.js`/`screensaver.js`/`tarhon-desktop.js`/`tarhon-lock@ciorba.os`, Gusturi 3-mode `Aranjarea mesei` + `Mod ușor` + 4-stage schedule + menu/bar toggles.
 - **Wave 2 (DONE & PUSHED on `main`: `3427ade`, `[skip ci]`):** custom hex accent, `ciorba_profile.py`, `ciorba-cheatsheet`, `ciorba_convert.py` + `ciorba-converter-provider` + `ciorba-pipeta`, `ciorba_radio_data.py` + `ciorba-radio`, `ciorba_dex.py` + `ciorba-dex`, GTK4 `ciorba-clean` (+ `--cli`), `ciorba-startup`, Gusturi Wave 2 wiring, Bun venit v2 4-step wizard, registered in `packages.py`.
-- **Wave 3A (DONE on disk & registered in `packages.py`):** `catalog.json` (6 collections + 5 bundles), `store-helper` (`apt-clean`, `deb-install`, `system-upgrade`) + `ciorba_pkg.py` + `ciorba-pkg-install` + `tests/pkg-install-test.py`, `ciorba-flatpak-update.{service,timer}`.
-- **Wave 3B (IN PROGRESS — `flash` subagent):** `ciorba-store` upgrades (bundles, collections, screenshots carousel, sizes, Romanian permissions, APT history, weekly Flatpak timer switch, link to `ciorba-upgrade`).
-- **Wave 4 (PENDING):** `ciorba-info` diagnostics, optional Btrfs snapshot hook, LUKS Plymouth polish + `partition.conf` (keep `onlyPresentWithEncryption: false`!), VM screensaver auto-tuning, `fprintd` + 80% battery limit, `ciorba-upgrade`, user hooks + `docs/CUSTOMIZING.md`, `install-test.yml` CI, `.github/pages/{docs,preview,index}.html`, `packages.py` + `README.md` + `AGENTS.md` + full verification (push Wave 4 WITHOUT `[skip ci]` so Pages deploys).
+- **Wave 3 (DONE & PUSHED on `main`: `a6af4f1`, `[skip ci]`):** `catalog.json` (6 collections + 5 bundles), `store-helper` (`apt-clean`, `deb-install`, `system-upgrade`), `ciorba_pkg.py` + `ciorba-pkg-install`, `ciorba-flatpak-update.{service,timer}`, `ciorba-store` (bundles, collections, screenshots, sizes, Romanian permissions, APT history, weekly Flatpak timer switch, upgrade link), registered in `packages.py`. All 6 Store/Calamares tests passed.
+- **Wave 4A (IN PROGRESS — 8 parallel `flash` subagents running):**
+  1. `ciorba_diag.py` + `ciorba-info` (`Control la bucătărie`) + `tests/diag-test.py`
+  2. `ciorba-snapshot` + `80ciorba-snapshot` + `42_ciorba_snapshots` + `tests/snapshot-test.py`
+  3. Plymouth LUKS polish (`ciorba.script`) + `partition.conf` (`enableLuksAutomatedPartitioning: true` keeping `onlyPresentWithEncryption: false`!) + `tests/target-test.py`
+  4. VM screensaver auto-tuning (`video-logic.js`, `screensaver.js`, user `.mp4` support) + `tests/screensaver.test.mjs`
+  5. `fprintd`/`libpam-fprintd` in `build/packages.list` + `ciorba-battery-limit` + polkit + `tests/hardware-test.py`
+  6. `ciorba_upgrade.py` + `ciorba-upgrade` + desktop + `tests/upgrade-test.py`
+  7. `build/ci/install-test.py` + `.github/workflows/install-test.yml` + `docs/CUSTOMIZING.md`
+  8. `.github/pages/{docs.html,preview.html,index.html}`
+- **Wave 4B (NEXT):** Gusturi Wave 4 hooks (user wallpapers/recipes/screensavers, VM screensaver override, power profiles + conditional 80% battery limit) + register Wave 4 files in `packages.py` + update `README.md` & `AGENTS.md` §1 + full verification suite (incl. `apt-smoke.sh`) + push to `origin main` (NO `[skip ci]` so Pages deploys!).
 
 ## Licensing, assets & arm64 Guest Additions (2026-12-20)
 Now: Resolved all three open owner questions on `main` (`11df0a4`, `[skip ci]`):
