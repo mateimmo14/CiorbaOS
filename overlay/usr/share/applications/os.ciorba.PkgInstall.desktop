@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[Desktop Entry]
+Type=Application
+Name=Instalator de pachete
+GenericName=Instalator de pachete
+Comment=Instalează pachete .deb și aplicații .AppImage
+Exec=ciorba-pkg-install %f
+Icon=system-software-install
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-iso9660-appimage;application/vnd.appimage;
+Categories=System;PackageManager;
+StartupNotify=true
+StartupWMClass=os.ciorba.PkgInstall

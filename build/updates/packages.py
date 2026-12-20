@@ -23,8 +23,12 @@ FILES = {
         usr/share/ciorba usr/share/icons/Ciorba usr/lib/ciorba/ciorba-theme-build.py
         etc/xdg/autostart/libcanberra-login-sound.desktop""",
     "store": """
-        usr/bin/ciorba-store usr/lib/ciorba/store-helper usr/share/ciorba-store
-        usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop""",
+        usr/bin/ciorba-store usr/bin/ciorba-pkg-install usr/lib/ciorba/store-helper
+        usr/lib/ciorba/ciorba_pkg.py usr/share/ciorba-store
+        usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop
+        usr/share/applications/os.ciorba.PkgInstall.desktop
+        usr/lib/systemd/user/ciorba-flatpak-update.service
+        usr/lib/systemd/user/ciorba-flatpak-update.timer""",
     "gusturi": """
         usr/bin/ciorba-gusturi usr/lib/ciorba/ciorba_look.py usr/lib/ciorba/ciorba_theme.py
         usr/lib/ciorba/ciorba_profile.py usr/lib/ciorba/look-sync
