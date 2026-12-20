@@ -8,7 +8,7 @@
 #   * release for this commit already exists (the other arch got there first) -> attach to it;
 #   * otherwise take the next patch number: v0.1.0, v0.1.1, v0.1.2, ... (major.minor come from
 #     OS_VERSION in build/config.env) and create it with the commit message as title + description;
-#   * both racing to create the same tag -> the loser retries and attaches to the winner's release.
+#   * the release jobs share a concurrency group, so only the creator notifies the mailing list.
 # Needs: gh, GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, a checkout of that commit.
 set -euo pipefail
 
@@ -80,9 +80,11 @@ for attempt in 1 2 3 4 5 6; do
       break
     fi
     echo "creating release $TAG ('$TITLE')"
-    # --target SHA so the tag points at exactly the commit that was built
-    if gh release create "$TAG" --repo "$REPO" --target "$SHA" --title "$TITLE" --notes-file notes.md; then
-      break
+    # gh uploads the initial files to a draft before publishing the release.
+    if gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" --target "$SHA" --title "$TITLE" --notes-file notes.md; then
+      echo "published: https://github.com/$REPO/releases/tag/$TAG"
+      gh workflow run mailing-list-webhook.yml --repo "$REPO" -f "version=$TAG"
+      exit 0
     fi
     echo "could not create $TAG (probably the other architecture just did); retrying"
     sleep $((attempt * 5))

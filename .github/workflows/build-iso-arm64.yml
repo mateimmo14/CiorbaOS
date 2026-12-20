@@ -153,12 +153,14 @@ jobs:
   release:
     name: Publish release (arm64)
     needs: [build, boot-test]
+    concurrency: release-${{ github.sha }}
     # The arm64 boot test is best effort, so only the build has to succeed. (Waits for the boot test anyway.)
     if: ${{ always() && needs.build.result == 'success'
             && (github.ref == 'refs/heads/deploy' || github.event.inputs.release == 'true') }}
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4     # for the commit message (release title/description) and release.sh
       - uses: actions/download-artifact@v4

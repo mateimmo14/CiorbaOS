@@ -143,6 +143,7 @@ jobs:
   release:
     name: Publish release
     needs: [build, boot-test]
+    concurrency: release-${{ github.sha }}
     # run even if boot tests were skipped, but not if they failed
     if: ${{ always() && needs.build.result == 'success' && needs.boot-test.result != 'failure'
             && (github.ref == 'refs/heads/deploy' || github.event.inputs.release == 'true') }}
