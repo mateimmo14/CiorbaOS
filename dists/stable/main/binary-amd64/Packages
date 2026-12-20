@@ -1,11 +1,11 @@
 Package: ciorba-desktop
-Version: 1.43
+Version: 1.45
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store
-Filename: pool/main/ciorba-desktop_1.43_all.deb
-Size: 42334
-SHA256: af2d882a71e35aba90a57043ecf54fdc00142e9e25bfcfc485601ffa3532946d
+Filename: pool/main/ciorba-desktop_1.45_all.deb
+Size: 42500
+SHA256: 6e60d6a5cb455d70c8a7ad572c40cb30edf50733776695fc99171c7defb04702
 Section: misc
 Priority: optional
 Description: CiorbaOS desktop component
