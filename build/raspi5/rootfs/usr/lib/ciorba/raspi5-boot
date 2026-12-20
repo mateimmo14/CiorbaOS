@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Sync the Pi firmware partition from an installed kernel and its matching DTBs.
+set -euo pipefail
+
+root=${CIORBA_RASPI_ROOT:-}
+config="$root/usr/share/ciorba/raspi5/config.txt"
+case "$1" in
+  stage)
+    version=$2
+    firmware=$3
+    cmdline=$4
+    ;;
+  install|update)
+    firmware=/boot/firmware
+    kernel=$(find /boot -maxdepth 1 -name 'vmlinuz-*-raspi' -printf '%f\n' | sort -V | tail -1)
+    version=${kernel#vmlinuz-}
+    if [[ $1 == update ]]; then
+      # The live root has no firmware mount. Older initrd rebuilds must not
+      # overwrite the newest kernel on the FAT partition.
+      [[ $version == "$2" ]] || exit 0
+      findmnt --fstab -rn --mountpoint "$firmware" >/dev/null || exit 0
+      mountpoint -q "$firmware" || { echo "Raspberry Pi boot partition is not mounted." >&2; exit 1; }
+      [[ -s $firmware/cmdline.txt ]] || exit 0
+      cmdline=$(cat "$firmware/cmdline.txt")
+    else
+      [[ $(findmnt -rn -o FSTYPE --mountpoint "$firmware") == vfat ]]
+      source=$(findmnt --fstab -rn -o SOURCE --mountpoint /)
+      [[ $source == UUID=* || $source == PARTUUID=* ]]
+      cmdline="root=$source rootwait rw console=tty1 quiet splash"
+    fi
+    ;;
+  *) exit 2 ;;
+esac
+
+[[ $version == *-raspi ]]
+tree="$root/lib/firmware/$version/device-tree"
+[[ -s $tree/broadcom/bcm2712-rpi-5-b.dtb && -s $tree/overlays/vc4-kms-v3d.dtbo ]]
+[[ -s $root/boot/vmlinuz-$version && -s $root/boot/initrd.img-$version ]]
+
+mkdir -p "$firmware/overlays"
+cp "$tree"/broadcom/bcm2712*-rpi-5-b.dtb "$firmware/"
+cp -r "$tree"/overlays/. "$firmware/overlays/"
+cp "$root/boot/initrd.img-$version" "$firmware/initrd.img.new"
+cp "$root/boot/vmlinuz-$version" "$firmware/vmlinuz.new"
+mv -f "$firmware/initrd.img.new" "$firmware/initrd.img"
+mv -f "$firmware/vmlinuz.new" "$firmware/vmlinuz"
+cp "$config" "$firmware/config.txt"
+printf '%s\n' "$cmdline" > "$firmware/cmdline.txt"

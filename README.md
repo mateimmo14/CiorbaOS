@@ -17,7 +17,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.7 in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: 0.7.1 in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
@@ -30,6 +30,10 @@ its own app store and an installer. The jokes live in the names, never in the er
 * The CPU gauge shows **Ciorbă arsă** above 90% load, or above 70% on Intel CPUs.
 * Open the Bors bowl menu and choose **La foc mic** for a 5-, 15-, or 25-minute timer with a panel countdown and a notification at the end.
 * **Mese de lucru** in the same menu opens a set of installed apps for **Programare**, **Birou** or **Lectură** using GNOME's existing workspaces.
+
+The 0.7.1 splash shows startup times for device detection, networking and login services.
+If a systemd startup unit fails, it displays **S-a ars ciorba!** before handing off to login or in the recovery console.
+Press **Esc** for startup messages or run `journalctl -b -p err` for the current boot's errors.
 
 ## What shipped in Piper
 
@@ -132,7 +136,7 @@ sha256sum -c ciorbaos-0.4.0-amd64.iso.sha256
 ```
 
 Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtual machine works too
-(give it 4 GB RAM and 25 GB disk; enable EFI if you want to test UEFI).
+(give it 4 GB RAM and at least 10 GB of disk space; enable EFI if you want to test UEFI).
 
 ## Install
 
@@ -144,7 +148,7 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 partitions in Frigider and restart the installer. Calamares hides it on mounted disks and inactive RAID.
 Leave the installation media mounted. For a copy failure, check `/var/log/ciorba-rsync.log` in the live session.
 
-Minimum: 2 GB RAM (4 recommended), 12 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
+Minimum: 2 GB RAM (4 recommended), 10 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
 shim and GRUB.
 
 ## arm64 (ARM computers and VMs)
@@ -154,12 +158,27 @@ There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS 
 (`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
 Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
 UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
-boot standard UEFI ISOs. Raspberry Pi style boards that need their own firmware/device trees are not covered.
+boot standard UEFI ISOs.
 
 **Untested:** nothing about arm64 has been verified until a CI run of that workflow exists. Its QEMU boot test is
 best effort (GitHub's arm runners may have no KVM, so it can be slow and is allowed to fail). The package list is
 `build/packages.list` plus `build/packages-arm64.list`; all of it was checked to exist for arm64 on Noble.
 Some apps (for example proprietary builds on Flathub) may not have arm64 versions.
+
+## Raspberry Pi 5
+
+The manual **Build CiorbaOS USB installer (Raspberry Pi 5)** workflow produces a `.img.xz` with
+the native Pi 5 kernel and device trees. Once the workflow is on the default branch, a collaborator
+with write access can run it from Actions and download the `ciorbaos-raspi5-usb` artifact.
+
+1. Extract the GitHub artifact and write its `.img.xz` to a USB drive with Raspberry Pi Imager
+   using **Use custom**.
+2. Boot the Pi 5 from USB with the target microSD card inserted and open **Instalează CiorbaOS**.
+3. Select the **microSD card**, choose **Erase disk**, and create your account in Calamares.
+   The installer creates the FAT boot partition and the Linux system partition.
+4. Shut down, remove the USB drive, and boot from the microSD card.
+
+The first USB boot and microSD install still need a test on a physical Pi 5.
 
 ## Build it yourself (CI)
 

@@ -1,24 +1,27 @@
-# CiorbaOS plymouth theme (script module)
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# CiorbaOS Plymouth theme (script module)
 
 Window.SetBackgroundTopColor(0.17, 0.09, 0.06);
 Window.SetBackgroundBottomColor(0.29, 0.14, 0.09);
 
-# --- layout -------------------------------------------------------------------
-# Why this is a function: the screen size is not fixed at start. VMware (vmwgfx), EFI
-# framebuffers and multi-head setups often start on a small fallback mode and switch later,
-# and Window.GetWidth()/GetHeight() with no argument span ALL heads, so the area can start
-# at a non-zero GetX()/GetY(). We therefore centre inside that area (like the stock "script"
-# theme) and redo the layout whenever the size changes, instead of computing it once.
 logo_image = Image("logo.png");
 logo_sprite = Sprite(logo_image);
-
 for (i = 0; i < 8; i++)
     spinner_frames[i] = Image("spinner-" + i + ".png");
-spinner_sprite = Sprite();
+spinner_sprite = Sprite(spinner_frames[0]);
+status_sprite = Sprite();
+message_sprite = Sprite();
+prompt_sprite = Sprite();
+answer_sprite = Sprite();
 
-GAP = 36;      # logo -> spinner
+booting = Plymouth.GetMode() == "boot";
 layout_key = "";
+failed = 0;
+prompting = 0;
+if (booting)
+    status_image = Image.Text("Se pornește CiorbaOS…", 1, 0.96, 0.87, 1, "Sans 12", "center");
 
+# The screen can resize or change origin after the graphics driver loads.
 fun layout() {
     area_w = Window.GetWidth();
     area_h = Window.GetHeight();
@@ -27,79 +30,120 @@ fun layout() {
     key = area_x + "," + area_y + "," + area_w + "," + area_h;
     if (key == layout_key)
         return;
-    layout_key = key;
-    screen_cx = area_x + area_w / 2;
-    screen_cy = area_y + area_h / 2;
-    spinner_h = spinner_frames[0].GetHeight();
-    # the logo and the spinner under it are centred as one block
-    block_h = logo_image.GetHeight() + GAP + spinner_h;
-    logo_x = Math.Int(screen_cx - logo_image.GetWidth() / 2);
-    logo_y = Math.Int(screen_cy - block_h / 2);
-    spinner_x = Math.Int(screen_cx - spinner_frames[0].GetWidth() / 2);
-    spinner_y = logo_y + logo_image.GetHeight() + GAP;
-    logo_sprite.SetPosition(logo_x, logo_y, 10);
-    spinner_sprite.SetPosition(spinner_x, spinner_y, 10);
-    screen_bottom = area_y + area_h;
-}
-layout();
+    global.layout_key = key;
+    center_x = area_x + area_w / 2;
+    gap = 24;
+    reserve = 0;
+    if (booting)
+        reserve = 110;
+    block_h = logo_image.GetHeight() + gap + spinner_frames[0].GetHeight() + reserve;
+    logo_y = Math.Max(area_y, area_y + (area_h - block_h) / 2);
+    spinner_y = logo_y + logo_image.GetHeight() + gap;
+    info_y = spinner_y + spinner_frames[0].GetHeight() + 16;
 
-# Everything fades in over ~0.6 s (refresh runs ~50x/s), then the logo breathes gently.
+    logo_sprite.SetPosition(center_x - logo_image.GetWidth() / 2, logo_y, 10);
+    spinner_sprite.SetPosition(center_x - spinner_frames[0].GetWidth() / 2, spinner_y, 10);
+    if (status_image)
+        status_sprite.SetPosition(center_x - status_image.GetWidth() / 2, info_y, 20);
+    if (prompt_image)
+        prompt_sprite.SetPosition(center_x - prompt_image.GetWidth() / 2, info_y, 30);
+    if (answer_image)
+        answer_sprite.SetPosition(center_x - answer_image.GetWidth() / 2, info_y + 34, 30);
+    if (message_image)
+        message_sprite.SetPosition(center_x - message_image.GetWidth() / 2,
+                                   area_y + area_h - message_image.GetHeight() - 12, 20);
+}
+
 logo_sprite.SetOpacity(0);
 spinner_sprite.SetOpacity(0);
-FADE_FRAMES = 30;
+if (status_image)
+    status_sprite.SetImage(status_image);
+layout();
 
+# Fade in over ~0.6 s, then breathe gently.
 frame_counter = 0;
 fun refresh_callback() {
-    layout();    # no-op unless the resolution / head layout changed
-    frame_counter++;
+    layout();
+    global.frame_counter++;
     spinner_sprite.SetImage(spinner_frames[Math.Int(frame_counter / 4) % 8]);
-    if (frame_counter <= FADE_FRAMES) {
-        t = frame_counter / FADE_FRAMES;
-        t = 1 - (1 - t) * (1 - t);                    # ease-out
+    if (frame_counter <= 30) {
+        t = 1 - (1 - frame_counter / 30) * (1 - frame_counter / 30);
         logo_sprite.SetOpacity(t);
-        spinner_sprite.SetOpacity(t);
+        if (!failed)
+            spinner_sprite.SetOpacity(t);
     } else {
-        # slow 4 s breathing, 0.92 .. 1.0 (Math.Sin takes radians)
         logo_sprite.SetOpacity(0.96 + 0.04 * Math.Sin(frame_counter / 32));
     }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# --- password prompt (needed for encrypted installs, otherwise boot would stall) ----
-prompt_sprite = Sprite();
-bullets_sprite = Sprite();
+fun show_prompt(prompt, answer) {
+    global.prompting = 1;
+    global.prompt_image = Image.Text(prompt, 1, 0.96, 0.87);
+    global.answer_image = Image.Text(" " + answer + " ", 0.89, 0.33, 0.17);
+    prompt_sprite.SetImage(prompt_image);
+    answer_sprite.SetImage(answer_image);
+    prompt_sprite.SetOpacity(1);
+    answer_sprite.SetOpacity(1);
+    status_sprite.SetOpacity(0);
+    message_sprite.SetOpacity(0);
+    global.layout_key = "";
+    layout();
+}
 
 fun display_password_callback(prompt, bullets) {
-    layout();
-    prompt_image = Image.Text(prompt, 1.0, 0.96, 0.87);
-    prompt_sprite.SetImage(prompt_image);
-    prompt_sprite.SetPosition(screen_cx - prompt_image.GetWidth() / 2, spinner_y + 90, 20);
-    dots = "";
+    answer = "";
     for (i = 0; i < bullets; i++)
-        dots = dots + "*";
-    if (bullets == 0)
-        dots = " ";
-    bullets_image = Image.Text(dots, 0.89, 0.33, 0.17);
-    bullets_sprite.SetImage(bullets_image);
-    bullets_sprite.SetPosition(screen_cx - bullets_image.GetWidth() / 2, spinner_y + 125, 20);
-    prompt_sprite.SetOpacity(1);
-    bullets_sprite.SetOpacity(1);
+        answer = answer + "*";
+    show_prompt(prompt, answer);
 }
 
 fun display_normal_callback() {
+    global.prompting = 0;
     prompt_sprite.SetOpacity(0);
-    bullets_sprite.SetOpacity(0);
+    answer_sprite.SetOpacity(0);
+    status_sprite.SetOpacity(1);
+    if (message_image)
+        message_sprite.SetOpacity(1);
 }
 
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayQuestionFunction(show_prompt);
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
-# --- messages (e.g. "Checking disk") -------------------------------------------------
-message_sprite = Sprite();
-fun message_callback(text) {
+fun status_callback(text) {
+    if (!booting || failed)
+        return;
+    if (text.SubString(0, 13) == "ciorba-error:") {
+        global.failed = 1;
+        spinner_sprite.SetOpacity(0);
+        text = text.SubString(13, text.Length());
+        global.status_image = Image.Text(text, 1, 0.80, 0.67, 1, "Sans Bold 12", "center");
+    } else if (text.SubString(0, 7) == "ciorba:") {
+        text = text.SubString(7, text.Length()) + "\nEsc pentru mesajele de pornire.";
+        global.status_image = Image.Text(text, 1, 0.96, 0.87, 1, "Sans 12", "center");
+    } else {
+        return;
+    }
+    status_sprite.SetImage(status_image);
+    global.layout_key = "";
     layout();
-    message_image = Image.Text(text, 1.0, 0.96, 0.87);
-    message_sprite.SetImage(message_image);
-    message_sprite.SetPosition(screen_cx - message_image.GetWidth() / 2, screen_bottom - 60, 20);
 }
-Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetUpdateStatusFunction(status_callback);
+
+# Keep native messages such as disk checks separate from the CiorbaOS panel.
+fun message_callback(text) {
+    global.message_image = Image.Text(text, 1, 0.96, 0.87);
+    message_sprite.SetImage(message_image);
+    message_sprite.SetOpacity(!prompting);
+    global.layout_key = "";
+    layout();
+}
+
+fun hide_message_callback(text) {
+    global.message_image = NULL;
+    message_sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayMessageFunction(message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);

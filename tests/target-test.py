@@ -17,6 +17,8 @@ with patch.dict("sys.modules", libcalamares=cal), tempfile.TemporaryDirectory() 
         assert check() is None
         with patch("os.fsync", side_effect=OSError("I/O error")):
             assert "I/O error" in check()[1]
+    with patch.object(Path, "is_file", return_value=True), patch("os.path.ismount", side_effect=[True, False]):
+        assert "Partiția de pornire a Raspberry Pi" in check()[1]
 print("Target guard passed")
 
 import yaml  # noqa: E402

@@ -56,6 +56,9 @@ mkdir -p "$CHROOT/build"
 cp "$ROOT/build/config.env" "$ROOT/build/packages.list" "$ROOT/build/packages-$ARCH.list" \
    "$ROOT/build/chroot/setup.sh" "$ROOT/build/chroot/patch-calamares-bootloader.py" "$CHROOT/build/"
 chmod +x "$CHROOT/build/setup.sh"
+if [[ ${BUILD_TARGET:-} == raspi5 ]]; then
+    bash "$ROOT/build/raspi5/customize.sh"
+fi
 
 # Install our own packages into the image so dpkg can upgrade the same paths later.
 key=()

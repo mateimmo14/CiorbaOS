@@ -1,5 +1,7 @@
 # Local checks
 
+Boot status fixtures run with `python3 -I tests/boot-status-test.py`.
+
 Nothing here boots the OS (only CI can). These are the quick checks that catch most slips:
 
 ```sh

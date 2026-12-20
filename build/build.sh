@@ -37,8 +37,9 @@ for s in $STAGES; do
     customize) log "Cooking the root filesystem";     bash "$ROOT/build/stages/40-customize.sh" ;;
     squashfs)  log "Compressing filesystem.squashfs"; bash "$ROOT/build/stages/50-squashfs.sh" ;;
     iso)       log "Assembling the ISO";              bash "$ROOT/build/stages/60-iso.sh" ;;
+    raspi5)    log "Assembling the Pi 5 USB installer"; bash "$ROOT/build/raspi5/image.sh" ;;
     *) echo "Unknown stage: $s" >&2; exit 2 ;;
   esac
 done
 
-log "Done: $OUT/$ISO_NAME"
+log "Done. Output directory: $OUT"

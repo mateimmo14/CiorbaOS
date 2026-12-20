@@ -25,7 +25,7 @@ from ciorba_look import (  # noqa: E402,F401  (re-exported: tests/welcome-accent
     read_accent, read_accent_id, section_header, write_accent)
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))

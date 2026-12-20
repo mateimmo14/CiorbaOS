@@ -37,6 +37,17 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**v0.7.1 „Leuștean” (2026-12-20).** Plymouth reports device, network and login service timing, with the
+headline “S-a ars ciorba!” and the failed unit before display handoff. Esc opens Plymouth’s startup details;
+recovery reports the journal command. The site, README and Calamares now use a 10 GB minimum.
+The manual Pi 5 workflow builds a native-boot USB installer; Calamares creates a FAT boot partition and
+an ext4 system partition on the SD card. The amd64 deploy workflow completion triggers the mailing webhook
+for the published release SHA because GitHub suppresses the release event from its workflow token.
+Verified locally: Ubuntu Noble Plymouth script parser, boot status and installer target tests, actionlint,
+shell and schema checks, Node suite, and Pi image layout/readback with a Noble DTB and fixture kernel/rootfs.
+The full Pi build, USB boot and SD install need CI and a physical board. The local Calamares apps check
+requires a populated APT cache for its candidate checks.
+
 **v0.7.0 „Leuștean” (2026-12-19, merged to `main` and released on `deploy`).**
 Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. The three
 new Gusturi recipes use the shipped lemon, parsley and beet wallpapers with matching accents. The Gusturi

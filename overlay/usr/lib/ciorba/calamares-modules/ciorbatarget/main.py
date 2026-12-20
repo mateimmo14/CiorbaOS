@@ -20,6 +20,13 @@ def run():
             f"ciorbatarget: root not mounted (rootMountPoint={target!r}, partitions={parts!r})"
         )
         return title, "Partiția rădăcină (/) nu este montată. Verifică partițiile alese."
+    if Path("/usr/share/ciorba/raspi5/config.txt").is_file() and not os.path.ismount(
+        Path(target) / "boot/firmware"
+    ):
+        return title, (
+            "Partiția de pornire a Raspberry Pi nu este montată. "
+            "Alege ștergerea cardului SD pentru a crea automat partițiile."
+        )
     try:
         size = int(Path("/cdrom/casper/filesystem.size").read_text())
         stats = os.statvfs(target)

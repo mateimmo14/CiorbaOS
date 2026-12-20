@@ -1,0 +1,42 @@
+name: Build CiorbaOS USB installer (Raspberry Pi 5)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: raspi5-usb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare archive trust
+        env:
+          CIORBA_APT_PUBLIC_KEY: ${{ vars.CIORBA_APT_PUBLIC_KEY }}
+        run: bash build/updates/key.sh
+
+      - name: Make room for the root filesystem and disk image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force || true
+          df -h / /mnt
+
+      - name: Build the USB installer
+        run: sudo env ARCH=arm64 BUILD_TARGET=raspi5 STAGES="deps art bootstrap customize squashfs raspi5" bash build/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ciorbaos-raspi5-usb
+          path: out/*raspi5*
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
