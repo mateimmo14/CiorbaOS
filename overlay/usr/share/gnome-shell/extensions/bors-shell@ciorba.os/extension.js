@@ -31,6 +31,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -138,8 +139,12 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(wisdom);
 
-        if (settings)
-            this.menu.addAction('Pornește economizorul de ecran', startScreensaver);
+        if (settings) {
+            this.menu.addAction('Pornește economizorul de ecran', () => {
+                this.menu.close(BoxPointer.PopupAnimation.NONE);
+                startScreensaver();
+            });
+        }
 
         const lock = new PopupMenu.PopupMenuItem('Blochează ecranul');
         lock.connect('activate', () => {

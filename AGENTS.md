@@ -40,7 +40,8 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 **v0.8 „Tarhon” (2026-12-20, development).** Two silent 1080p videos in the downloadable ciorba-screensavers package. Maramureș is the default. Tarhon also adds weather, optional desktop widgets, Super+K search, lock styling, live manele radio and daily recipes.
 Gusturi → Animații controls the screensaver. The top-left Ciorba menu can start it immediately.
 Radio Ciorba has a custom icon. The manual package workflow updates tools or desktop in stable APT.
-Verify idle activation, input dismissal and lock transitions in a real GNOME session.
+Screensaver fix (`ciorba-desktop` APT update): `ciorba-desktop` now `Recommends: ciorba-screensavers` so upgraded systems pull in the videos (ISO builds remain unaffected because `dpkg` ignores `Recommends`); the Bors menu closes with `PopupAnimation.NONE` before starting; `screensaver.js` retries while `modalCount > 0`, delays `add_user_active_watch` (1000 ms manual / 400 ms idle), uses `file://` for the backdrop with a live clock + Romanian hint on all monitors (`trackFullscreen: true`), launches `mpv` with `--ontop --panscan=1.0 --msg-level=all=error` and activation/window promotion (`window-created`), and keeps the clock backdrop visible if `mpv` exits non-zero.
+Verified locally via `node --check`, all `tests/*.test.mjs`, `py_compile`, `glib-compile-schemas --strict --dry-run`, `bash -n`, and `tests/apt-smoke.sh` (including `dist-upgrade` pulling `ciorba-screensavers`). Verify idle activation, manual start, `mpv` playback, input dismissal, and lock transitions in a real GNOME session after updating and logging out/in.
 Start each feature on a branch, push finished features to main, merge into deploy only on release request.
 
 **v0.7.1 „Leuștean” (2026-12-20, published from `deploy` at `2154e5b`).** Plymouth reports device, network and login service timing, with the

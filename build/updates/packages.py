@@ -55,6 +55,9 @@ DEPS = {
     "themes": "python3, yaru-theme-gtk, gnome-session-canberra",
     "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates",
 }
+RECOMMENDS = {
+    "desktop": "ciorba-screensavers",
+}
 POST = {
     "desktop": """glib-compile-schemas --strict /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas
 glib-compile-schemas /usr/share/glib-2.0/schemas
@@ -145,6 +148,7 @@ def build(name, root, args):
     # A full, fast-forward release history keeps untouched components on their previous version.
     revision = git("rev-list", "--count", "HEAD", "--", *inputs)
     version = (args.version + "+" if name == "release" else "1.") + revision
+    recommends = f"Recommends: {RECOMMENDS[name]}\n" if name in RECOMMENDS else ""
     put(root, "DEBIAN/control", f"""Package: ciorba-{name}
 Version: {version}
 Architecture: all
@@ -152,7 +156,7 @@ Maintainer: CiorbaOS <maintainers@ciorba.me>
 Section: misc
 Priority: optional
 Depends: {DEPS[name]}
-Description: CiorbaOS {name} component
+{recommends}Description: CiorbaOS {name} component
 """)
     if name in POST:
         put(root, "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + POST[name], 0o755)
