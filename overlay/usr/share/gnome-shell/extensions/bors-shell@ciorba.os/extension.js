@@ -26,6 +26,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -46,7 +47,23 @@ import * as Look from './look-logic.js';
 import * as ShellLook from './shell-look.js';
 import {Screensaver} from './screensaver.js';
 import {TarhonDesktop} from './tarhon-desktop.js';
-import {countdown} from './timer-logic.js';
+import {ClipboardManager} from './clipboard.js';
+import {CaffeineController} from './caffeine.js';
+import {FocusModeController} from './focus-mode.js';
+import {AppVolumeMixer} from './app-volume.js';
+import {PowerProfileHelper, PROFILE_LABELS} from './power-profile.js';
+import {CAFFEINE_DURATIONS} from './caffeine-logic.js';
+import {TILING_PRESETS, tileRect} from './tiling-logic.js';
+import {
+    POMODORO_BREAK_MIN,
+    POMODORO_WORK_MIN,
+    countdown,
+    createTimerState,
+    nextPomodoroPhase,
+    parseCustomMinutes,
+    pauseTimer,
+    resumeTimer,
+} from './timer-logic.js';
 import {PRESETS, openPreset} from './workspace-presets.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
@@ -90,12 +107,44 @@ function pad2(n) {
     return String(n).padStart(2, '0');
 }
 
+function hasSchemaKey(settings, key) {
+    try {
+        return Boolean(settings?.settings_schema?.has_key(key));
+    } catch (_e) {
+        return false;
+    }
+}
+
+function getBoolSetting(settings, key, fallback = false) {
+    try {
+        if (hasSchemaKey(settings, key))
+            return settings.get_boolean(key);
+    } catch (_e) {
+        // fall through
+    }
+    return fallback;
+}
+
+function getStringSetting(settings, key, fallback = '') {
+    try {
+        if (hasSchemaKey(settings, key))
+            return settings.get_string(key);
+    } catch (_e) {
+        // fall through
+    }
+    return fallback;
+}
+
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings, board, timerState, startScreensaver) {
+    _init(extension, settings, board, timerState, startScreensaver, {caffeine = null, powerProfile = null} = {}) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
+        this._board = board;
+        this._caffeine = caffeine;
+        this._powerProfile = powerProfile;
         this._settingsIds = [];
+        this._menuOpenId = 0;
 
         const gicon = Gio.icon_new_for_string(`${extension.path}/icons/bors-symbolic.svg`);
         const indicator = new St.BoxLayout({style_class: 'panel-status-menu-box'});
@@ -124,14 +173,39 @@ class BorsButton extends PanelMenu.Button {
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._addWorkspacePresets();
+        this._addTilingPresets();
+        this._addScreenshotMenu();
         if (settings)
             this._addHabitSwitches(settings);
+        this._addFocusSwitch(settings);
+        this._addCaffeineMenu();
+        this._addPowerMenu();
 
         this._timerSource = 0;
         this._timerState = timerState;
-        this._addTimer(board);
-        if (this._timerState.active)
-            this._runTimer(board);
+        this._addTimer();
+        if (this._timerState.active) {
+            if (this._timerState.active.paused)
+                this._showPausedTimer();
+            else
+                this._runTimer();
+        }
+
+        this._bindMenuVisibility([
+            ['show-workspaces-menu', this._workspacesMenu],
+            ['tiling-presets-enabled', this._tilingMenu],
+            ['show-screenshot-menu', this._screenshotMenu],
+            ['show-caffeine-menu', this._caffeineMenu],
+            ['show-timer-menu', this._timerMenu],
+        ]);
+
+        this._menuOpenId = this.menu.connect('open-state-changed', (_menu, open) => {
+            if (open) {
+                this.refreshCaffeine();
+                this.refreshPowerProfiles();
+            }
+        });
+
         const wisdom = new PopupMenu.PopupMenuItem('O lingură de înțelepciune');
         wisdom.connect('activate', () => {
             const quote = WISDOM[Math.floor(Math.random() * WISDOM.length)];
@@ -156,18 +230,41 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(lock);
         this.connect('destroy', () => {
-            if (this._timerSource)
+            if (this._timerSource) {
                 GLib.source_remove(this._timerSource);
+                this._timerSource = 0;
+            }
+            if (this._menuOpenId) {
+                this.menu.disconnect(this._menuOpenId);
+                this._menuOpenId = 0;
+            }
             for (const id of this._settingsIds)
-                this._settings.disconnect(id);
+                this._settings?.disconnect(id);
             this._settingsIds = [];
+            this._caffeine = null;
+            this._powerProfile = null;
+            this._board = null;
         });
+    }
+
+    _bindMenuVisibility(pairs) {
+        for (const [key, item] of pairs) {
+            if (!item)
+                continue;
+            item.visible = getBoolSetting(this._settings, key, true);
+            if (this._settings && hasSchemaKey(this._settings, key)) {
+                this._settingsIds.push(this._settings.connect(`changed::${key}`, () => {
+                    item.visible = getBoolSetting(this._settings, key, true);
+                }));
+            }
+        }
     }
 
     _addWorkspacePresets() {
         const submenu = new PopupMenu.PopupSubMenuMenuItem('Mese de lucru', true);
         submenu.icon.icon_name = 'view-grid-symbolic';
         this.menu.addMenuItem(submenu);
+        this._workspacesMenu = submenu;
         for (const preset of PRESETS) {
             const names = preset.apps.map(([, name]) => name).join(', ');
             submenu.menu.addAction(`${preset.name} · ${names}`, () => {
@@ -182,52 +279,383 @@ class BorsButton extends PanelMenu.Button {
         }
     }
 
-    _addTimer(board) {
+    _addTilingPresets() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Împarte la masă', true);
+        submenu.icon.icon_name = 'view-dual-symbolic';
+        this.menu.addMenuItem(submenu);
+        this._tilingMenu = submenu;
+        for (const preset of TILING_PRESETS) {
+            submenu.menu.addAction(preset.label, () => {
+                this.menu.close(BoxPointer.PopupAnimation.NONE);
+                try {
+                    const win = global.display?.focus_window ?? global.display?.get_focus_window?.();
+                    if (!win) {
+                        Main.notify('Împarte la masă', 'Nicio fereastră activă de aranjat.');
+                        return;
+                    }
+                    const area = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+                    const r = tileRect(area, preset.id);
+                    if (!r)
+                        return;
+                    win.unmaximize(Meta.MaximizeFlags.BOTH);
+                    win.move_resize_frame(false, r.x, r.y, r.width, r.height);
+                } catch (e) {
+                    logError(e, `bors-shell: tiling preset ${preset.id} failed`);
+                }
+            });
+        }
+    }
+
+    _addScreenshotMenu() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Poză la oală', true);
+        submenu.icon.icon_name = 'camera-photo-symbolic';
+        this.menu.addMenuItem(submenu);
+        this._screenshotMenu = submenu;
+
+        submenu.menu.addAction('Captură zonă', () => {
+            this.menu.close(BoxPointer.PopupAnimation.NONE);
+            try {
+                Main.screenshotUI?.open?.();
+            } catch (e) {
+                logError(e, 'bors-shell: screenshot UI failed');
+            }
+        });
+
+        submenu.menu.addAction('Captură ecran', () => {
+            this.menu.close(BoxPointer.PopupAnimation.NONE);
+            try {
+                const pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) || GLib.get_home_dir();
+                const dir = GLib.build_filenamev([pictures, 'Screenshots']);
+                GLib.mkdir_with_parents(dir, 0o755);
+                const stamp = GLib.DateTime.new_now_local().format('%Y-%m-%d_%H-%M-%S');
+                const file = GLib.build_filenamev([dir, `CiorbaOS-${stamp}.png`]);
+                Gio.DBus.session.call(
+                    'org.gnome.Shell.Screenshot',
+                    '/org/gnome/Shell/Screenshot',
+                    'org.gnome.Shell.Screenshot',
+                    'Screenshot',
+                    new GLib.Variant('(bbs)', [false, true, file]),
+                    new GLib.VariantType('(bs)'),
+                    Gio.DBusCallFlags.NONE,
+                    3000,
+                    null,
+                    (bus, res) => {
+                        try {
+                            const [ok, saved] = bus.call_finish(res).deepUnpack();
+                            if (ok)
+                                Main.notify('Poză la oală', `Captură salvată în ${saved || file}.`);
+                            else
+                                Main.screenshotUI?.open?.();
+                        } catch (_e) {
+                            try {
+                                Main.screenshotUI?.open?.();
+                            } catch (_err) {
+                                // ignore
+                            }
+                        }
+                    }
+                );
+            } catch (_e) {
+                try {
+                    Main.screenshotUI?.open?.();
+                } catch (_err) {
+                    // ignore
+                }
+            }
+        });
+
+        submenu.menu.addAction('Înregistrare ecran', () => {
+            this.menu.close(BoxPointer.PopupAnimation.NONE);
+            try {
+                const ui = Main.screenshotUI;
+                if (!ui)
+                    return;
+                ui.open?.();
+                if (typeof ui.setScreencastMode === 'function')
+                    ui.setScreencastMode(true);
+                else if (ui._castButton && 'checked' in ui._castButton)
+                    ui._castButton.checked = true;
+            } catch (e) {
+                logError(e, 'bors-shell: screencast UI failed');
+            }
+        });
+    }
+
+    _addFocusSwitch(settings) {
+        const initial = getBoolSetting(settings, 'focus-mode-enabled', false);
+        this._focusSwitch = new PopupMenu.PopupSwitchMenuItem('Nu mă deranja, mănânc', initial);
+        this._focusSwitch.connect('toggled', (_item, state) => {
+            if (settings && hasSchemaKey(settings, 'focus-mode-enabled')) {
+                if (settings.get_boolean('focus-mode-enabled') !== state)
+                    settings.set_boolean('focus-mode-enabled', state);
+            }
+        });
+        if (settings && hasSchemaKey(settings, 'focus-mode-enabled')) {
+            this._settingsIds.push(settings.connect('changed::focus-mode-enabled', () => {
+                const val = settings.get_boolean('focus-mode-enabled');
+                if (this._focusSwitch.state !== val)
+                    this._focusSwitch.setToggleState(val);
+            }));
+        }
+        this.menu.addMenuItem(this._focusSwitch);
+    }
+
+    _addCaffeineMenu() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Foc continuu', true);
+        submenu.icon.icon_name = 'caffeine-cup-full-symbolic';
+        this.menu.addMenuItem(submenu);
+        this._caffeineMenu = submenu;
+
+        this._caffeineStatusItem = new PopupMenu.PopupMenuItem('Stare: oprit', {reactive: false});
+        submenu.menu.addMenuItem(this._caffeineStatusItem);
+        submenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+        for (const {minutes, label} of CAFFEINE_DURATIONS) {
+            submenu.menu.addAction(label, () => {
+                this._caffeine?.setDuration(minutes);
+                this.refreshCaffeine();
+            });
+        }
+
+        this._caffeineStopItem = submenu.menu.addAction('Oprește focul continuu', () => {
+            this._stopCaffeine();
+        });
+        this.refreshCaffeine();
+    }
+
+    _stopCaffeine() {
+        if (this._settings && hasSchemaKey(this._settings, 'caffeine-until')) {
+            try {
+                const type = this._settings.get_value('caffeine-until').get_type_string();
+                this._settings.set_value('caffeine-until', new GLib.Variant(type, 0));
+            } catch (_e) {
+                // ignore
+            }
+        }
+        if (this._settings && hasSchemaKey(this._settings, 'caffeine-enabled')) {
+            if (this._settings.get_boolean('caffeine-enabled'))
+                this._settings.set_boolean('caffeine-enabled', false);
+        } else {
+            this._caffeine?._applyState?.(false, 0);
+        }
+        this.refreshCaffeine();
+    }
+
+    refreshCaffeine() {
+        if (!this._caffeineMenu)
+            return;
+        const active = Boolean(this._caffeine?.isActive());
+        const remaining = active ? (this._caffeine?.remainingLabel() || 'Continuu') : '';
+        this._caffeineMenu.label.text = active ? `Foc continuu · ${remaining}` : 'Foc continuu';
+        if (this._caffeineStatusItem)
+            this._caffeineStatusItem.label.text = active ? `Activ · ${remaining}` : 'Stare: oprit';
+        this._caffeineStopItem?.setSensitive(active);
+    }
+
+    _addPowerMenu() {
+        const submenu = new PopupMenu.PopupSubMenuMenuItem('Energie', true);
+        submenu.icon.icon_name = 'power-profile-balanced-symbolic';
+        submenu.visible = false;
+        this.menu.addMenuItem(submenu);
+        this._powerMenu = submenu;
+        this.refreshPowerProfiles();
+    }
+
+    refreshPowerProfiles() {
+        if (!this._powerMenu)
+            return;
+        if (!this._powerProfile) {
+            this._powerMenu.visible = false;
+            return;
+        }
+        const profiles = this._powerProfile.listProfiles();
+        const active = this._powerProfile.getProfile();
+        this._powerMenu.menu.removeAll();
+        if (!profiles.length) {
+            this._powerMenu.visible = false;
+            return;
+        }
+        this._powerMenu.visible = true;
+        const activeLabel = PROFILE_LABELS[active] ?? active;
+        this._powerMenu.label.text = activeLabel ? `Energie · ${activeLabel}` : 'Energie';
+        for (const name of profiles) {
+            const label = PROFILE_LABELS[name] ?? name;
+            const item = new PopupMenu.PopupMenuItem(label);
+            item.setOrnament(name === active ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+            item.connect('activate', () => {
+                this._powerProfile?.setProfile(name);
+            });
+            this._powerMenu.menu.addMenuItem(item);
+        }
+    }
+
+    _addTimer() {
         this._timerMenu = new PopupMenu.PopupSubMenuMenuItem('La foc mic · Cronometru', true);
         this._timerMenu.icon.icon_name = 'alarm-symbolic';
         this.menu.addMenuItem(this._timerMenu);
         this._timerPresets = [5, 15, 25].map(minutes =>
             this._timerMenu.menu.addAction(`Pornește · ${Break.minutesPhrase(minutes)}`, () => {
-                this._startTimer(minutes, board);
+                this._startTimer(minutes);
             }));
+        this._pomodoroItem = this._timerMenu.menu.addAction(
+            `Pomodoro (${POMODORO_WORK_MIN}/${POMODORO_BREAK_MIN} min)`,
+            () => this._startPomodoro()
+        );
+
+        this._customTimerItem = new PopupMenu.PopupBaseMenuItem({activate: false});
+        const customBox = new St.BoxLayout({x_expand: true, style: 'spacing: 8px;'});
+        customBox.add_child(new St.Label({
+            text: 'Minute personalizate:',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._customEntry = new St.Entry({
+            hint_text: '1–180',
+            can_focus: true,
+            x_expand: true,
+            style: 'min-width: 72px;',
+        });
+        this._customEntry.clutter_text.connect('activate', () => {
+            const minutes = parseCustomMinutes(this._customEntry.get_text());
+            if (minutes !== null) {
+                this._customEntry.set_text('');
+                this._startTimer(minutes);
+                this.menu.close(BoxPointer.PopupAnimation.NONE);
+            } else {
+                Main.notify('La foc mic', 'Introdu un număr întreg între 1 și 180 de minute.');
+            }
+        });
+        customBox.add_child(this._customEntry);
+        this._customTimerItem.add_child(customBox);
+        this._timerMenu.menu.addMenuItem(this._customTimerItem);
+
+        this._timerPause = this._timerMenu.menu.addAction('Pauză', () => this._togglePauseTimer());
+        this._timerPause.setSensitive(false);
+        this._timerPause.visible = false;
+
         this._timerCancel = this._timerMenu.menu.addAction('Oprește cronometrul', () => this._stopTimer());
         this._timerCancel.setSensitive(false);
     }
 
-    _startTimer(minutes, board) {
-        if (this._timerSource)
-            return;
-        const deadline = GLib.get_monotonic_time() + minutes * 60 * GLib.USEC_PER_SEC;
-        this._timerState.active = {deadline, minutes};
-        this._runTimer(board);
+    startTimer(minutes) {
+        this._startTimer(minutes);
     }
 
-    _runTimer(board) {
-        const {deadline, minutes} = this._timerState.active;
+    _startTimer(minutes, options = {}) {
+        if (this._timerState.active)
+            return;
+        this._timerState.active = createTimerState(minutes, GLib.get_monotonic_time(), options);
+        this._runTimer();
+    }
+
+    _startPomodoro() {
+        if (this._timerState.active)
+            return;
+        this._timerState.active = createTimerState(POMODORO_WORK_MIN, GLib.get_monotonic_time(), {
+            mode: 'pomodoro',
+            phase: 'work',
+        });
+        this._runTimer();
+    }
+
+    _togglePauseTimer() {
+        const state = this._timerState.active;
+        if (!state)
+            return;
+        const now = GLib.get_monotonic_time();
+        if (state.paused) {
+            this._timerState.active = resumeTimer(state, now);
+            this._runTimer();
+        } else {
+            if (this._timerSource) {
+                GLib.source_remove(this._timerSource);
+                this._timerSource = 0;
+            }
+            this._timerState.active = pauseTimer(state, now);
+            this._showPausedTimer();
+        }
+    }
+
+    _setTimerControls({active, paused}) {
+        this._timerPresets.forEach(item => item.setSensitive(!active));
+        this._pomodoroItem?.setSensitive(!active);
+        this._customTimerItem?.setSensitive(!active);
+        if (this._customEntry)
+            this._customEntry.reactive = !active;
+        if (this._timerPause) {
+            this._timerPause.visible = active;
+            this._timerPause.setSensitive(active);
+            this._timerPause.label.text = paused ? 'Continuă' : 'Pauză';
+        }
+        this._timerCancel?.setSensitive(active);
+    }
+
+    _showPausedTimer() {
+        const state = this._timerState.active;
+        if (!state)
+            return;
+        const sec = Math.max(0, state.pausedRemainingSec ?? 0);
+        const label = countdown(sec * 1_000_000, 0).label;
+        const prefix = state.mode === 'pomodoro'
+            ? (state.phase === 'break' ? 'Pauză Pomodoro' : 'Pomodoro')
+            : 'La foc mic';
+        this._timerLabel.text = label;
+        this._timerLabel.show();
+        this._timerMenu.label.text = `${prefix} · ${label} (în pauză)`;
+        this._setTimerControls({active: true, paused: true});
+    }
+
+    _runTimer() {
+        if (this._timerSource) {
+            GLib.source_remove(this._timerSource);
+            this._timerSource = 0;
+        }
         const tick = () => {
-            const remaining = countdown(deadline, GLib.get_monotonic_time());
+            const state = this._timerState.active;
+            if (!state || state.paused || state.deadline == null) {
+                this._timerSource = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            const now = GLib.get_monotonic_time();
+            const remaining = countdown(state.deadline, now);
             if (remaining.seconds > 0) {
-                this._displayTimer(remaining.label);
+                this._displayTimer(remaining.label, state);
                 return GLib.SOURCE_CONTINUE;
             }
             this._timerSource = 0;
+            if (state.mode === 'pomodoro') {
+                const next = nextPomodoroPhase(state, now);
+                this._timerState.active = next;
+                if (next.phase === 'break') {
+                    this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
+                        'Pauză de 5 minute!', `Sesiunea de ${Break.minutesPhrase(POMODORO_WORK_MIN)} s-a încheiat.`);
+                } else {
+                    this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
+                        'Înapoi la oală!', `Pauza de ${Break.minutesPhrase(POMODORO_BREAK_MIN)} s-a încheiat. Începem ${Break.minutesPhrase(POMODORO_WORK_MIN)}.`);
+                }
+                this._runTimer();
+                return GLib.SOURCE_REMOVE;
+            }
+            const minutes = Math.max(1, Math.round((state.durationSec ?? 0) / 60));
             this._stopTimer();
-            board.post('timer', 'La foc mic', 'alarm-symbolic',
+            this._board?.post('timer', 'La foc mic', 'alarm-symbolic',
                 'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`);
             return GLib.SOURCE_REMOVE;
         };
         if (tick() === GLib.SOURCE_REMOVE)
             return;
         this._timerSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, tick);
-        this._timerPresets.forEach(item => item.setSensitive(false));
-        this._timerCancel.setSensitive(true);
+        this._setTimerControls({active: true, paused: false});
     }
 
-    _displayTimer(label) {
-        if (this._timerLabel.text !== label || !this._timerLabel.visible) {
+    _displayTimer(label, state) {
+        const prefix = state?.mode === 'pomodoro'
+            ? (state.phase === 'break' ? 'Pauză Pomodoro' : 'Pomodoro')
+            : 'La foc mic';
+        const menuText = `${prefix} · ${label}`;
+        if (this._timerLabel.text !== label || !this._timerLabel.visible || this._timerMenu.label.text !== menuText) {
             this._timerLabel.text = label;
             this._timerLabel.show();
-            this._timerMenu.label.text = `La foc mic · ${label}`;
+            this._timerMenu.label.text = menuText;
         }
     }
 
@@ -239,8 +667,7 @@ class BorsButton extends PanelMenu.Button {
         }
         this._timerLabel.hide();
         this._timerMenu.label.text = 'La foc mic · Cronometru';
-        this._timerPresets.forEach(item => item.setSensitive(true));
-        this._timerCancel.setSensitive(false);
+        this._setTimerControls({active: false, paused: false});
     }
 
     _addHabitSwitches(settings) {
@@ -252,7 +679,11 @@ class BorsButton extends PanelMenu.Button {
         const switches = [
             ['soup-events-enabled', () => 'Avertismente: disc plin, baterie slabă'],
             ['break-reminder-enabled', () => `Pauza de ciorbă, la ${Break.minutesPhrase(Break.clampBreakMinutes(settings.get_uint('break-minutes')))}`],
-            ['auto-theme-enabled', () => `Zi și noapte automat (${pad2(settings.get_uint('day-starts-hour'))}:00–${pad2(settings.get_uint('night-starts-hour'))}:00)`],
+            ['auto-theme-enabled', () => {
+                if (getStringSetting(settings, 'theme-schedule-mode', 'day-night') === 'four-stage')
+                    return 'Aspect automat (4 etape)';
+                return `Zi și noapte automat (${pad2(settings.get_uint('day-starts-hour'))}:00–${pad2(settings.get_uint('night-starts-hour'))}:00)`;
+            }],
         ];
         for (const [key, labelFor] of switches) {
             const item = new PopupMenu.PopupSwitchMenuItem(labelFor(), settings.get_boolean(key));
@@ -265,10 +696,12 @@ class BorsButton extends PanelMenu.Button {
                     item.setToggleState(settings.get_boolean(key));
             }));
             // the labels show the interval/hours, so refresh them when those change
-            for (const k of ['break-minutes', 'day-starts-hour', 'night-starts-hour']) {
-                this._settingsIds.push(settings.connect(`changed::${k}`, () => {
-                    item.label.text = labelFor();
-                }));
+            for (const k of ['break-minutes', 'day-starts-hour', 'night-starts-hour', 'theme-schedule-mode']) {
+                if (hasSchemaKey(settings, k)) {
+                    this._settingsIds.push(settings.connect(`changed::${k}`, () => {
+                        item.label.text = labelFor();
+                    }));
+                }
             }
             this.menu.addMenuItem(item);
         }
@@ -851,11 +1284,13 @@ class AutoTheme {
         this._lastPeriod = null;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._ids = [];
-        for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour']) {
-            this._ids.push(settings.connect(`changed::${key}`, () => {
-                this._lastPeriod = null;                  // settings changed: apply the right look once
-                this._check();
-            }));
+        for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour', 'theme-schedule-mode']) {
+            if (hasSchemaKey(settings, key)) {
+                this._ids.push(settings.connect(`changed::${key}`, () => {
+                    this._lastPeriod = null;                  // settings changed: apply the right look once
+                    this._check();
+                }));
+            }
         }
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, THEME_INTERVAL_S, () => {
             this._check();
@@ -871,16 +1306,32 @@ class AutoTheme {
                 return;
             }
             const hour = GLib.DateTime.new_now_local().get_hour();
-            const period = Theme.periodFor(hour,
-                this._settings.get_uint('day-starts-hour'), this._settings.get_uint('night-starts-hour'));
-            const step = Theme.themeStep(this._lastPeriod, period, {
-                scheme: this._interface.get_string('color-scheme'),
-                theme: this._interface.get_string('gtk-theme'),
-            });
-            this._lastPeriod = step.period;
-            for (const [key, value] of Object.entries(step.writes))
+            const mode = getStringSetting(this._settings, 'theme-schedule-mode', 'day-night');
+            let writes = {};
+            if (mode === 'four-stage') {
+                const stage = Theme.fourStagePeriod(hour);
+                if (this._lastPeriod === stage)
+                    return;
+                this._lastPeriod = stage;
+                const targetScheme = Theme.schemeForStage(stage);
+                const targetTheme = targetScheme === 'prefer-dark' ? Theme.NIGHT_LOOK.theme : Theme.DAY_LOOK.theme;
+                if (this._interface.get_string('color-scheme') !== targetScheme)
+                    writes['color-scheme'] = targetScheme;
+                if (this._interface.get_string('gtk-theme') !== targetTheme)
+                    writes['gtk-theme'] = targetTheme;
+            } else {
+                const period = Theme.periodFor(hour,
+                    this._settings.get_uint('day-starts-hour'), this._settings.get_uint('night-starts-hour'));
+                const step = Theme.themeStep(this._lastPeriod, period, {
+                    scheme: this._interface.get_string('color-scheme'),
+                    theme: this._interface.get_string('gtk-theme'),
+                });
+                this._lastPeriod = step.period;
+                writes = step.writes;
+            }
+            for (const [key, value] of Object.entries(writes))
                 this._interface.set_string(key, value);
-            if (Object.keys(step.writes).length > 0)
+            if (Object.keys(writes).length > 0)
                 this._look?.applyNow();               // dock colours follow the new look right away
         } catch (e) {
             logError(e, 'bors-shell: automatic day/night look failed');
@@ -935,12 +1386,27 @@ export default class BorsShellExtension extends Extension {
             logError(e, 'bors-shell: dock animations failed to start');
             this._dockAnimator = null;
         }
+        try {
+            this._caffeine = new CaffeineController(this._settings, () => this._button?.refreshCaffeine());
+        } catch (e) {
+            logError(e, 'bors-shell: caffeine controller failed to start');
+            this._caffeine = null;
+        }
+        try {
+            this._powerProfile = new PowerProfileHelper(() => this._button?.refreshPowerProfiles());
+        } catch (e) {
+            logError(e, 'bors-shell: power profile helper failed to start');
+            this._powerProfile = null;
+        }
         this._board = new NoticeBoard();
         // Shell can disable our extension on lock and re-enable the same
         // instance at unlock. Keep the deadline when the panel actor goes away.
         this._timerState ??= {active: null};
         this._button = new BorsButton(this, this._settings, this._board, this._timerState,
-            () => this._screensaver?.startManually());
+            () => this._screensaver?.startManually(), {
+                caffeine: this._caffeine,
+                powerProfile: this._powerProfile,
+            });
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {
@@ -950,6 +1416,14 @@ export default class BorsShellExtension extends Extension {
             });
         }
         this._gauge = new CiorbaGauge(this._settings);
+        this._gauge.visible = getBoolSetting(this._settings, 'show-cpu-gauge', true);
+        this._gaugeVisibleId = 0;
+        if (this._settings && hasSchemaKey(this._settings, 'show-cpu-gauge')) {
+            this._gaugeVisibleId = this._settings.connect('changed::show-cpu-gauge', () => {
+                if (this._gauge)
+                    this._gauge.visible = getBoolSetting(this._settings, 'show-cpu-gauge', true);
+            });
+        }
         Main.panel.addToStatusArea('ciorba-gauge', this._gauge, 0, 'right');
         this._updates = new UpdateNotifier();
         // gtk-theme/icon-theme follow color-scheme and the dock follows the look (works without the bors schema too)
@@ -959,17 +1433,91 @@ export default class BorsShellExtension extends Extension {
             logError(e, 'bors-shell: look keeper failed to start');
             this._look = null;
         }
+        try {
+            this._clipboard = new ClipboardManager(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: clipboard manager failed to start');
+            this._clipboard = null;
+        }
+        try {
+            this._appVolume = new AppVolumeMixer();
+        } catch (e) {
+            logError(e, 'bors-shell: app volume mixer failed to start');
+            this._appVolume = null;
+        }
         if (this._settings) {
             this._soup = new SoupEvents(this._settings, this._board);
             this._break = new BreakReminder(this._settings, this._board);
             this._autoTheme = new AutoTheme(this._settings, this._look);
-            this._screensaver = new Screensaver(this._settings);
-            this._tarhon = new TarhonDesktop(this._settings);
+            try {
+                this._screensaver = new Screensaver(this._settings, {
+                    isInhibited: () => this._caffeine?.isActive() ?? false,
+                });
+            } catch (e) {
+                logError(e, 'bors-shell: screensaver failed to start');
+                this._screensaver = null;
+            }
+            try {
+                this._tarhon = new TarhonDesktop(this._settings);
+            } catch (e) {
+                logError(e, 'bors-shell: tarhon desktop failed to start');
+                this._tarhon = null;
+            }
+        }
+        try {
+            this._focusMode = new FocusModeController(this._settings, {
+                onChanged: active => this._tarhon?.setSuppressed(active),
+                onStartTimer: () => this._button?.startTimer(POMODORO_WORK_MIN),
+            });
+        } catch (e) {
+            logError(e, 'bors-shell: focus mode controller failed to start');
+            this._focusMode = null;
+        }
+        this._cheatsheetKeybinding = false;
+        if (this._settings && hasSchemaKey(this._settings, 'bors-cheatsheet')) {
+            try {
+                Main.wm.addKeybinding(
+                    'bors-cheatsheet',
+                    this._settings,
+                    Meta.KeyBindingFlags.NONE,
+                    Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+                    () => {
+                        try {
+                            Gio.Subprocess.new(['/usr/bin/ciorba-cheatsheet'], Gio.SubprocessFlags.NONE);
+                        } catch (e) {
+                            logError(e, 'bors-shell: could not launch ciorba-cheatsheet');
+                        }
+                    }
+                );
+                this._cheatsheetKeybinding = true;
+            } catch (e) {
+                logError(e, 'bors-shell: could not register cheatsheet keybinding');
+                this._cheatsheetKeybinding = false;
+            }
         }
     }
 
     disable() {
-        for (const key of ['_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed']) {
+        if (this._cheatsheetKeybinding) {
+            try {
+                Main.wm.removeKeybinding('bors-cheatsheet');
+            } catch (e) {
+                logError(e, 'bors-shell: could not remove cheatsheet keybinding');
+            }
+            this._cheatsheetKeybinding = false;
+        }
+        if (this._gaugeVisibleId) {
+            try {
+                this._settings?.disconnect(this._gaugeVisibleId);
+            } catch (_e) {
+                // ignore
+            }
+            this._gaugeVisibleId = 0;
+        }
+        for (const key of [
+            '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine',
+            '_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed',
+        ]) {
             try {
                 this[key]?.destroy();
             } catch (e) {

@@ -25,8 +25,9 @@ const HINT_TEXT_STYLE = 'color: rgba(255, 244, 222, 0.82); font-size: 14px; marg
 const DISMISS_HINT = 'Mișcă mouse-ul sau apasă o tastă pentru a reveni';
 
 export class Screensaver {
-    constructor(settings) {
+    constructor(settings, options = {}) {
         this.settings = settings;
+        this._isInhibited = typeof options?.isInhibited === 'function' ? options.isInhibited : null;
         this.monitor = global.backend.get_core_idle_monitor();
         this.running = false;
         this.watch = 0;
@@ -45,6 +46,10 @@ export class Screensaver {
         this.configure();
     }
 
+    setInhibitCheck(fn) {
+        this._isInhibited = typeof fn === 'function' ? fn : null;
+    }
+
     configure() {
         this.hide();
         if (this.watch)
@@ -55,14 +60,26 @@ export class Screensaver {
     }
 
     checkIdle() {
+        try {
+            if (this._isInhibited?.())
+                return;
+        } catch (_e) {
+            // ignore inhibit check failure
+        }
         // GNOME SessionManager's idle inhibitor covers video playback and presentations.
         Gio.DBus.session.call('org.gnome.SessionManager', '/org/gnome/SessionManager',
             'org.gnome.SessionManager', 'IsInhibited', new GLib.Variant('(u)', [8]),
             null, Gio.DBusCallFlags.NONE, 1500, null, (bus, result) => {
                 try {
                     const [inhibited] = bus.call_finish(result).deepUnpack();
+                    let extraInhibited = false;
+                    try {
+                        extraInhibited = Boolean(this._isInhibited?.());
+                    } catch (_e) {
+                        extraInhibited = false;
+                    }
                     const ready = shouldStartIdle({
-                        inhibited,
+                        inhibited: Boolean(inhibited) || extraInhibited,
                         watchActive: Boolean(this.watch),
                         idleMs: this.monitor.get_idletime(),
                         isLocked: Main.sessionMode.isLocked,
@@ -303,6 +320,7 @@ export class Screensaver {
         if (this.watch)
             this.monitor.remove_watch(this.watch);
         this.watch = 0;
+        this._isInhibited = null;
         this.settings.disconnect(this.changed);
         Main.layoutManager.disconnect(this.monitors);
     }

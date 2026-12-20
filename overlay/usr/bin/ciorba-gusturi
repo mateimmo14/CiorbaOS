@@ -22,7 +22,7 @@ sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
-VERSION = "0.8.0"
+VERSION = "1.0.0"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 SETTINGS_DESKTOP = "org.gnome.Settings.desktop"
 SETTINGS_FALLBACK = ["gnome-control-center"]
@@ -133,14 +133,81 @@ def add_rows(group, rows):
     return n
 
 
+def schedule_mode_row(settings):
+    """ComboRow for theme-schedule-mode (2-stage Zi / Noapte vs 4-stage)."""
+    if not look.has_key(settings, "theme-schedule-mode"):
+        return None
+    choices = [("day-night", "Zi / Noapte"), ("four-stage", "4 etape (dimineață, prânz, seară, noapte)")]
+    try:
+        rng_type, rng_vals = settings.props.settings_schema.get_key("theme-schedule-mode").get_range().unpack()
+        if rng_type == "enum" and len(rng_vals) >= 2:
+            four = next((v for v in rng_vals if any(tok in v.lower() for tok in ("4", "four", "patru"))), None)
+            day = next((v for v in rng_vals if v != four), None)
+            if day is not None and four is not None:
+                choices = [(day, "Zi / Noapte"), (four, "4 etape (dimineață, prânz, seară, noapte)")]
+    except (TypeError, ValueError, AttributeError):
+        pass
+    return combo_row_enum(settings, "theme-schedule-mode", "Program temă", None, choices)
+
+
+def fractional_scaling_row(mutter):
+    """SwitchRow toggling 'scale-monitor-framebuffer' inside org.gnome.mutter experimental-features."""
+    if not look.has_key(mutter, "experimental-features"):
+        return None
+    feature = "scale-monitor-framebuffer"
+    row = Adw.SwitchRow(
+        title="Scalare fracționară (Wayland)",
+        subtitle="Permite factori de scalare precum 125% sau 150% în Setările de afișare",
+    )
+    guard = [False]
+
+    def from_settings(*_):
+        guard[0] = True
+        try:
+            row.set_active(feature in (mutter.get_strv("experimental-features") or []))
+        finally:
+            guard[0] = False
+
+    def to_settings(_row, _pspec):
+        if guard[0]:
+            return
+        guard[0] = True
+        try:
+            features = list(mutter.get_strv("experimental-features") or [])
+            if row.get_active():
+                if feature not in features:
+                    features.append(feature)
+            else:
+                features = [f for f in features if f != feature]
+            mutter.set_strv("experimental-features", features)
+        finally:
+            guard[0] = False
+
+    from_settings()
+    row.connect("notify::active", to_settings)
+    mutter.connect("changed::experimental-features", from_settings)
+    return row
+
+
 class GusturiWindow(Adw.ApplicationWindow):
     def __init__(self, app, page=None):
         super().__init__(application=app, title="Gusturi", default_width=780, default_height=600)
         self.set_size_request(360, 294)
         self.iface = look.interface_settings()
         self.bors = look.bors_settings()
+        self._bors = self.bors
+        self._dock = look.schema_settings(DOCK_SCHEMA)
         self.background = look.background_settings()
-        self._keep = []  # Gio.Settings objects whose bindings must stay alive
+        self._keep = [s for s in (self._dock,) if s is not None]  # Gio.Settings objects whose bindings must stay alive
+        self._lite_rows = []
+        self._lite_guard = False
+        self._lite_active = (
+            self.bors.get_boolean("lite-mode-enabled")
+            if look.has_key(self.bors, "lite-mode-enabled")
+            else False
+        )
+        if look.has_key(self.bors, "lite-mode-enabled"):
+            self.bors.connect("changed::lite-mode-enabled", self._on_lite_changed)
         self.page_widgets = {}  # id -> (Adw.PreferencesPage, title)
         self.toasts = Adw.ToastOverlay()
         self.set_content(self.toasts)
@@ -259,6 +326,45 @@ class GusturiWindow(Adw.ApplicationWindow):
             page.add(g)
         return page
 
+    def _build_lite_row(self):
+        row = Adw.SwitchRow(
+            title="Mod ușor",
+            subtitle="Oprește animațiile, fundalurile video și widgeturile pentru calculatoare mai vechi sau VM-uri",
+        )
+        row.set_active(self._lite_active)
+        row.connect("notify::active", self._on_lite_toggled)
+        self._lite_rows.append(row)
+        return row
+
+    def _sync_lite_rows(self, active):
+        self._lite_active = active
+        for row in self._lite_rows:
+            if row.get_active() != active:
+                row.set_active(active)
+
+    def _on_lite_toggled(self, row, _pspec):
+        if self._lite_guard:
+            return
+        active = row.get_active()
+        self._lite_guard = True
+        try:
+            if active:
+                look.enable_lite_mode(self.iface, self.bors)
+            else:
+                look.disable_lite_mode(self.iface, self.bors)
+            self._sync_lite_rows(active)
+        finally:
+            self._lite_guard = False
+
+    def _on_lite_changed(self, *_):
+        if self._lite_guard or not look.has_key(self.bors, "lite-mode-enabled"):
+            return
+        self._lite_guard = True
+        try:
+            self._sync_lite_rows(self.bors.get_boolean("lite-mode-enabled"))
+        finally:
+            self._lite_guard = False
+
     def _page_aspect(self):
         if self.iface is None:
             return None
@@ -275,9 +381,16 @@ class GusturiWindow(Adw.ApplicationWindow):
             add_rows(hours, [
                 spin_row(self.bors, look.BORS_DAY_KEY, "Ziua începe la", "Ora locală, de la 0 la 23", 0, 23),
                 spin_row(self.bors, look.BORS_NIGHT_KEY, "Seara începe la", "Ora locală, de la 0 la 23", 0, 23),
+                schedule_mode_row(self.bors),
             ])
             self.bors.bind(look.BORS_AUTO_KEY, hours, "sensitive", Gio.SettingsBindFlags.GET)
             self._keep.append(self.bors)
+        elif look.has_key(self.bors, "theme-schedule-mode"):
+            hours = Adw.PreferencesGroup(title="Zi și noapte")
+            hours.add(schedule_mode_row(self.bors))
+            self._keep.append(self.bors)
+        lite_group = Adw.PreferencesGroup(title="Performanță")
+        lite_group.add(self._build_lite_row())
         preview = look.preview_group("Așa arată dock-ul și Oala în aspectul ales, cu condimentul tău.")
         recipes = Adw.PreferencesGroup(title="Rețete", description="Aplică imediat o combinație. Animațiile dezactivate rămân oprite.")
         for title, subtitle, params in [
@@ -299,7 +412,7 @@ class GusturiWindow(Adw.ApplicationWindow):
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", self.apply_recipe, params)
             recipes.add(row)
-        return self._page(picker_group, recipes, preview, hours)
+        return self._page(picker_group, recipes, preview, hours, lite_group)
 
     def apply_recipe(self, row, params):
         mode, wallpaper, accent, side, speed = params
@@ -376,6 +489,10 @@ class GusturiWindow(Adw.ApplicationWindow):
 
     def _page_animatii(self):
         """Animații: the system switch (GTK apps, GNOME Shell) and the Bors extension's own two knobs."""
+        lite_group = None
+        if self.iface is not None or self.bors is not None:
+            lite_group = Adw.PreferencesGroup(title="Performanță")
+            lite_group.add(self._build_lite_row())
         system = None
         sys_row = switch_row(self.iface, "enable-animations", "Animații",
                              "Ferestrele, meniurile și dock-ul se mișcă lin. Oprit: totul apare pe loc, fără mișcare")
@@ -409,7 +526,7 @@ class GusturiWindow(Adw.ApplicationWindow):
                                    [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")])
             if video is not None:
                 group.add(video)
-        return self._page(system, extra, group, demo)
+        return self._page(lite_group, system, extra, group, demo)
 
     def _speed_row(self):
         """Adw.PreferencesRow with a scale bound to `animation-speed` (marks Încet / Normal / Rapid)."""
@@ -467,7 +584,10 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.demo_anim.play()
 
     def _page_dock(self):
-        dock = look.schema_settings(DOCK_SCHEMA)
+        dock = self._dock
+        layout_group = None
+        if dock is not None or look.has_key(self._bors, "desktop-layout"):
+            layout_group = look.layout_chooser_group(self._bors, self._dock)
         dock_group = None
         if dock is not None:
             dock_group = Adw.PreferencesGroup(title="Dock-ul",
@@ -486,7 +606,8 @@ class GusturiWindow(Adw.ApplicationWindow):
                                          description="Câteva obiceiuri ale ecranului și ale touchpad-ului.")
         touchpad = look.schema_settings("org.gnome.desktop.peripherals.touchpad")
         color = look.schema_settings("org.gnome.settings-daemon.plugins.color")
-        self._keep += [s for s in (touchpad, color) if s is not None]
+        mutter = look.schema_settings("org.gnome.mutter")
+        self._keep += [s for s in (touchpad, color, mutter) if s is not None]
         n = add_rows(bar_group, [
             switch_row(self.iface, "clock-show-weekday", "Ziua săptămânii în ceas", "Apare „Lun”, „Mar”… lângă oră"),
             switch_row(self.iface, "show-battery-percentage", "Procentul bateriei", "Se vede lângă pictograma bateriei, în bara de sus"),
@@ -494,7 +615,22 @@ class GusturiWindow(Adw.ApplicationWindow):
             switch_row(color, "night-light-enabled", "Lumină de noapte", "Culori mai calde seara, mai blânde pentru ochi"),
             switch_row(self.iface, "enable-hot-corners", "Colțul activ", "Mouse-ul în colțul din stânga sus deschide prezentarea ferestrelor"),
         ])
-        return self._page(dock_group, bar_group if n else None)
+        menu_group = Adw.PreferencesGroup(
+            title="Personalizare meniu și bară",
+            description="Alege ce comutatoare și panouri apar în bara de sus și în meniul Ciorba.",
+        )
+        menu_n = add_rows(menu_group, [
+            switch_row(self.bors, "show-cpu-gauge", "Indicator procesor (CPU)", "Arată încărcarea și temperatura în bara de sus"),
+            switch_row(self.bors, "show-clipboard-panel", "Istoric clipboard în bară", "Pictogramă rapidă în bara de sus"),
+            switch_row(self.bors, "clipboard-history-enabled", "Păstrează istoricul clipboard", "Reține textele copiate recent"),
+            switch_row(self.bors, "show-caffeine-menu", "Cofeină în meniu", "Comutator pentru a menține ecranul treaz"),
+            switch_row(self.bors, "show-workspaces-menu", "Mese de lucru în meniu", "Presetări de spații de lucru în meniul Ciorba"),
+            switch_row(self.bors, "show-timer-menu", "Cronometru în meniu", "„La foc mic” în meniul Ciorba"),
+            switch_row(self.bors, "show-screenshot-menu", "Captură de ecran în meniu", "Buton rapid pentru capturi în meniul Ciorba"),
+            switch_row(self.bors, "tiling-presets-enabled", "Aranjare ferestre (tiling)", "Presetări pentru jumătăți, sferturi și treimi de ecran"),
+            fractional_scaling_row(mutter),
+        ])
+        return self._page(layout_group, dock_group, bar_group if n else None, menu_group if menu_n else None)
 
     def _page_obiceiuri(self):
         if self.bors is None:

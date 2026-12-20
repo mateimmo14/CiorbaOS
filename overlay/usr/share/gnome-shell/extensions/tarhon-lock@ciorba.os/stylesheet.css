@@ -12,3 +12,15 @@
 .unlock-dialog-clock-hint {
     color: #fff4de;
 }
+.tarhon-lock-pill {
+    margin-top: 18px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background-color: rgba(43, 24, 16, 0.72);
+    border: 1px solid rgba(255, 244, 222, 0.18);
+    spacing: 10px;
+}
+.tarhon-lock-pill-text {
+    font-size: 11pt;
+    color: #fff4de;
+}

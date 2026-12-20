@@ -36,3 +36,19 @@ export function themeStep(lastPeriod, period, current) {
         writes['gtk-theme'] = look.theme;
     return {period, writes};
 }
+
+export function fourStagePeriod(hour) {
+    const h = ((Math.floor(hour) % 24) + 24) % 24;
+    if (h >= 6 && h <= 10)
+        return 'dimineata';
+    if (h >= 11 && h <= 16)
+        return 'pranz';
+    if (h >= 17 && h <= 20)
+        return 'seara';
+    return 'noapte';
+}
+
+export function schemeForStage(stage) {
+    return stage === 'dimineata' || stage === 'pranz' ? 'default' : 'prefer-dark';
+}
+

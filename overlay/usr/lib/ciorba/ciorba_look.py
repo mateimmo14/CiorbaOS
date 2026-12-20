@@ -10,6 +10,7 @@ ciorbă") behave the same in both. Only stdlib + gi.
   wallpaper helpers, the gsettings lookups (every one returns None / skips when a schema or key is absent);
 * widgets (need Gtk 4 + libadwaita): LookPicker, AccentPicker, WallpaperPicker, more_switches_group, ...
 """
+import json
 import os
 import subprocess
 
@@ -707,4 +708,185 @@ def more_switches_group(bors, title=None, description=None):
     if not added:
         return None
     group._bors = bors  # keep the settings object alive for the bindings
+    return group
+
+
+# --- desktop layouts (3 modes only, matching layout-logic.js) and Mod ușor -------------------------------
+LAYOUT_PRESETS = (
+    ("clasic", "Bors Clasic", "Dock flotant jos, bară de sus completă",
+     {"dock-position": "BOTTOM", "extend-height": False, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 48, "show-apps-at-top": False}),
+    ("traditional", "Masă tradițională", "Bară jos pe toată lățimea ecranului",
+     {"dock-position": "BOTTOM", "extend-height": True, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 40, "show-apps-at-top": True}),
+    ("compact", "Compact", "Dock subțire în stânga, ideal pentru laptopuri mici",
+     {"dock-position": "LEFT", "extend-height": True, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 36, "show-apps-at-top": False}),
+)
+
+LITE_MODE_BORS_KEYS = (
+    "app-grid-animations",
+    "screensaver-enabled",
+    "boiling-animation",
+    "widget-clock",
+    "widget-weather",
+    "widget-recipe",
+    "widget-radio",
+)
+
+
+def apply_layout_preset(layout_id, dock_settings=None, bors=None):
+    """Apply one of the 3 LAYOUT_PRESETS to dash-to-dock settings and bors['desktop-layout'] when available."""
+    preset = next((item for item in LAYOUT_PRESETS if item[0] == layout_id), None)
+    if preset is None:
+        return False
+    wrote = False
+    for key, value in preset[3].items():
+        if not has_key(dock_settings, key):
+            continue
+        if isinstance(value, bool):
+            dock_settings.set_boolean(key, value)
+        elif isinstance(value, int):
+            dock_settings.set_int(key, value)
+        elif isinstance(value, str):
+            dock_settings.set_string(key, value)
+        wrote = True
+    if has_key(bors, "desktop-layout"):
+        bors.set_string("desktop-layout", layout_id)
+        wrote = True
+    return wrote
+
+
+def enable_lite_mode(interface_s, bors):
+    """Snapshot animations/screensaver/widgets into bors['lite-mode-backup'], turn them off, and enable lite mode."""
+    snapshot = {"interface": {}, "bors": {}}
+    if has_key(interface_s, "enable-animations"):
+        snapshot["interface"]["enable-animations"] = interface_s.get_boolean("enable-animations")
+    for key in LITE_MODE_BORS_KEYS:
+        if has_key(bors, key):
+            snapshot["bors"][key] = bors.get_boolean(key)
+
+    already_enabled = has_key(bors, "lite-mode-enabled") and bors.get_boolean("lite-mode-enabled")
+    has_backup = has_key(bors, "lite-mode-backup") and bool((bors.get_string("lite-mode-backup") or "").strip())
+    if has_key(bors, "lite-mode-backup") and not (already_enabled and has_backup):
+        bors.set_string("lite-mode-backup", json.dumps(snapshot))
+
+    if has_key(interface_s, "enable-animations"):
+        interface_s.set_boolean("enable-animations", False)
+    for key in LITE_MODE_BORS_KEYS:
+        if has_key(bors, key):
+            bors.set_boolean(key, False)
+    if has_key(bors, "lite-mode-enabled"):
+        bors.set_boolean("lite-mode-enabled", True)
+
+
+def disable_lite_mode(interface_s, bors):
+    """Restore animations/screensaver/widgets from bors['lite-mode-backup'] safely and disable lite mode."""
+    raw = bors.get_string("lite-mode-backup") if has_key(bors, "lite-mode-backup") else ""
+    restored = None
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict):
+            iface_data = parsed.get("interface") if isinstance(parsed.get("interface"), dict) else {}
+            bors_data = parsed.get("bors") if isinstance(parsed.get("bors"), dict) else {}
+            if iface_data or bors_data:
+                restored = (iface_data, bors_data)
+
+    if restored is not None:
+        iface_data, bors_data = restored
+        for key, value in iface_data.items():
+            if isinstance(value, bool) and has_key(interface_s, key):
+                interface_s.set_boolean(key, value)
+        for key, value in bors_data.items():
+            if isinstance(value, bool) and has_key(bors, key):
+                bors.set_boolean(key, value)
+    else:
+        if has_key(interface_s, "enable-animations"):
+            interface_s.set_boolean("enable-animations", True)
+        for key in ("app-grid-animations", "screensaver-enabled"):
+            if has_key(bors, key):
+                bors.set_boolean(key, True)
+
+    if has_key(bors, "lite-mode-backup"):
+        bors.set_string("lite-mode-backup", "")
+    if has_key(bors, "lite-mode-enabled"):
+        bors.set_boolean("lite-mode-enabled", False)
+
+
+def layout_chooser_group(bors=None, dock=None, title="Aranjarea mesei", description=None):
+    """Adw.PreferencesGroup with 3 selectable rows for Bors Clasic, Masă tradițională, and Compact."""
+    dock_s = dock if dock is not None else schema_settings("org.gnome.shell.extensions.dash-to-dock")
+    group = Adw.PreferencesGroup(
+        title=title,
+        description=description or "Alege cum sunt așezate dock-ul și bara de sus.",
+    )
+    buttons = {}
+    rows = {}
+    guard = [False]
+    first = None
+
+    def infer_current():
+        if has_key(bors, "desktop-layout"):
+            cur = bors.get_string("desktop-layout")
+            if cur in buttons:
+                return cur
+        if dock_s is not None:
+            for lid, _label, _sub, vals in LAYOUT_PRESETS:
+                checks = []
+                for k in ("dock-position", "extend-height", "dash-max-icon-size", "show-apps-at-top"):
+                    if not has_key(dock_s, k):
+                        continue
+                    v = vals[k]
+                    if isinstance(v, bool):
+                        checks.append(dock_s.get_boolean(k) == v)
+                    elif isinstance(v, int):
+                        checks.append(dock_s.get_int(k) == v)
+                    elif isinstance(v, str):
+                        checks.append(dock_s.get_string(k) == v)
+                if checks and all(checks):
+                    return lid
+        return None
+
+    def sync(*_):
+        guard[0] = True
+        try:
+            cur = infer_current()
+            for lid, btn in buttons.items():
+                btn.set_active(lid == cur)
+        finally:
+            guard[0] = False
+
+    def on_toggled(btn, lid):
+        if guard[0] or not btn.get_active():
+            return
+        guard[0] = True
+        try:
+            apply_layout_preset(lid, dock_s, bors)
+        finally:
+            guard[0] = False
+
+    for lid, label, sub, _vals in LAYOUT_PRESETS:
+        btn = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+        if first is None:
+            first = btn
+        else:
+            btn.set_group(first)
+        btn.connect("toggled", on_toggled, lid)
+        row = Adw.ActionRow(title=label, subtitle=sub, activatable_widget=btn)
+        row.add_prefix(btn)
+        group.add(row)
+        buttons[lid] = btn
+        rows[lid] = row
+
+    sync()
+    if has_key(bors, "desktop-layout"):
+        bors.connect("changed::desktop-layout", sync)
+    if dock_s is not None:
+        for k in ("dock-position", "extend-height", "dash-max-icon-size", "show-apps-at-top"):
+            if has_key(dock_s, k):
+                dock_s.connect(f"changed::{k}", sync)
+
+    group.buttons = buttons
+    group.rows = rows
+    group._keep = [s for s in (bors, dock_s) if s is not None]
     return group
