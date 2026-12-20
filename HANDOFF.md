@@ -1,3 +1,7 @@
+## Tarhon desktop
+Now: Building weather, desktop widgets, native search shortcut, lock styling, Radio Ciorba and Ciorba zilei on feature/tarhon-desktop.
+Next: Verify package and settings locally, then push main.
+
 ## Tarhon screensavers
 Now: Silent 1080p Maramureș and Carpathians in ciorba-screensavers on main. GTK, Node, package build and Calamares checks passed.
 Next: Verify live idle playback and signing on the next release.
