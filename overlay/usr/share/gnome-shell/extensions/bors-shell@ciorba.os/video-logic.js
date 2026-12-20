@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 mateimmo14
 export const IDLE_TIMEOUT_MS = 120000;
 export const MANUAL_START_DELAY_MS = 250;
 export const MANUAL_MODAL_RETRY_MS = 100;

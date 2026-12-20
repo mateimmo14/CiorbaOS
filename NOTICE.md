@@ -2,16 +2,21 @@
 
 Required Notice: Copyright (c) 2026 mateimmo14 (https://github.com/mateimmo14/CiorbaOS)
 
-The original code and artwork in this repository (the build scripts, Ciorba Store, Bun venit, the Bors extension,
+The original code and artwork in this repository (the build scripts, Ciorba Store, Bun venit, Gusturi,
 the installer module, the generated icons and art) are licensed under the **PolyForm Strict License 1.0.0**: see
-[LICENSE](LICENSE). In short: you may use and copy it for personal and other non-commercial purposes; you may not
-distribute it or make changes or new works based on it. Read the license itself; this summary is not the license.
+[LICENSE](LICENSE). The GNOME Shell extensions are licensed separately under `GPL-2.0-or-later` (see below).
+In short: for PolyForm-licensed parts, you may use and copy them for personal and other non-commercial purposes; you may not
+distribute them or make changes or new works based on them. Read the license itself; this summary is not the license.
 
 ## What the license does NOT cover
 
 CiorbaOS is built on, and its ISO contains, software by other people. Each part keeps its own license, and nothing in
 our license limits what those licenses allow you to do with *those* parts:
 
+* **Bors GNOME Shell extensions** (`overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/` and
+  `overlay/usr/share/gnome-shell/extensions/tarhon-lock@ciorba.os/`): licensed under the **GNU General Public License
+  v2.0 or later (`GPL-2.0-or-later`)** for compatibility with GNOME Shell. The full license text is included in each
+  extension's `LICENSE` file (and at `/usr/share/common-licenses/GPL-2` on installed systems).
 * **Ubuntu 24.04 and everything installed from its archive** (Linux, GNOME, GTK, libadwaita, Calamares, kitty,
   Plymouth, casper, ...): their own licenses, mostly GPL/LGPL/MIT. Source: <https://archive.ubuntu.com/ubuntu/>
   (source packages) and each package's `/usr/share/doc/<package>/copyright`.
@@ -40,6 +45,7 @@ years after the release.
 
 ## Supplied images
 
-`assets/` holds images supplied by the project owner, including the original logo upload, wallpapers, the
-ciorbafetch photo and the default avatar. They are covered by the license above only to the extent the project
-owner has the rights to them. The current `assets/logo.svg` is part of the project's original artwork.
+`assets/` holds images created by the project owner using AI generation, including the original logo upload
+(`assets/logo-original.jpg`), wallpapers, the ciorbafetch photo and the default avatar (not taken from third parties).
+Depending on jurisdiction, AI-generated works may have limited or no copyright protection. Original human-authored
+artwork such as `assets/logo.svg` and code-drawn graphics are covered by [LICENSE](LICENSE).

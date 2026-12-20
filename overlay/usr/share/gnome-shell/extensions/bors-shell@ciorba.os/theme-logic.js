@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic of the automatic day/night look. No GNOME Shell imports: tests/theme-logic.test.mjs.
 // The values are exactly what Bun venit (ciorba-welcome, LOOKS / _look_toggled) writes for its look picker.

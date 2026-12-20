@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-License-Identifier: PolyForm-Strict-1.0.0 -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- SPDX-FileCopyrightText: 2026 mateimmo14 -->
 <!-- Settings of the Bors Desktop shell extension. Other CiorbaOS apps may use the same key names.
      setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->

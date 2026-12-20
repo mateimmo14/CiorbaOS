@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic of the Ciorba shell look: colour math, the runtime accent stylesheet, the accent toggle/checkbox
 // pictures and the app-grid animation timings. No GNOME Shell imports: tests/shell-look-logic.test.mjs.

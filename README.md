@@ -219,8 +219,10 @@ Package list: `build/packages.list` (installed with `--no-install-recommends`; n
 
 Our own code and artwork: **PolyForm Strict License 1.0.0** (see [LICENSE](LICENSE)). You can read it, run it and copy it
 for personal / non-commercial use; you may not distribute it or make changes or new works based on it. This is
-"source-available", not open source. The software CiorbaOS is built on (Ubuntu, GNOME, Calamares, Yaru, ...) keeps its
-own licenses: see [NOTICE.md](NOTICE.md). The license is also installed with the system in `/usr/share/doc/ciorbaos/`.
+"source-available", not open source. The GNOME Shell extensions (`bors-shell@ciorba.os` and `tarhon-lock@ciorba.os`)
+are licensed separately under **GPL-2.0-or-later** (see [NOTICE.md](NOTICE.md) and each extension's `LICENSE` file).
+The software CiorbaOS is built on (Ubuntu, GNOME, Calamares, Yaru, ...) keeps its own licenses: see [NOTICE.md](NOTICE.md).
+The license is also installed with the system in `/usr/share/doc/ciorbaos/`.
 
 ## Honest notes
 
