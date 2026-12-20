@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-FileCopyrightText: 2026 mateimmo14
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -35,6 +36,7 @@ function condition(code) {
 export class TarhonDesktop {
     constructor(settings) {
         this.settings = settings;
+        this.suppressed = false;
         this.http = new Soup.Session({timeout: 12});
         this.panel = new PanelMenu.Button(0.5, 'Vremea');
         this.panelLabel = new St.Label({text: '☁', y_align: Clutter.ActorAlign.CENTER});
@@ -76,6 +78,11 @@ export class TarhonDesktop {
 
     launch(id) {
         Shell.AppSystem.get_default().lookup_app(id)?.activate();
+    }
+
+    setSuppressed(suppressed) {
+        this.suppressed = Boolean(suppressed);
+        this.updateVisibility();
     }
 
     rebuild() {
@@ -121,7 +128,7 @@ export class TarhonDesktop {
     updateVisibility() {
         const busy = global.workspace_manager.get_active_workspace().list_windows().some(window =>
             window.get_window_type() === Meta.WindowType.NORMAL && window.showing_on_its_workspace());
-        this.widgets.visible = this.widgets.get_n_children() > 0 && !busy && !Main.overview.visible;
+        this.widgets.visible = !this.suppressed && this.widgets.get_n_children() > 0 && !busy && !Main.overview.visible;
     }
 
     setWeather(short, description) {
@@ -132,12 +139,40 @@ export class TarhonDesktop {
             this.weatherWidget.text = description;
     }
 
+    _writeLockStatusWeather(weatherText) {
+        try {
+            const runtimeDir = GLib.get_user_runtime_dir();
+            if (!runtimeDir)
+                return;
+            const dir = GLib.build_filenamev([runtimeDir, 'ciorba']);
+            GLib.mkdir_with_parents(dir, 0o700);
+            const path = GLib.build_filenamev([dir, 'lock-status.json']);
+            let data = {};
+            try {
+                const [ok, bytes] = GLib.file_get_contents(path);
+                if (ok) {
+                    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+                        data = parsed;
+                }
+            } catch (_e) {
+                data = {};
+            }
+            data.weather = typeof weatherText === 'string' ? weatherText : '';
+            GLib.file_set_contents(path, new TextEncoder().encode(JSON.stringify(data)));
+        } catch (_e) {
+            // ignore lock-status write errors
+        }
+    }
+
     updateWeather() {
         const enabled = this.settings.get_boolean('weather-panel');
         this.panel.visible = enabled;
         this.request?.cancel();
-        if (!enabled && !this.settings.get_boolean('widget-weather'))
+        if (!enabled && !this.settings.get_boolean('widget-weather')) {
+            this._writeLockStatusWeather('');
             return;
+        }
         const [city, lat, lon] = cities[this.settings.get_string('weather-city')] ?? cities.bucuresti;
         const url = 'https://api.open-meteo.com/v1/forecast?' +
             'latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,weather_code';
@@ -154,7 +189,9 @@ export class TarhonDesktop {
                 if (message.status_code !== 200 || !Number.isFinite(current?.temperature_2m))
                     throw new Error('Invalid forecast');
                 const temp = Math.round(current.temperature_2m) + ' °C';
-                this.setWeather(temp, city + ' · ' + temp + ' · ' + condition(current.weather_code));
+                const description = city + ' · ' + temp + ' · ' + condition(current.weather_code);
+                this.setWeather(temp, description);
+                this._writeLockStatusWeather(description);
             } catch (_) {
                 if (!request.is_cancelled())
                     this.setWeather('☁', city + ' · Vreme indisponibilă');

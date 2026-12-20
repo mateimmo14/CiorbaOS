@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ro" data-theme="dark" data-ui-lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghid de utilizare CiorbaOS — instalare, drivere, scurtături și depanare</title>
+<meta name="description" content="Ghid complet pentru CiorbaOS: pornire live, dual-boot în siguranță, drivere NVIDIA și Wi-Fi, gaming, scurtături de tastatură, personalizare și depanare.">
+<meta name="theme-color" content="#2B1810" id="meta-theme-color">
+<link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/img/icon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>
+(function(){
+var t='dark';try{var s=localStorage.getItem('ciorbaos-theme');if(s==='light'||s==='dark')t=s;else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}
+document.documentElement.dataset.theme=t;
+var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='light'?'#FFF4DE':'#2B1810');
+var l='ro';try{var sl=localStorage.getItem('ciorbaos-docs-lang');if(sl==='en'||sl==='ro')l=sl}catch(e){}
+document.documentElement.dataset.uiLang=l;
+document.documentElement.lang=l;
+})();
+</script>
+<style>
+:root{
+--tomato:#E2552B;--paprika:#B8321E;--paprika-deep:#9C2615;--btn-primary-bg:#C43A1B;
+--broth:#2B1810;--broth-2:#4A2418;--smantana:#FFF4DE;--smantana-soft:#F6E6C6;
+--parsley:#5B9A3C;--lemon:#F2C14E;--carrot:#F08A24;
+--font-sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--font-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Menlo,Consolas,monospace;
+--radius-ctrl:10px;--radius-card:16px;--max-w:1160px;--edge-w:10px;--top-band:12px;
+color-scheme:dark;
+--bg:#2B1810;--bg-elev:#391E14;--header-bg:rgba(43,24,16,0.95);--card:#4A2418;--card-hover:#562A1C;
+--text:#FFF4DE;--text-muted:#E4CEB0;--accent-text:#FF8A65;--highlight-text:#F2C14E;
+--border:rgba(255,244,222,0.15);--border-strong:rgba(255,244,222,0.30);--shadow:rgba(24,11,6,0.52);--focus-ring:#F2C14E;
+--code-bg:#1F110B;--warn-bg:rgba(226,85,43,0.14);--tip-bg:rgba(91,154,60,0.16);
+--folk-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%232B1810'/%3E%3Crect width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");
+--folk-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='32' viewBox='0 0 18 32'%3E%3Crect width='18' height='32' fill='%232B1810'/%3E%3Crect width='2' height='32' fill='%23E2552B'/%3E%3Crect x='16' width='2' height='32' fill='%23E2552B'/%3E%3Cpath d='M9 10l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M9 12.4L12.6 16 9 19.6 5.4 16z' fill='%23FFF4DE'/%3E%3Cpath d='M9 14.4L10.6 16 9 17.6 7.4 16z' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='0' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='32' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");
+}
+html[data-theme="light"]{
+color-scheme:light;
+--bg:#FFF4DE;--bg-elev:#F8EBD0;--header-bg:rgba(255,244,222,0.95);--card:#F6E6C6;--card-hover:#EFE0BE;
+--text:#2B1810;--text-muted:#5C3323;--accent-text:#B8321E;--highlight-text:#964B08;
+--border:rgba(74,36,24,0.16);--border-strong:rgba(74,36,24,0.34);--shadow:rgba(74,36,24,0.16);--focus-ring:#B8321E;
+--code-bg:#EFE0BE;--warn-bg:rgba(184,50,30,0.10);--tip-bg:rgba(91,154,60,0.14);
+--folk-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='18' viewBox='0 0 32 18'%3E%3Crect width='32' height='18' fill='%23F3E2BF'/%3E%3Crect width='32' height='2' fill='%23E2552B'/%3E%3Crect y='16' width='32' height='2' fill='%23E2552B'/%3E%3Cpath d='M16 3l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M16 5.4L19.6 9 16 12.6 12.4 9z' fill='%23FFF4DE'/%3E%3Cpath d='M16 7.4L17.6 9 16 10.6 14.4 9z' fill='%235B9A3C'/%3E%3Ccircle cx='0' cy='9' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='32' cy='9' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");
+--folk-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='32' viewBox='0 0 18 32'%3E%3Crect width='18' height='32' fill='%23F3E2BF'/%3E%3Crect width='2' height='32' fill='%23E2552B'/%3E%3Crect x='16' width='2' height='32' fill='%23E2552B'/%3E%3Cpath d='M9 10l6 6-6 6-6-6z' fill='%23E2552B'/%3E%3Cpath d='M9 12.4L12.6 16 9 19.6 5.4 16z' fill='%23FFF4DE'/%3E%3Cpath d='M9 14.4L10.6 16 9 17.6 7.4 16z' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='0' r='1.4' fill='%235B9A3C'/%3E%3Ccircle cx='9' cy='32' r='1.4' fill='%235B9A3C'/%3E%3C/svg%3E");
+}
+html[data-ui-lang="ro"] [data-lang="en"],
+html[data-ui-lang="en"] [data-lang="ro"]{display:none !important}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;padding-inline:var(--edge-w);font-family:var(--font-sans);font-size:1rem;line-height:1.62;background-color:var(--bg);color:var(--text);overflow-x:hidden;transition:background-color 150ms ease,color 150ms ease}
+a{color:var(--accent-text);text-decoration-thickness:1.5px;text-underline-offset:3px}
+a:hover{color:var(--highlight-text)}
+:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.skip-link{position:fixed;top:18px;left:22px;z-index:100;padding:10px 16px;border-radius:var(--radius-ctrl);background:var(--btn-primary-bg);color:var(--smantana);font-weight:700;text-decoration:none;transform:translateY(-180%);transition:transform 150ms ease}
+.skip-link:focus{transform:translateY(0)}
+.folk-edge{position:fixed;top:0;bottom:0;width:var(--edge-w);background-image:var(--folk-v);background-repeat:repeat-y;background-size:100% auto;pointer-events:none;z-index:45}
+.folk-edge-left{left:0;border-right:1px solid var(--border)}
+.folk-edge-right{right:0;border-left:1px solid var(--border)}
+.folk-top-bar{position:sticky;top:0;z-index:44;width:100%;height:var(--top-band);background-image:var(--folk-h);background-repeat:repeat-x;background-size:auto 100%;background-position:center;border-bottom:1px solid var(--border)}
+.folk-divider{width:100%;height:16px;background-image:var(--folk-h);background-repeat:repeat-x;background-size:auto 100%;background-position:center;opacity:0.95}
+.folk-bottom-bar{width:100%;height:var(--top-band);background-image:var(--folk-h);background-repeat:repeat-x;background-size:auto 100%;background-position:center;border-top:1px solid var(--border)}
+.container{width:100%;max-width:var(--max-w);margin:0 auto;padding-inline:12px}
+.site-header{position:sticky;top:var(--top-band);z-index:40;background-color:var(--header-bg);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:58px;padding-block:7px}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;white-space:nowrap;flex-shrink:0}
+.brand:hover{color:var(--accent-text)}
+.brand img{width:26px;height:26px;flex-shrink:0}
+.site-nav{display:none;align-items:center;gap:4px}
+.site-nav a{color:var(--text-muted);text-decoration:none;font-weight:600;font-size:0.92rem;padding:7px 11px;border-radius:var(--radius-ctrl);white-space:nowrap;transition:background-color 150ms ease,color 150ms ease}
+.site-nav a:hover,.site-nav a[aria-current="page"]{background-color:var(--card);color:var(--text)}
+.header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.ctrl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:38px;padding:7px 10px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--card);color:var(--text);font-family:inherit;font-size:0.83rem;font-weight:700;line-height:1.1;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background-color 150ms ease,border-color 150ms ease}
+.ctrl-btn:hover{background-color:var(--card-hover);border-color:var(--tomato);color:var(--text)}
+.ctrl-btn svg{width:16px;height:16px;flex-shrink:0}
+.theme-label{display:none}
+.gov-header-btn{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:5px 7px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background-color:var(--card);flex-shrink:0;transition:background-color 150ms ease,border-color 150ms ease}
+.gov-header-btn:hover{background-color:var(--card-hover);border-color:var(--tomato)}
+.gov-header-btn img{width:22px;height:25px;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:var(--radius-ctrl);border:1px solid transparent;font-family:inherit;font-size:0.93rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease}
+.btn-primary{background-color:var(--btn-primary-bg);border-color:var(--tomato);color:var(--smantana)}
+.btn-primary:hover{background-color:var(--paprika);color:var(--smantana)}
+.btn-secondary{background-color:var(--bg-elev);border-color:var(--border-strong);color:var(--text)}
+.btn-secondary:hover{background-color:var(--card-hover);border-color:var(--tomato);color:var(--text)}
+.docs-hero{padding-block:28px 20px}
+.docs-hero-box{background-color:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);padding:22px 20px;box-shadow:0 10px 26px -18px var(--shadow)}
+.docs-kicker{margin:0 0 6px;font-size:0.84rem;font-weight:700;color:var(--highlight-text);text-transform:uppercase;letter-spacing:0.04em}
+.docs-hero-box h1{margin:0 0 10px;font-size:clamp(1.75rem,3.6vw,2.45rem);font-weight:800;line-height:1.15;letter-spacing:-0.02em}
+.docs-hero-box p{margin:0 0 16px;color:var(--text-muted);max-width:68ch}
+.docs-hero-actions{display:flex;flex-wrap:wrap;gap:10px}
+.docs-layout{display:grid;grid-template-columns:1fr;gap:22px;padding-bottom:44px;align-items:start}
+.toc-card{background-color:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px}
+.toc-title{margin:0 0 10px;font-size:0.86rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--highlight-text)}
+.toc-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.toc-list a{display:block;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background-color:var(--card);color:var(--text);font-size:0.87rem;font-weight:600;text-decoration:none;transition:background-color 150ms ease,border-color 150ms ease}
+.toc-list a:hover{border-color:var(--tomato);background-color:var(--card-hover)}
+.docs-content{display:flex;flex-direction:column;gap:18px;min-width:0}
+.doc-section{background-color:var(--card);border:1px solid var(--border);border-radius:var(--radius-card);padding:20px;scroll-margin-top:86px;box-shadow:0 10px 26px -18px var(--shadow)}
+.doc-section h2{margin:0 0 10px;font-size:clamp(1.3rem,2.4vw,1.65rem);font-weight:800;line-height:1.2;letter-spacing:-0.02em;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.doc-section h3{margin:18px 0 8px;font-size:1.08rem;font-weight:800;color:var(--text)}
+.doc-section p{margin:0 0 10px;color:var(--text-muted)}
+.doc-section p:last-child{margin-bottom:0}
+.doc-section ul,.doc-section ol{margin:0 0 12px;padding-left:20px;color:var(--text-muted)}
+.doc-section li{margin-bottom:6px}
+.doc-section strong{color:var(--text)}
+code,kbd{font-family:var(--font-mono);font-size:0.88em;padding:2px 6px;border-radius:6px;background-color:var(--code-bg);border:1px solid var(--border-strong);color:var(--text)}
+pre{margin:10px 0 14px;padding:12px 14px;border-radius:var(--radius-ctrl);background-color:var(--code-bg);border:1px solid var(--border);overflow-x:auto;font-family:var(--font-mono);font-size:0.87rem;line-height:1.5;color:var(--text)}
+.callout{margin:12px 0;padding:12px 14px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);border-left:4px solid var(--tomato);background-color:var(--warn-bg);font-size:0.95rem}
+.callout.is-tip{border-left-color:var(--parsley);background-color:var(--tip-bg)}
+.callout strong{display:block;margin-bottom:4px;color:var(--text)}
+.table-wrap{overflow-x:auto;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:0.93rem}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-weight:800;color:var(--text);background-color:var(--bg-elev)}
+td{color:var(--text-muted)}
+td strong{color:var(--text)}
+.faq-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+details.faq-item{background-color:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius-ctrl);padding:12px 14px}
+details.faq-item summary{cursor:pointer;font-weight:700;color:var(--text);list-style-position:outside}
+details.faq-item[open] summary{margin-bottom:8px;color:var(--highlight-text)}
+details.faq-item p{margin:0;color:var(--text-muted);font-size:0.94rem}
+.site-footer{padding-block:28px 34px;background-color:var(--bg-elev)}
+.footer-grid{display:flex;flex-direction:column;gap:14px}
+.footer-top{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.gov-badge{display:inline-flex;align-items:center;gap:11px;padding:10px 14px;border-radius:12px;background-color:var(--card);border:1px solid var(--border-strong);color:var(--text);text-decoration:none;font-size:0.92rem}
+.gov-badge:hover{border-color:var(--tomato);background-color:var(--card-hover);color:var(--text)}
+.gov-badge img{width:32px;height:36px;flex-shrink:0;display:block}
+.footer-links{display:flex;flex-wrap:wrap;gap:10px 20px;font-weight:700}
+.footer-links a{color:var(--accent-text);text-decoration:none}
+.footer-links a:hover{text-decoration:underline}
+.footer-legal{font-size:0.9rem;color:var(--text-muted)}
+.footer-legal p{margin:0 0 4px}
+@media (min-width:580px){.container{padding-inline:20px}.theme-label{display:inline}.docs-hero-box{padding:28px 26px}.doc-section{padding:24px}}
+@media (min-width:640px){:root{--edge-w:18px;--top-band:16px}.footer-top{flex-direction:row;align-items:center;justify-content:space-between}}
+@media (min-width:900px){.docs-layout{grid-template-columns:250px minmax(0,1fr);gap:24px}.toc-card{position:sticky;top:92px}.toc-list{flex-direction:column}}
+@media (min-width:960px){.site-nav{display:flex}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="folk-edge folk-edge-left" role="presentation" aria-hidden="true"></div>
+<div class="folk-edge folk-edge-right" role="presentation" aria-hidden="true"></div>
+<div class="folk-top-bar" role="presentation" aria-hidden="true"></div>
+<a class="skip-link" href="#continut">
+<span data-lang="ro">Sari la conținut</span>
+<span data-lang="en">Skip to content</span>
+</a>
+<header class="site-header">
+<div class="container header-inner">
+<a class="brand" href="index.html">
+<img src="img/logo.svg" width="26" height="26" alt="">
+<span>CiorbaOS</span>
+</a>
+<nav class="site-nav" aria-label="Navigare principală">
+<a href="index.html"><span data-lang="ro">Acasă</span><span data-lang="en">Home</span></a>
+<a href="preview.html"><span data-lang="ro">Încearcă în browser</span><span data-lang="en">Try in browser</span></a>
+<a href="docs.html" aria-current="page"><span data-lang="ro">Ghid de utilizare</span><span data-lang="en">User Guide</span></a>
+<a href="index.html#descarca"><span data-lang="ro">Descarcă</span><span data-lang="en">Download</span></a>
+</nav>
+<div class="header-actions">
+<button id="lang-toggle" class="ctrl-btn" type="button" aria-label="Comută limba între română și engleză">
+<span id="lang-toggle-text">EN</span>
+</button>
+<button id="theme-toggle" class="ctrl-btn" type="button" aria-pressed="false" aria-label="Comută aspectul culorilor">
+<svg id="theme-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+<span class="theme-label" id="theme-label">Smântână</span>
+</button>
+<a class="gov-header-btn" href="https://gov.ciorba.me" aria-label="Guvernul Ciorbei — gov.ciorba.me" title="Guvernul Ciorbei">
+<img src="img/stema.svg" width="22" height="25" alt="Stema Guvernului Ciorbei">
+</a>
+</div>
+</div>
+</header>
+
+<main id="continut">
+<section class="docs-hero">
+<div class="container">
+<div class="docs-hero-box">
+<p class="docs-kicker">
+<span data-lang="ro">Documentație CiorbaOS · Bors Desktop</span>
+<span data-lang="en">CiorbaOS Documentation · Bors Desktop</span>
+</p>
+<h1>
+<span data-lang="ro">Ghid de utilizare CiorbaOS</span>
+<span data-lang="en">CiorbaOS User Guide</span>
+</h1>
+<p data-lang="ro">Tot ce ai nevoie ca să încerci sesiunea live, să instalezi în siguranță lângă Windows sau alt sistem, să pui driverele video și Wi-Fi, să joci și să personalizezi Bors Desktop fără bătăi de cap.</p>
+<p data-lang="en">Everything you need to test the live session, dual-boot safely alongside Windows, install NVIDIA and Wi-Fi drivers, set up gaming, learn shortcuts, customize Bors Desktop, and troubleshoot issues.</p>
+<div class="docs-hero-actions">
+<a class="btn btn-primary" href="preview.html">
+<span data-lang="ro">Încearcă Bors Desktop în browser</span>
+<span data-lang="en">Try Bors Desktop in browser</span>
+</a>
+<a class="btn btn-secondary" href="index.html#descarca">
+<span data-lang="ro">Descarcă imaginea ISO</span>
+<span data-lang="en">Download ISO image</span>
+</a>
+<a class="btn btn-secondary" href="index.html">
+<span data-lang="ro">Înapoi la pagina principală</span>
+<span data-lang="en">Back to home page</span>
+</a>
+</div>
+</div>
+</div>
+</section>
+
+<div class="container">
+<div class="docs-layout">
+<aside class="toc-card" aria-label="Cuprins">
+<p class="toc-title">
+<span data-lang="ro">Cuprins</span>
+<span data-lang="en">Contents</span>
+</p>
+<ul class="toc-list">
+<li><a href="#inceput"><span data-lang="ro">1. Început & Dual-Boot</span><span data-lang="en">1. Getting Started & Dual-Boot</span></a></li>
+<li><a href="#drivere"><span data-lang="ro">2. Drivere (NVIDIA, Wi-Fi)</span><span data-lang="en">2. Drivers (NVIDIA, Wi-Fi)</span></a></li>
+<li><a href="#gaming"><span data-lang="ro">3. Gaming & Emulatoare</span><span data-lang="en">3. Gaming & Emulators</span></a></li>
+<li><a href="#scurtaturi"><span data-lang="ro">4. Scurtături de tastatură</span><span data-lang="en">4. Keyboard Shortcuts</span></a></li>
+<li><a href="#personalizare"><span data-lang="ro">5. Personalizare & .ciorba</span><span data-lang="en">5. Customizing & .ciorba</span></a></li>
+<li><a href="#depanare"><span data-lang="ro">6. Depanare & Jurnale</span><span data-lang="en">6. Troubleshooting & Logs</span></a></li>
+<li><a href="#faq"><span data-lang="ro">7. Întrebări frecvente (FAQ)</span><span data-lang="en">7. Frequently Asked Questions</span></a></li>
+</ul>
+</aside>
+
+<div class="docs-content">
+
+<section id="inceput" class="doc-section">
+<h2>
+<span data-lang="ro">1. Început rapid și dual-boot în siguranță</span>
+<span data-lang="en">1. Getting started &amp; dual-booting safely</span>
+</h2>
+<div data-lang="ro">
+<p>CiorbaOS se bazează pe Ubuntu 24.04 LTS și folosește sesiunea personalizată <strong>Bors Desktop</strong>. Poți testa tot sistemul direct de pe stick USB sau într-o mașină virtuală înainte să schimbi ceva pe disc.</p>
+<ul>
+<li><strong>Cerințe minime:</strong> procesor pe 64 de biți (<code>amd64</code> sau <code>arm64</code> UEFI), minimum <strong>4 GB RAM</strong> și <strong>10 GB spațiu liber</strong> pe disc (recomandat 25+ GB pentru aplicații și jocuri).</li>
+<li><strong>Scrierea stickului USB:</strong> folosește Ventoy, Rufus (în mod GPT / UEFI pentru calculatoare moderne) sau <code>balenaEtcher</code>. Verifică fișierul <code>.sha256</code> după descărcare.</li>
+<li><strong>Sesiunea live:</strong> la pornire, alege „Încearcă sau instalează CiorbaOS”. În fereastra <strong>Bun venit</strong> poți testa Wi-Fi, sunetul și placa video cu „Continuă să o încerc” sau poți porni instalatorul Calamares cu „Instalează CiorbaOS”.</li>
+</ul>
+<h3>Sfaturi pentru dual-boot în siguranță (lângă Windows)</h3>
+<ol>
+<li><strong>Fă o copie de rezervă</strong> pentru fișierele importante pe un disc extern sau în cloud înainte de partiționare.</li>
+<li><strong>Dezactivează Fast Startup</strong> în Windows (și BitLocker, sau salvează cheia de recuperare BitLocker) ca partițiile Windows să nu rămână blocate.</li>
+<li><strong>Micșorează partiția Windows din Windows Disk Management</strong> cu cel puțin 30–50 GB nealocați, apoi în Calamares alege <em>Instalează alături</em> sau <em>Partiționare manuală</em>.</li>
+<li><strong>Reutilizează partiția EFI existentă (ESP):</strong> la partiționare manuală pe UEFI, montează partiția FAT32 existentă la <code>/boot/efi</code> <strong>fără să o formatezi</strong>, ca să nu ștergi bootloaderul Windows.</li>
+</ol>
+<div class="callout">
+<strong>Atenție înainte de instalare pe hardware real</strong>
+Versiunile 0.x sunt testate automat în mașini virtuale QEMU (BIOS, UEFI, Secure Boot și arm64 UEFI), însă nu fiecare laptop sau placă de bază reală a fost testat. Încearcă mai întâi sesiunea live și păstrează stickul USB la îndemână.
+</div>
+</div>
+<div data-lang="en">
+<p>CiorbaOS is built on Ubuntu 24.04 LTS with the custom <strong>Bors Desktop</strong> session. You can test the full system from a USB drive or virtual machine before touching your internal disk.</p>
+<ul>
+<li><strong>Minimum requirements:</strong> 64-bit CPU (<code>amd64</code> or UEFI <code>arm64</code>), at least <strong>4 GB RAM</strong> and <strong>10 GB free disk space</strong> (25+ GB recommended for apps and games).</li>
+<li><strong>Creating the USB stick:</strong> use Ventoy, Rufus (GPT/UEFI mode for modern PCs), or balenaEtcher. Verify the downloaded <code>.sha256</code> file when possible.</li>
+<li><strong>Live session:</strong> select “Try or install CiorbaOS” at boot. In <strong>Bun venit</strong>, verify Wi-Fi, audio, and display first, or launch the Calamares installer right away.</li>
+</ul>
+<h3>Dual-booting safely alongside Windows</h3>
+<ol>
+<li><strong>Back up important files</strong> to an external drive before resizing any partitions.</li>
+<li><strong>Disable Windows Fast Startup</strong> and suspend BitLocker (or keep your BitLocker recovery key handy) so Windows volumes are cleanly unmounted.</li>
+<li><strong>Shrink the Windows partition from Windows Disk Management</strong> to leave 30–50 GB of unallocated space, then choose <em>Install alongside</em> or <em>Manual partitioning</em> in Calamares.</li>
+<li><strong>Keep the existing EFI System Partition (ESP):</strong> when partitioning manually on UEFI, mount the existing FAT32 EFI partition at <code>/boot/efi</code> <strong>without formatting it</strong> so Windows Boot Manager stays intact.</li>
+</ol>
+<div class="callout">
+<strong>Important note on 0.x builds</strong>
+Every ISO is automatically boot-tested in QEMU (BIOS, UEFI, Secure Boot, and arm64 UEFI), but real-world hardware varies. Test the live session first and keep your USB installer nearby.
+</div>
+</div>
+</section>
+
+<section id="drivere" class="doc-section">
+<h2>
+<span data-lang="ro">2. Drivere NVIDIA și Wi-Fi (<code>Drivere</code>)</span>
+<span data-lang="en">2. NVIDIA &amp; Wi-Fi drivers (<code>Drivere</code>)</span>
+</h2>
+<div data-lang="ro">
+<p>CiorbaOS include nuclee și firmware Ubuntu 24.04 pentru majoritatea adaptoarelor Intel, AMD și Ethernet/Wi-Fi. Pentru plăcile video <strong>NVIDIA</strong> și anumite cipuri Wi-Fi (de exemplu Broadcom sau unele modele Realtek), ai nevoie de drivere proprietare.</p>
+<ul>
+<li><strong>La instalare:</strong> în ecranul de opțiuni suplimentare din Calamares, bifează <strong>Drivere proprietare (NVIDIA, Wi-Fi)</strong>. Necesită conexiune la internet în timpul instalării.</li>
+<li><strong>După instalare:</strong> deschide aplicația <strong>Drivere</strong> (redenumită din <em>Additional Drivers</em> — o găsești și din căutarea <code>Super+K</code> sau din <strong>Bun venit</strong>). Selectează driverul recomandat (<code>nvidia-driver-...</code> sau pachetul Wi-Fi) și aplică modificările, apoi repornește.</li>
+<li><strong>Dacă nu ai Wi-Fi imediat după instalare:</strong> conectează telefonul prin cablu USB cu „Partajare internet prin USB” (USB Tethering) sau folosește un cablu Ethernet ca să descarci pachetul lipsă din <strong>Drivere</strong>.</li>
+</ul>
+<div class="callout is-tip">
+<strong>Instalare offline?</strong>
+Dacă ai bifat driverele proprietare în Calamares fără internet, aplicația <strong>Bun venit</strong> va afișa un banner cu buton direct către <strong>Drivere</strong> imediat ce te conectezi la rețea.
+</div>
+</div>
+<div data-lang="en">
+<p>CiorbaOS ships Ubuntu 24.04 kernels and standard firmware for most Intel, AMD, and wired/wireless chips. Dedicated <strong>NVIDIA GPUs</strong> and certain wireless adapters (such as Broadcom or newer Realtek chipsets) require proprietary drivers.</p>
+<ul>
+<li><strong>During installation:</strong> check <strong>Drivere proprietare (NVIDIA, Wi-Fi)</strong> in Calamares if you have an active internet connection.</li>
+<li><strong>After installation:</strong> open <strong>Drivere</strong> (the renamed <em>Additional Drivers</em> utility, searchable via <code>Super+K</code> or linked in <strong>Bun venit</strong>), pick the recommended tested driver, apply changes, and reboot.</li>
+<li><strong>No Wi-Fi yet?</strong> Connect via Ethernet or plug in your phone with USB Tethering to install the wireless driver through <strong>Drivere</strong>.</li>
+</ul>
+<div class="callout is-tip">
+<strong>Installed offline?</strong>
+If proprietary drivers could not be downloaded during an offline install, <strong>Bun venit</strong> reminds you with a direct button to open <strong>Drivere</strong> once you are online.
+</div>
+</div>
+</section>
+
+<section id="gaming" class="doc-section">
+<h2>
+<span data-lang="ro">3. Gaming: Steam, Wine, RetroArch și mGBA</span>
+<span data-lang="en">3. Gaming: Steam, Wine, RetroArch &amp; mGBA</span>
+</h2>
+<div data-lang="ro">
+<p>Poți transforma CiorbaOS într-un sistem de jocuri fie din instalator (pachetul <strong>Ciorbă de gamer</strong>), fie ulterior din <strong>Ciorba Store → Pachete gata făcute</strong> sau colecția <strong>Gaming pe Linux</strong>.</p>
+<ul>
+<li><strong>RetroArch, Nestopia &amp; mGBA:</strong> incluse în pachetul <em>Ciorbă de gamer</em> împreună cu <code>supertuxkart</code> și jocuri clasice. Ideal pentru console retro pe ambele arhitecturi (<code>amd64</code> și <code>arm64</code>).</li>
+<li><strong>Steam (<code>amd64</code>):</strong> disponibil în pachetul de gaming pe PC-uri x86-64 și în Ciorba Store (Flathub). Activează <strong>Steam Play / Proton</strong> din <em>Steam → Settings → Compatibility</em> pentru jocuri de Windows.</li>
+<li><strong>Wine, Lutris &amp; Bottles:</strong> Wine este disponibil pe ambele arhitecturi (<code>amd64</code> include și suport Wine 32-bit). Pentru jocuri și lansatoare Windows (Battle.net, Epic, GOG), instalează <strong>Lutris</strong> sau <strong>Bottles</strong> din Ciorba Store.</li>
+<li><strong>Notă pentru <code>arm64</code>:</strong> Wine pe ARM64 nu poate rula singur binare x86 fără traducere suplimentară; Steam nativ x86-64 este doar pentru <code>amd64</code>.</li>
+</ul>
+</div>
+<div data-lang="en">
+<p>You can set up gaming either during installation (the <strong>Ciorbă de gamer</strong> preset) or afterwards in <strong>Ciorba Store → Pachete gata făcute</strong> and the <strong>Gaming pe Linux</strong> collection.</p>
+<ul>
+<li><strong>RetroArch, Nestopia &amp; mGBA:</strong> included in the <em>Ciorbă de gamer</em> bundle alongside SuperTuxKart and classic desktop games on both <code>amd64</code> and <code>arm64</code>.</li>
+<li><strong>Steam (<code>amd64</code>):</strong> included in the x86-64 gaming preset and available on Flathub in Ciorba Store. Enable <strong>Steam Play / Proton</strong> under <em>Steam → Settings → Compatibility</em> to run Windows titles.</li>
+<li><strong>Wine, Lutris &amp; Bottles:</strong> Wine ships on both architectures (with 32-bit Wine on x86-64). For third-party Windows game launchers, install <strong>Lutris</strong> or <strong>Bottles</strong> from Ciorba Store.</li>
+<li><strong><code>arm64</code> note:</strong> native Steam is <code>amd64</code>-only, and ARM Wine alone cannot execute x86 Windows binaries.</li>
+</ul>
+</div>
+</section>
+
+<section id="scurtaturi" class="doc-section">
+<h2>
+<span data-lang="ro">4. Scurtături de tastatură și aranjarea ferestrelor</span>
+<span data-lang="en">4. Keyboard shortcuts &amp; window tiling</span>
+</h2>
+<div data-lang="ro">
+<p>Apasă oricând <kbd>Super</kbd>+<kbd>/</kbd> pentru a deschide <strong>Cartea de bucate</strong>, care conține toate scurtăturile și dicționarul complet de nume de aplicații.</p>
+</div>
+<div data-lang="en">
+<p>Press <kbd>Super</kbd>+<kbd>/</kbd> anytime to open <strong>Cartea de bucate</strong> (the built-in cheatsheet and CiorbaOS app-name dictionary).</p>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th><span data-lang="ro">Combinație</span><span data-lang="en">Shortcut</span></th>
+<th><span data-lang="ro">Acțiune</span><span data-lang="en">Action</span></th>
+<th><span data-lang="ro">Descriere</span><span data-lang="en">Details</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>Super</kbd>+<kbd>K</kbd></td>
+<td><strong><span data-lang="ro">Căutare rapidă + convertor</span><span data-lang="en">Quick search &amp; converter</span></strong></td>
+<td><span data-lang="ro">Caută aplicații, setări și convertește instant monede (RON/EUR/USD), temperaturi sau unități de bucătărie.</span><span data-lang="en">Search apps, settings, and convert currencies, temperatures, or kitchen units inline.</span></td>
+</tr>
+<tr>
+<td><kbd>Super</kbd>+<kbd>V</kbd></td>
+<td><strong><span data-lang="ro">Tava (istoric clipboard)</span><span data-lang="en">Tava (clipboard history)</span></strong></td>
+<td><span data-lang="ro">Deschide istoricul de elemente copiate din bara de sus pentru lipire rapidă.</span><span data-lang="en">Opens recent clipboard entries from the top bar for quick reuse.</span></td>
+</tr>
+<tr>
+<td><kbd>Super</kbd>+<kbd>/</kbd></td>
+<td><strong>Cartea de bucate</strong></td>
+<td><span data-lang="ro">Manualul interactiv de scurtături și traducerea numelor (<em>Oala → Terminal</em>, <em>Cămara → Fișiere</em> etc.).</span><span data-lang="en">Searchable shortcuts guide and app-name glossary.</span></td>
+</tr>
+<tr>
+<td><kbd>Super</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td>
+<td><strong><span data-lang="ro">Împărțire ecran (tiling)</span><span data-lang="en">Window tiling</span></strong></td>
+<td><span data-lang="ro">Ancorează fereastra activă pe jumătatea stângă sau dreaptă a ecranului (<kbd>Super</kbd>+<kbd>↑</kbd> maximizează).</span><span data-lang="en">Snap the focused window to the left or right half (<kbd>Super</kbd>+<kbd>↑</kbd> maximizes).</span></td>
+</tr>
+<tr>
+<td><kbd>Print</kbd></td>
+<td><strong>Poză la oală</strong></td>
+<td><span data-lang="ro">Deschide captura de ecran (zonă, fereastră, ecran întreg sau înregistrare video). Disponibil și din meniul Bors.</span><span data-lang="en">Captures an area, window, full screen, or video recording. Also in the Bors menu.</span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td>
+<td><strong><span data-lang="ro">Mese de lucru (spații)</span><span data-lang="en">Workspaces</span></strong></td>
+<td><span data-lang="ro">Mută între spațiile de lucru; din meniul Bors poți lansa preseturi pentru Programare, Birou sau Lectură.</span><span data-lang="en">Switch workspaces; the Bors menu also offers workspace presets for Coding, Office, and Reading.</span></td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></td>
+<td><strong>Oala (Terminal)</strong></td>
+<td><span data-lang="ro">Deschide terminalul Kitty configurat cu tema și accentul tău curent.</span><span data-lang="en">Launches Oala (Kitty terminal) themed to match your current look and spice accent.</span></td>
+</tr>
+<tr>
+<td><kbd>Super</kbd>+<kbd>L</kbd></td>
+<td><strong><span data-lang="ro">Blocare ecran</span><span data-lang="en">Lock screen</span></strong></td>
+<td><span data-lang="ro">Blochează ecranul cu ceasul Tarhon și informațiile de stare.</span><span data-lang="en">Locks the session with Tarhon clock styling and status pills.</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="personalizare" class="doc-section">
+<h2>
+<span data-lang="ro">5. Personalizare: fundaluri, rețete, economizoare și profiluri <code>.ciorba</code></span>
+<span data-lang="en">5. Customizing: wallpapers, recipes, screensavers &amp; <code>.ciorba</code> profiles</span>
+</h2>
+<div data-lang="ro">
+<p>Aproape toată personalizarea trăiește în aplicația <strong>Gusturi</strong> (din dock sau meniul Bors) și se aplică imediat fără repornire:</p>
+<ul>
+<li><strong>Aspect &amp; program zi-noapte:</strong> alege între <em>Ciorbă caldă</em> (întunecat), <em>Smântână</em> (luminos) sau <em>Automat</em> (program în 4 etape după oră, inclusiv tranziție automată pentru Oala și widgeturi).</li>
+<li><strong>Condimentul tău &amp; fundaluri:</strong> alege dintre cele 4 condimente (<em>Roșie</em>, <em>Pătrunjel</em>, <em>Lămâie</em>, <em>Sfeclă</em>) sau orice <strong>cod hex personalizat</strong> (cu calcul automat de contrast WCAG). Fiecare condiment are și o pereche de fundaluri zi/noapte aplicabilă cu un clic („Pune și fundalul”), pe lângă peisajele de sezon din <em>Fundal</em>.</li>
+<li><strong>Rețete rapide:</strong> în <em>Gusturi → Aspect → Rețete</em> poți aplica instant combinații gata făcute (<em>La munte</em>, <em>La iarbă verde</em>, <em>Cu piper</em>, <em>Lămâie de vară</em>, <em>Smântână cu verdeață</em>, <em>Seară cu sfeclă</em>).</li>
+<li><strong>Aranjarea mesei (3 moduri) &amp; Mod ușor:</strong> comută între <em>Bors Clasic</em> (dock flotant jos), <em>Masă tradițională</em> (bară completă jos) și <em>Compact</em> (dock subțire la stânga). Activează <strong>Mod ușor</strong> pe calculatoare mai vechi sau în VM pentru a opri animațiile, fundalurile video și widgeturile grele.</li>
+<li><strong>Economizoare de ecran Tarhon:</strong> după 2 minute de inactivitate (sau manual din meniul Bors → <em>Pornește economizorul de ecran</em>), rulează silențios în 1080p <strong>Ciorbă în Maramureș</strong> sau <strong>Carpații la apus</strong> (pachetul <code>ciorba-screensavers</code>).</li>
+<li><strong>Pachet la pachet (<code>.ciorba</code>):</strong> din <em>Gusturi</em> poți exporta toate preferințele tale (aspect, accent, layout, dock, fonturi, obiceiuri) într-un fișier <code>.ciorba</code> (JSON) și îl poți importa pe alt calculator CiorbaOS.</li>
+</ul>
+</div>
+<div data-lang="en">
+<p>Nearly all desktop customization lives in the <strong>Gusturi</strong> app and applies immediately without logging out:</p>
+<ul>
+<li><strong>Look &amp; 4-stage schedule:</strong> switch between <em>Ciorbă caldă</em> (dark), <em>Smântână</em> (light), or <em>Automat</em> (time-based schedule that also updates Oala and desktop widgets).</li>
+<li><strong>Spice accents &amp; wallpapers:</strong> choose one of 4 presets (<em>Roșie</em>, <em>Pătrunjel</em>, <em>Lămâie</em>, <em>Sfeclă</em>) or pick any <strong>custom hex color</strong> with automatic WCAG contrast adjustment. Each preset includes matched day/night wallpapers, alongside seasonal landscapes under <em>Fundal</em>.</li>
+<li><strong>Recipes:</strong> under <em>Gusturi → Aspect → Rețete</em>, apply curated combinations (<em>La munte</em>, <em>La iarbă verde</em>, <em>Cu piper</em>, etc.) in a single click.</li>
+<li><strong>3 Desktop Layouts &amp; Mod ușor:</strong> pick between <em>Bors Clasic</em> (floating bottom dock), <em>Masă tradițională</em> (full-width bottom taskbar), and <em>Compact</em> (slim left dock). Turn on <strong>Mod ușor</strong> on older PCs or VMs to disable animations, video screensavers, and heavy widgets.</li>
+<li><strong>Tarhon screensavers:</strong> after 2 idle minutes (or manually from the top-left Bors menu), Bors plays silent 1080p scenes (<em>Ciorbă în Maramureș</em> or <em>Carpații la apus</em>) via <code>ciorba-screensavers</code>.</li>
+<li><strong><code>.ciorba</code> profiles (Pachet la pachet):</strong> export your complete theme, accent, layout, and shell preferences to a portable <code>.ciorba</code> JSON file and import it on another installation.</li>
+</ul>
+</div>
+</section>
+
+<section id="depanare" class="doc-section">
+<h2>
+<span data-lang="ro">6. Depanare: Control la bucătărie, Plymouth și jurnale</span>
+<span data-lang="en">6. Troubleshooting: Control la bucătărie, Plymouth &amp; logs</span>
+</h2>
+<div data-lang="ro">
+<p>Când ceva nu merge cum trebuie, CiorbaOS păstrează mesajele tehnice clare și fără glume în zonele critice.</p>
+<ul>
+<li><strong>La pornire (Plymouth) — apasă <kbd>Esc</kbd>:</strong> dacă sistemul pornește greu, apasă <kbd>Esc</kbd> pe ecranul cu bolul CiorbaOS pentru a vedea detaliile serviciilor systemd. Dacă o unitate a eșuat, ecranul afișează <strong>„S-a ars ciorba!”</strong> împreună cu numele serviciului afectat.</li>
+<li><strong>Control la bucătărie / Caiet de Bucătărie:</strong> pentru verificare rapidă și jurnale grafice, deschide <strong>Caiet de Bucătărie</strong> (<em>Jurnale</em> / <code>gnome-logs</code>) sau verifică resursele în <strong>Cuptor</strong> (<em>Monitor de sistem</em>).</li>
+<li><strong>Erorile din pornirea curentă:</strong> deschide <strong>Oala</strong> și rulează comanda de mai jos pentru a vedea doar erorile din sesiunea curentă:</li>
+</ul>
+<pre>journalctl -b -p err</pre>
+<ul>
+<li><strong>Actualizări și curățenie:</strong> folosește <strong>Ciorba Store → Actualizări</strong> (butonul <em>Actualizează tot</em> actualizează APT și Flatpak) sau rulează aplicația <strong>Curățenie</strong> pentru a elibera spațiu din cache-uri și pachete nefolosite.</li>
+<li><strong>Performanță în VM (VirtualBox / VMware):</strong> activează <strong>Mod ușor</strong> din <em>Gusturi</em> dacă interfața sacadează fără accelerare 3D.</li>
+</ul>
+</div>
+<div data-lang="en">
+<p>When something breaks, CiorbaOS keeps technical errors plain and actionable:</p>
+<ul>
+<li><strong>During boot (Plymouth) — press <kbd>Esc</kbd>:</strong> if startup stalls, press <kbd>Esc</kbd> on the CiorbaOS splash screen to view live systemd service timings. If a unit failed, Plymouth prints <strong>“S-a ars ciorba!”</strong> along with the failing unit name.</li>
+<li><strong>Control la bucătărie / Caiet de Bucătărie:</strong> inspect graphical system logs via <strong>Caiet de Bucătărie</strong> (<em>Logs</em>) and monitor CPU, memory, or stuck processes in <strong>Cuptor</strong> (<em>System Monitor</em>).</li>
+<li><strong>Inspect current boot errors:</strong> open <strong>Oala</strong> (terminal) and run:</li>
+</ul>
+<pre>journalctl -b -p err</pre>
+<ul>
+<li><strong>Updates &amp; disk cleanup:</strong> use <strong>Ciorba Store → Actualizări</strong> (<em>Actualizează tot</em> updates both APT and Flatpak) or launch <strong>Curățenie</strong> to inspect caches and unused Flatpak runtimes.</li>
+<li><strong>Slow graphics in a VM:</strong> turn on <strong>Mod ușor</strong> inside <em>Gusturi</em> to disable animations and video screensavers.</li>
+</ul>
+</div>
+</section>
+
+<section id="faq" class="doc-section">
+<h2>
+<span data-lang="ro">7. Întrebări frecvente (FAQ)</span>
+<span data-lang="en">7. Frequently Asked Questions</span>
+</h2>
+<div class="faq-list">
+<details class="faq-item" open>
+<summary>
+<span data-lang="ro">De ce aplicațiile au nume de mâncare sau bucătărie?</span>
+<span data-lang="en">Why do built-in apps have Romanian soup/kitchen names?</span>
+</summary>
+<p data-lang="ro">Numele fac parte din personalitatea CiorbaOS, dar descrierile și căutarea în <code>Super+K</code> recunosc și numele obișnuite (ex. „terminal” găsește <strong>Oala</strong>, „fișiere” găsește <strong>Cămara</strong>, „setări” găsește <strong>Condimente</strong>). Poți verifica oricând dicționarul complet în <strong>Cartea de bucate</strong> (<kbd>Super</kbd>+<kbd>/</kbd>).</p>
+<p data-lang="en">The humorous names are part of the theme, while search keywords recognize standard names too (searching “terminal” finds <strong>Oala</strong>, “files” finds <strong>Cămara</strong>). Open <strong>Cartea de bucate</strong> (<kbd>Super</kbd>+<kbd>/</kbd>) anytime for the full mapping.</p>
+</details>
+
+<details class="faq-item">
+<summary>
+<span data-lang="ro">Există Snaps, reclame sau reporniri forțate?</span>
+<span data-lang="en">Are there Snaps, ads, or forced reboots?</span>
+</summary>
+<p data-lang="ro">Nu. CiorbaOS elimină Snap din instalare și folosește pachete Debian/Ubuntu (APT) + Flathub (Flatpak) prin <strong>Ciorba Store</strong>. Actualizările de sistem nu îți închid ferestrele și nu repornesc calculatorul fără acordul tău.</p>
+<p data-lang="en">No. Snap is omitted in favor of native Ubuntu APT packages and Flathub (Flatpak) via <strong>Ciorba Store</strong>. Updates never forcibly close your apps or reboot behind your back.</p>
+</details>
+
+<details class="faq-item">
+<summary>
+<span data-lang="ro">Ce versiune să descarc acum: 0.8 „Tarhon” sau 1.0 „Burtă”?</span>
+<span data-lang="en">Which release should I download right now: 0.8 “Tarhon” or 1.0 “Burtă”?</span>
+</summary>
+<p data-lang="ro">Butoanele de descărcare de pe <a href="index.html#descarca">pagina principală</a> aduc întotdeauna cea mai nouă versiune publicată pe GitHub Releases (momentan <strong>0.8.0 „Tarhon”</strong>). Funcțiile din <strong>1.0 „Burtă”</strong> sunt în pregătire în depozitul de cod și pot fi testate interactiv în <a href="preview.html">sandboxul din browser</a>.</p>
+<p data-lang="en">The download section on the <a href="index.html#descarca">home page</a> always fetches the latest published GitHub Release (currently <strong>0.8.0 “Tarhon”</strong>). Upcoming <strong>1.0 “Burtă”</strong> features are in active development and can already be previewed in the <a href="preview.html">browser sandbox</a>.</p>
+</details>
+
+<details class="faq-item">
+<summary>
+<span data-lang="ro">Cum instalez fișiere <code>.deb</code> sau <code>.AppImage</code> descărcate de pe internet?</span>
+<span data-lang="en">How do I install downloaded <code>.deb</code> or <code>.AppImage</code> files?</span>
+</summary>
+<p data-lang="ro">Începând cu 1.0 „Burtă”, dublu-clic pe un fișier <code>.deb</code> sau <code>.AppImage</code> deschide instalatorul grafic CiorbaOS. În 0.8 „Tarhon”, poți instala din terminal cu <code>sudo apt install ./fisier.deb</code> sau poți marca <code>.AppImage</code> ca executabil din proprietățile fișierului.</p>
+<p data-lang="en">Starting in 1.0 “Burtă”, double-clicking a <code>.deb</code> or <code>.AppImage</code> launches the graphical CiorbaOS package installer. On 0.8 “Tarhon”, run <code>sudo apt install ./file.deb</code> in Oala or mark an <code>.AppImage</code> executable in its file properties.</p>
+</details>
+
+<details class="faq-item">
+<summary>
+<span data-lang="ro">Cum conectez telefonul Android la CiorbaOS?</span>
+<span data-lang="en">How do I pair my Android phone with CiorbaOS?</span>
+</summary>
+<p data-lang="ro">Instalează <strong>KDE Connect</strong> pe telefon, conectează telefonul și calculatorul la același Wi-Fi și deschide aplicația <strong>Ciorba Connect</strong> din meniu pentru a activa GSConnect și a confirma asocierea.</p>
+<p data-lang="en">Install <strong>KDE Connect</strong> on your phone, connect both devices to the same Wi-Fi network, and open <strong>Ciorba Connect</strong> to enable GSConnect and accept the pairing prompt.</p>
+</details>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</main>
+
+<div class="folk-divider" role="presentation" aria-hidden="true"></div>
+<footer class="site-footer">
+<div class="container footer-grid">
+<div class="footer-top">
+<a class="gov-badge" href="https://gov.ciorba.me">
+<img src="img/stema.svg" width="32" height="36" loading="lazy" alt="Stema Guvernului Ciorbei">
+<span><span data-lang="ro">Realizat de <strong>Guvernul Ciorbei</strong> · gov.ciorba.me</span><span data-lang="en">Built by <strong>Guvernul Ciorbei</strong> · gov.ciorba.me</span></span>
+</a>
+<div class="footer-links">
+<a href="index.html"><span data-lang="ro">Acasă</span><span data-lang="en">Home</span></a>
+<a href="preview.html"><span data-lang="ro">Încearcă în browser</span><span data-lang="en">Try in browser</span></a>
+<a href="https://github.com/mateimmo14/CiorbaOS">GitHub</a>
+<a href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Releases</a>
+</div>
+</div>
+<div class="footer-legal">
+<p data-lang="ro">Licență: PolyForm Strict 1.0.0 (cod sursă disponibil, doar pentru uz personal și necomercial). Componentele terțe își păstrează propriile licențe.</p>
+<p data-lang="en">License: PolyForm Strict 1.0.0 (source available, personal and non-commercial use only). Third-party components retain their own licenses.</p>
+</div>
+</div>
+</footer>
+<div class="folk-bottom-bar" role="presentation" aria-hidden="true"></div>
+
+<script>
+(function(){
+'use strict';
+var root=document.documentElement;
+var metaTheme=document.getElementById('meta-theme-color');
+var themeBtn=document.getElementById('theme-toggle');
+var themeLabel=document.getElementById('theme-label');
+var themeIcon=document.getElementById('theme-icon');
+var langBtn=document.getElementById('lang-toggle');
+var langText=document.getElementById('lang-toggle-text');
+
+function syncLangAria(){
+var lang=root.dataset.uiLang==='en'?'en':'ro';
+var other=lang==='ro'?'en':'ro';
+Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'),function(el){
+el.setAttribute('aria-hidden',el.getAttribute('data-lang')===other?'true':'false');
+});
+if(langText)langText.textContent=lang==='ro'?'EN':'RO';
+if(langBtn){
+langBtn.setAttribute('aria-label',lang==='ro'?'Switch documentation language to English':'Comută documentația în limba română');
+langBtn.setAttribute('title',lang==='ro'?'English version':'Versiunea în română');
+}
+document.title=lang==='ro'
+?'Ghid de utilizare CiorbaOS — instalare, drivere, scurtături și depanare'
+:'CiorbaOS User Guide — setup, drivers, shortcuts & troubleshooting';
+syncThemeLabels();
+}
+
+function syncThemeLabels(){
+var isLight=root.dataset.theme==='light';
+var lang=root.dataset.uiLang==='en'?'en':'ro';
+if(themeLabel){
+themeLabel.textContent=isLight
+?(lang==='ro'?'Ciorbă caldă':'Warm dark')
+:(lang==='ro'?'Smântână':'Light');
+}
+if(themeBtn){
+themeBtn.setAttribute('aria-pressed',isLight?'true':'false');
+themeBtn.setAttribute('aria-label',isLight?'Comută la tema întunecată Ciorbă caldă':'Comută la tema luminoasă Smântână');
+}
+if(themeIcon){
+themeIcon.innerHTML=isLight
+?'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+}
+}
+
+function applyTheme(theme,persist){
+var isLight=theme==='light';
+root.dataset.theme=isLight?'light':'dark';
+if(metaTheme)metaTheme.setAttribute('content',isLight?'#FFF4DE':'#2B1810');
+syncThemeLabels();
+if(persist){try{localStorage.setItem('ciorbaos-theme',isLight?'light':'dark')}catch(e){}}
+}
+
+function applyLang(lang,persist){
+var next=lang==='en'?'en':'ro';
+root.dataset.uiLang=next;
+root.lang=next;
+syncLangAria();
+if(persist){try{localStorage.setItem('ciorbaos-docs-lang',next)}catch(e){}}
+}
+
+syncLangAria();
+applyTheme(root.dataset.theme==='light'?'light':'dark',false);
+
+if(themeBtn)themeBtn.addEventListener('click',function(){
+applyTheme(root.dataset.theme==='light'?'dark':'light',true);
+});
+if(langBtn)langBtn.addEventListener('click',function(){
+applyLang(root.dataset.uiLang==='en'?'ro':'en',true);
+});
+})();
+</script>
+</body>
+</html>

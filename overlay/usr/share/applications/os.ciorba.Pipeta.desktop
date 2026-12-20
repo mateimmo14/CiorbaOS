@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[Desktop Entry]
+Type=Application
+Name=Pipetă și Convertor
+GenericName=Selector de culori și convertor rapid
+Comment=Alege culori de pe ecran și convertește rapid monede, unități și măsuri de bucătărie
+Keywords=color;colour;picker;pipeta;hex;rgb;hsl;convert;converter;convertor;moneda;eur;ron;usd;temperatura;bucatarie;lingura;cana;unitati;
+Exec=ciorba-pipeta
+Icon=color-select-symbolic
+Terminal=false
+Categories=GNOME;GTK;Utility;
+StartupNotify=true
+StartupWMClass=os.ciorba.Pipeta

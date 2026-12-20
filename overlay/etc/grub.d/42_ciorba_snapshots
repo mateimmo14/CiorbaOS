@@ -1,0 +1,106 @@
+#!/bin/sh
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+set -e
+
+PROC_MOUNTS="${CIORBA_PROC_MOUNTS:-/proc/mounts}"
+SNAPSHOTS_DIR="${CIORBA_SNAPSHOTS_DIR:-/.snapshots}"
+
+[ -r "$PROC_MOUNTS" ] || exit 0
+root_entry=$(awk '$2 == "/" && ($3 != "rootfs" || fs == "") { dev = $1; fs = $3 } END { if (fs != "") print dev "\t" fs }' "$PROC_MOUNTS" 2>/dev/null || true)
+root_dev=$(printf '%s' "$root_entry" | cut -f1)
+root_fstype=$(printf '%s' "$root_entry" | cut -f2)
+
+if [ "$root_fstype" != "btrfs" ]; then
+    exit 0
+fi
+
+[ -d "$SNAPSHOTS_DIR" ] || exit 0
+
+snapshots=""
+for entry in "$SNAPSHOTS_DIR"/ciorba-*; do
+    [ -d "$entry" ] || continue
+    name=$(basename "$entry")
+    case "$name" in
+        *[!A-Za-z0-9._-]*)
+            continue
+            ;;
+    esac
+    snapshots="${snapshots}${name}
+"
+done
+
+[ -n "$snapshots" ] || exit 0
+
+sorted_snapshots=$(printf '%s' "$snapshots" | LC_ALL=C sort -r)
+
+root_uuid="${GRUB_DEVICE_UUID:-}"
+if [ -z "$root_uuid" ] && [ -n "$root_dev" ] && command -v blkid >/dev/null 2>&1; then
+    root_uuid=$(blkid -s UUID -o value "$root_dev" 2>/dev/null || true)
+fi
+
+cmdline=""
+for param in ${GRUB_CMDLINE_LINUX:-} ${GRUB_CMDLINE_LINUX_DEFAULT:-}; do
+    case "$param" in
+        rootflags=*)
+            continue
+            ;;
+    esac
+    cmdline="${cmdline}${cmdline:+ }${param}"
+done
+if [ -z "$cmdline" ]; then
+    cmdline="quiet splash"
+fi
+
+echo 'submenu "Înapoi la ultima ciorbă bună" {'
+
+printf '%s\n' "$sorted_snapshots" | while IFS= read -r name; do
+    [ -n "$name" ] || continue
+
+    kernel_path="/boot/vmlinuz"
+    initrd_path="/boot/initrd.img"
+
+    if [ -d "$SNAPSHOTS_DIR/$name/boot" ]; then
+        for cand in "$SNAPSHOTS_DIR/$name"/boot/vmlinuz-*; do
+            if [ -e "$cand" ]; then
+                kernel_path="/.snapshots/${name}/boot/$(basename "$cand")"
+            fi
+        done
+        if [ "$kernel_path" = "/boot/vmlinuz" ] && [ -e "$SNAPSHOTS_DIR/$name/boot/vmlinuz" ]; then
+            kernel_path="/.snapshots/${name}/boot/vmlinuz"
+        fi
+        for cand in "$SNAPSHOTS_DIR/$name"/boot/initrd.img-*; do
+            if [ -e "$cand" ]; then
+                initrd_path="/.snapshots/${name}/boot/$(basename "$cand")"
+            fi
+        done
+        if [ "$initrd_path" = "/boot/initrd.img" ] && [ -e "$SNAPSHOTS_DIR/$name/boot/initrd.img" ]; then
+            initrd_path="/.snapshots/${name}/boot/initrd.img"
+        fi
+    fi
+
+    if [ -n "$root_uuid" ]; then
+        root_arg="root=UUID=${root_uuid}"
+    elif [ -n "$root_dev" ]; then
+        root_arg="root=${root_dev}"
+    else
+        root_arg=""
+    fi
+
+    printf "    menuentry 'CiorbaOS · %s' {\n" "$name"
+    printf "        insmod gzio\n"
+    printf "        insmod part_gpt\n"
+    printf "        insmod btrfs\n"
+    if [ -n "$root_uuid" ]; then
+        printf "        search --no-floppy --fs-uuid --set=root %s\n" "$root_uuid"
+    fi
+    if [ -n "$root_arg" ]; then
+        printf "        linux %s %s ro rootflags=subvol=.snapshots/%s %s\n" "$kernel_path" "$root_arg" "$name" "$cmdline"
+    else
+        printf "        linux %s ro rootflags=subvol=.snapshots/%s %s\n" "$kernel_path" "$name" "$cmdline"
+    fi
+    printf "        initrd %s\n" "$initrd_path"
+    printf "    }\n"
+done
+
+echo '}'

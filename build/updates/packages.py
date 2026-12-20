@@ -23,21 +23,42 @@ FILES = {
         usr/share/ciorba usr/share/icons/Ciorba usr/lib/ciorba/ciorba-theme-build.py
         etc/xdg/autostart/libcanberra-login-sound.desktop""",
     "store": """
-        usr/bin/ciorba-store usr/lib/ciorba/store-helper usr/share/ciorba-store
-        usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop""",
+        usr/bin/ciorba-store usr/bin/ciorba-pkg-install usr/lib/ciorba/store-helper
+        usr/lib/ciorba/ciorba_pkg.py usr/share/ciorba-store
+        usr/share/polkit-1/actions/os.ciorba.store.policy usr/share/applications/os.ciorba.Store.desktop
+        usr/share/applications/os.ciorba.PkgInstall.desktop
+        usr/lib/systemd/user/ciorba-flatpak-update.service
+        usr/lib/systemd/user/ciorba-flatpak-update.timer""",
     "gusturi": """
         usr/bin/ciorba-gusturi usr/lib/ciorba/ciorba_look.py usr/lib/ciorba/ciorba_theme.py
-        usr/lib/ciorba/look-sync usr/share/applications/os.ciorba.Gusturi.desktop
+        usr/lib/ciorba/ciorba_profile.py usr/lib/ciorba/look-sync
+        usr/share/applications/os.ciorba.Gusturi.desktop
         etc/xdg/autostart/ciorba-look-sync.desktop""",
     "tools": """
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
-        usr/bin/ciorba-radio usr/bin/ciorba-zilei
+        usr/bin/ciorba-radio usr/bin/ciorba-zilei usr/bin/ciorba-cheatsheet usr/bin/ciorba-pipeta
+        usr/bin/ciorba-dex usr/bin/ciorba-startup usr/bin/ciorba-upgrade
+        usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba-converter-provider
+        usr/lib/ciorba/ciorba_radio_data.py usr/lib/ciorba/ciorba_dex.py
+        usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py
+        usr/lib/ciorba/ciorba-battery-limit
+        usr/share/polkit-1/actions/os.ciorba.battery.policy
+        usr/share/gnome-shell/search-providers/os.ciorba.Converter.ini
+        usr/share/dbus-1/services/os.ciorba.Converter.service
         usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
+        usr/share/applications/os.ciorba.Cheatsheet.desktop usr/share/applications/os.ciorba.Pipeta.desktop
+        usr/share/applications/os.ciorba.Dex.desktop usr/share/applications/os.ciorba.Startup.desktop
+        usr/share/applications/os.ciorba.Upgrade.desktop
+        usr/share/icons/hicolor/48x48/apps/os.ciorba.Radio.png
+        usr/share/icons/hicolor/128x128/apps/os.ciorba.Radio.png
+        usr/share/icons/hicolor/256x256/apps/os.ciorba.Radio.png
         usr/share/applications/os.ciorba.About.desktop usr/share/applications/os.ciorba.Clean.desktop
         usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
         etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",
     "release": """
-        usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check etc/apt/apt.conf.d/99ciorba""",
+        usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check usr/lib/ciorba/ciorba-snapshot
+        etc/apt/apt.conf.d/99ciorba etc/apt/apt.conf.d/80ciorba-snapshot
+        etc/grub.d/42_ciorba_snapshots""",
 }
 ART = {
     "desktop": "gnome-shell",
@@ -51,6 +72,9 @@ DEPS = {
     "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv",
     "themes": "python3, yaru-theme-gtk, gnome-session-canberra",
     "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates",
+}
+RECOMMENDS = {
+    "desktop": "ciorba-screensavers",
 }
 POST = {
     "desktop": """glib-compile-schemas --strict /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas
@@ -142,6 +166,7 @@ def build(name, root, args):
     # A full, fast-forward release history keeps untouched components on their previous version.
     revision = git("rev-list", "--count", "HEAD", "--", *inputs)
     version = (args.version + "+" if name == "release" else "1.") + revision
+    recommends = f"Recommends: {RECOMMENDS[name]}\n" if name in RECOMMENDS else ""
     put(root, "DEBIAN/control", f"""Package: ciorba-{name}
 Version: {version}
 Architecture: all
@@ -149,7 +174,7 @@ Maintainer: CiorbaOS <maintainers@ciorba.me>
 Section: misc
 Priority: optional
 Depends: {DEPS[name]}
-Description: CiorbaOS {name} component
+{recommends}Description: CiorbaOS {name} component
 """)
     if name in POST:
         put(root, "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + POST[name], 0o755)
@@ -168,6 +193,7 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("codename")
     parser.add_argument("--key", type=Path)
+    parser.add_argument("--component", choices=FILES)
     args = parser.parse_args()
     if git("rev-parse", "--is-shallow-repository") != "false":
         parser.error("Package revisions need a full checkout")
@@ -175,6 +201,6 @@ if __name__ == "__main__":
         parser.error("Invalid version or codename")
     os.umask(0o022)
     args.out.mkdir(parents=True, exist_ok=True)
-    for name in FILES:
+    for name in ([args.component] if args.component else FILES):
         with tempfile.TemporaryDirectory() as tmp:
             build(name, Path(tmp), args)

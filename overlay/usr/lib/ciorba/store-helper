@@ -1,16 +1,18 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Root-side helper for Ciorba Store. Started through pkexec (see the polkit policy
-os.ciorba.store.policy), never directly by the GUI.
+"""Root-side helper for Ciorba Store and CiorbaOS system tools. Started through pkexec
+(see the polkit policy os.ciorba.store.policy), never directly by the GUI.
 
-It does exactly seven things and validates every argument, because anything
-that reaches this file runs as root:
+It validates every argument because anything that reaches this file runs as root:
 
     store-helper apt-update
     store-helper apt-install <package> [extra-package ...]
     store-helper apt-remove  <package>
     store-helper apt-upgrade
+    store-helper apt-clean
+    store-helper deb-install <path>
+    store-helper system-upgrade
     store-helper flatpak-install <app-id>
     store-helper flatpak-remove  <app-id>
     store-helper flatpak-update
@@ -138,6 +140,10 @@ def main(argv):
             if not pattern.match(arg) or arg.split(":")[0].endswith("-"):
                 say(f"Refuz un nume suspect: {arg!r}")
                 return 2
+    elif cmd == "deb-install":
+        if len(args) != 1 or not args[0]:
+            say("deb-install are nevoie de exact un argument (calea către pachetul .deb).")
+            return 2
     elif args:
         say(f"{cmd} nu primește argumente")
         return 2
@@ -158,6 +164,35 @@ def main(argv):
         if run(["apt-get", "--error-on=any", "update"]) != 0:
             return 1
         return run(["apt-get", "dist-upgrade", "-y"] + APT_OPTS)
+    if cmd == "apt-clean":
+        return run(["apt-get", "clean"])
+    if cmd == "deb-install":
+        real = os.path.realpath(args[0])
+        if not real.endswith(".deb") or not os.path.isfile(real):
+            say("Fișierul ales trebuie să fie un fișier obișnuit cu extensia .deb.")
+            return 2
+        check = subprocess.run(
+            ["dpkg-deb", "--field", real, "Package"],
+            env=ENV,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
+        pkg_name = check.stdout.strip()
+        if check.returncode != 0 or not pkg_name or not APT_NAME.match(pkg_name) or pkg_name.endswith("-"):
+            say("Fișierul ales nu este un pachet .deb valid.")
+            return 2
+        return run(["apt-get", "install", "-y"] + APT_OPTS + ["--", real])
+    if cmd == "system-upgrade":
+        if run(["apt-get", "--error-on=any", "update"]) != 0:
+            return 1
+        rc = run(["apt-get", "dist-upgrade", "-y"] + APT_OPTS)
+        if rc != 0:
+            return rc
+        rebrand = "/usr/lib/ciorba/rebrand.sh"
+        if os.path.isfile(rebrand) and os.access(rebrand, os.X_OK):
+            return run([rebrand])
+        return 0
     if cmd.startswith("flatpak") and not shutil.which("flatpak", path=ENV["PATH"]):
         say("Flatpak nu este instalat pe acest sistem.")
         return 1

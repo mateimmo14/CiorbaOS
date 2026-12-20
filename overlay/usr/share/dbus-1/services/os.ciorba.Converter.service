@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[D-BUS Service]
+Name=os.ciorba.Converter
+Exec=/usr/lib/ciorba/ciorba-converter-provider

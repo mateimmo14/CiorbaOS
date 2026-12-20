@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-FileCopyrightText: 2026 mateimmo14
+DPkg::Pre-Invoke { "if [ -x /usr/lib/ciorba/ciorba-snapshot ]; then /usr/lib/ciorba/ciorba-snapshot pre-upgrade || true; fi"; };

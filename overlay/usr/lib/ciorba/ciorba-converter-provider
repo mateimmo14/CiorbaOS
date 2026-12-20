@@ -1,0 +1,227 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""GNOME Shell SearchProvider2 D-Bus service for CiorbaOS offline conversions."""
+import os
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_LIB_DIR = os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba"
+for _p in (_LIB_DIR, _HERE):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import ciorba_convert as conv  # noqa: E402
+
+BUS_NAME = "os.ciorba.Converter"
+OBJECT_PATH = "/os/ciorba/Converter"
+INTERFACE_NAME = "org.gnome.Shell.SearchProvider2"
+
+INTROSPECTION_XML = """
+<node>
+  <interface name="org.gnome.Shell.SearchProvider2">
+    <method name="GetInitialResultSet">
+      <arg type="as" name="terms" direction="in"/>
+      <arg type="as" name="results" direction="out"/>
+    </method>
+    <method name="GetSubsearchResultSet">
+      <arg type="as" name="previous_results" direction="in"/>
+      <arg type="as" name="terms" direction="in"/>
+      <arg type="as" name="results" direction="out"/>
+    </method>
+    <method name="GetResultMetas">
+      <arg type="as" name="identifiers" direction="in"/>
+      <arg type="aa{sv}" name="metas" direction="out"/>
+    </method>
+    <method name="ActivateResult">
+      <arg type="s" name="identifier" direction="in"/>
+      <arg type="as" name="terms" direction="in"/>
+      <arg type="u" name="timestamp" direction="in"/>
+    </method>
+    <method name="LaunchSearch">
+      <arg type="as" name="terms" direction="in"/>
+      <arg type="u" name="timestamp" direction="in"/>
+    </method>
+  </interface>
+</node>
+"""
+
+
+def copy_to_clipboard(text):
+    """Copy `text` to the active session clipboard using wl-copy, xclip, or Gtk fallback."""
+    if not text:
+        return False
+
+    if os.environ.get("WAYLAND_DISPLAY"):
+        wl_copy = shutil.which("wl-copy")
+        if wl_copy:
+            try:
+                subprocess.run(
+                    [wl_copy, "--"],
+                    input=text.encode("utf-8"),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                    check=True,
+                )
+                return True
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+    if os.environ.get("DISPLAY"):
+        xclip = shutil.which("xclip")
+        if xclip:
+            try:
+                proc = subprocess.Popen(
+                    [xclip, "-selection", "clipboard"],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                if proc.stdin is not None:
+                    proc.stdin.write(text.encode("utf-8"))
+                    proc.stdin.close()
+                return True
+            except OSError:
+                pass
+
+    try:
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gdk, Gtk
+
+        if Gtk.init_check():
+            display = Gdk.Display.get_default()
+            if display is not None:
+                display.get_clipboard().set(text)
+                return True
+    except (ImportError, ValueError, GLib.Error):
+        pass
+
+    return False
+
+
+class ConverterProvider:
+    def __init__(self):
+        self._cache = {}
+        self._node_info = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
+        self._iface_info = self._node_info.lookup_interface(INTERFACE_NAME)
+
+    def _query(self, terms):
+        query = " ".join(terms or []).strip()
+        results = conv.convert_query(query)
+        if len(self._cache) > 256:
+            self._cache.clear()
+        for item in results:
+            self._cache[item["id"]] = item
+        return [item["id"] for item in results]
+
+    def _metas(self, identifiers):
+        metas = []
+        for ident in identifiers:
+            item = self._cache.get(ident)
+            if item is None:
+                continue
+            icon = "color-select-symbolic" if ident.startswith("color:") else "accessories-calculator-symbolic"
+            metas.append({
+                "id": GLib.Variant("s", ident),
+                "name": GLib.Variant("s", item["title"]),
+                "description": GLib.Variant("s", item["subtitle"]),
+                "gicon": GLib.Variant("s", icon),
+            })
+        return metas
+
+    def _activate(self, ident, terms):
+        item = self._cache.get(ident)
+        if item is None and terms:
+            self._query(terms)
+            item = self._cache.get(ident)
+        if item is not None:
+            copy_to_clipboard(item["value"])
+
+    def _launch_search(self, terms):
+        query = " ".join(terms or []).strip()
+        cmd = ["ciorba-pipeta", "--tab=convertor"]
+        if query:
+            cmd.append(query)
+        try:
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            pass
+
+    def handle_method_call(self, _connection, _sender, _object_path, _interface_name,
+                           method_name, parameters, invocation):
+        try:
+            if method_name == "GetInitialResultSet":
+                (terms,) = parameters.unpack()
+                invocation.return_value(GLib.Variant("(as)", (self._query(terms),)))
+            elif method_name == "GetSubsearchResultSet":
+                (_prev, terms) = parameters.unpack()
+                invocation.return_value(GLib.Variant("(as)", (self._query(terms),)))
+            elif method_name == "GetResultMetas":
+                (identifiers,) = parameters.unpack()
+                invocation.return_value(GLib.Variant("(aa{sv})", (self._metas(identifiers),)))
+            elif method_name == "ActivateResult":
+                (ident, terms, _timestamp) = parameters.unpack()
+                self._activate(ident, terms)
+                invocation.return_value(None)
+            elif method_name == "LaunchSearch":
+                (terms, _timestamp) = parameters.unpack()
+                self._launch_search(terms)
+                invocation.return_value(None)
+            else:
+                invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod",
+                                             f"Unknown method: {method_name}")
+        except Exception as exc:  # pragma: no cover - defensive D-Bus guard
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed", str(exc))
+
+    def register(self, connection):
+        connection.register_object(
+            OBJECT_PATH,
+            self._iface_info,
+            self.handle_method_call,
+            None,
+            None,
+        )
+
+
+def main():
+    provider = ConverterProvider()
+    loop = GLib.MainLoop()
+
+    def on_bus_acquired(connection, _name):
+        provider.register(connection)
+
+    def on_name_lost(_connection, _name):
+        if loop.is_running():
+            loop.quit()
+
+    owner_id = Gio.bus_own_name(
+        Gio.BusType.SESSION,
+        BUS_NAME,
+        Gio.BusNameOwnerFlags.NONE,
+        on_bus_acquired,
+        None,
+        on_name_lost,
+    )
+    try:
+        loop.run()
+    finally:
+        Gio.bus_unown_name(owner_id)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

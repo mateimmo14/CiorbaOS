@@ -10,6 +10,7 @@ ciorbă") behave the same in both. Only stdlib + gi.
   wallpaper helpers, the gsettings lookups (every one returns None / skips when a schema or key is absent);
 * widgets (need Gtk 4 + libadwaita): LookPicker, AccentPicker, WallpaperPicker, more_switches_group, ...
 """
+import json
 import os
 import subprocess
 
@@ -42,8 +43,8 @@ AUTO_LOOK = ("Automat", "Zi și noapte")
 from ciorba_theme import (  # noqa: E402,F401
     ACCENT_END, ACCENT_START, ACCENT_WALLPAPERS, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id,
     accent_css, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
-    gtk4_user_dir, kitty_look_conf, kitty_preview_colours,
-    read_accent, read_accent_id, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
+    gtk4_user_dir, kitty_look_conf, kitty_preview_colours, normalize_custom_hex,
+    read_accent, read_accent_id, resolve_accent, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
 from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
 
@@ -89,7 +90,11 @@ def interface_settings():
 def set_bors_accent(bors, accent_id):
     """Write the accent's button colour into the extension's `accent-color` key, when the schema has it."""
     accent = accent_by_id(accent_id)
-    if accent is None or not has_key(bors, BORS_ACCENT_KEY):
+    if accent is None:
+        if normalize_custom_hex(accent_id) is None:
+            return False
+        accent = resolve_accent(accent_id)
+    if not has_key(bors, BORS_ACCENT_KEY):
         return False
     bors.set_string(BORS_ACCENT_KEY, accent[2].lower())
     return True
@@ -167,14 +172,41 @@ def follow_look(dark, accent_id=None):
         return None
 
 
-# --- wallpapers --------------------------------------------------------------------------------------------
+# --- user hook directories & wallpapers --------------------------------------------------------------------
+USER_WALLPAPER_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+MAX_USER_RECIPE_BYTES = 256 * 1024
+USER_RECIPE_LAYOUTS = ("clasic", "traditional", "compact")
+
+
+def user_dir(sub):
+    """Return ~/.local/share/ciorba/<sub> (respecting XDG_DATA_HOME)."""
+    xdg = os.environ.get("XDG_DATA_HOME")
+    data_home = xdg if xdg and os.path.isabs(xdg) else os.path.expanduser("~/.local/share")
+    base = os.path.join(data_home, "ciorba")
+    if sub is None:
+        return base
+    cleaned = str(sub).strip().strip("/\\")
+    if not cleaned or ".." in cleaned.replace("\\", "/").split("/"):
+        return base
+    return os.path.join(base, cleaned)
+
+
+def _readable_stem_title(stem):
+    cleaned = " ".join(stem.replace("_", " ").replace("-", " ").split())
+    if not cleaned:
+        return stem
+    return cleaned[0].upper() + cleaned[1:]
+
+
 def wallpaper_dir():
     return os.environ.get("CIORBA_WALLPAPER_DIR") or "/usr/share/backgrounds/ciorba"
 
 
 def wallpapers():
-    """[(title, absolute path, preview file name)] of the shipped wallpapers (those that exist)."""
+    """[(title, absolute path, preview file name)] of the shipped and custom user wallpapers."""
     out = []
+    seen = set()
+    wdir = wallpaper_dir()
     for title, name in (
         ("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
         ("Pătrunjel de Seară", "patrunjel-de-seara.jpg"), ("Pătrunjel de Zi", "patrunjel-de-zi.jpg"),
@@ -183,9 +215,140 @@ def wallpapers():
         ("Primăvară", "primavara.jpg"), ("Vară", "vara.jpg"),
         ("Toamnă", "toamna.jpg"), ("Iarnă", "iarna.jpg"),
     ):
-        path = os.path.join(wallpaper_dir(), name)
+        path = os.path.join(wdir, name)
         if os.path.exists(path):
             out.append((title, path, name))
+            seen.add(os.path.realpath(path))
+    custom_dir = user_dir("wallpapers")
+    if os.path.isdir(custom_dir):
+        try:
+            names = sorted(os.listdir(custom_dir), key=str.lower)
+        except OSError:
+            names = []
+        for name in names:
+            if name.startswith("."):
+                continue
+            stem, ext = os.path.splitext(name)
+            if ext.lower() not in USER_WALLPAPER_EXTS or not stem:
+                continue
+            path = os.path.join(custom_dir, name)
+            try:
+                if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                    continue
+                real = os.path.realpath(path)
+            except OSError:
+                continue
+            if real in seen:
+                continue
+            seen.add(real)
+            out.append((_readable_stem_title(stem), path, name))
+    return out
+
+
+def load_user_recipes(recipes_dir=None):
+    """Read valid *.json desktop recipes from ~/.local/share/ciorba/recipes/ (or `recipes_dir`)."""
+    directory = os.fspath(recipes_dir) if recipes_dir is not None else user_dir("recipes")
+    if not directory or not os.path.isdir(directory):
+        return []
+    try:
+        names = sorted(os.listdir(directory), key=str.lower)
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        if name.startswith(".") or not name.lower().endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if not os.path.isfile(path):
+                continue
+            size = os.path.getsize(path)
+            if size <= 0 or size > MAX_USER_RECIPE_BYTES:
+                continue
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        raw_name = data.get("name")
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            continue
+        recipe_name = " ".join(raw_name.split())
+        raw_desc = data.get("description")
+        if raw_desc is None:
+            desc = ""
+        elif isinstance(raw_desc, str):
+            desc = " ".join(raw_desc.split())
+        else:
+            continue
+        raw_look = data.get("look")
+        if raw_look is None:
+            look_val = None
+        elif isinstance(raw_look, str):
+            lk = {"prefer-dark": "dark", "prefer-light": "light"}.get(raw_look.strip().lower(), raw_look.strip().lower())
+            if lk not in ("dark", "light", "auto"):
+                continue
+            look_val = lk
+        else:
+            continue
+        raw_accent = data.get("accent")
+        if raw_accent is None:
+            accent_val = None
+        elif isinstance(raw_accent, str):
+            ac = raw_accent.strip()
+            if accent_by_id(ac) is not None:
+                accent_val = ac
+            else:
+                hex_val = normalize_custom_hex(ac)
+                if hex_val is None:
+                    continue
+                accent_val = hex_val
+        else:
+            continue
+        raw_layout = data.get("layout")
+        if raw_layout is None:
+            layout_val = None
+        elif isinstance(raw_layout, str):
+            ly = raw_layout.strip().lower()
+            if ly not in USER_RECIPE_LAYOUTS:
+                continue
+            layout_val = ly
+        else:
+            continue
+        out.append({
+            "name": recipe_name,
+            "description": desc,
+            "look": look_val,
+            "accent": accent_val,
+            "layout": layout_val,
+        })
+    return out
+
+
+def list_user_screensavers(screensavers_dir=None):
+    """Return [(stem, path), ...] for valid non-empty .mp4 files in ~/.local/share/ciorba/screensavers/."""
+    directory = os.fspath(screensavers_dir) if screensavers_dir is not None else user_dir("screensavers")
+    if not directory or not os.path.isdir(directory):
+        return []
+    try:
+        names = sorted(os.listdir(directory), key=str.lower)
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        if name.startswith("."):
+            continue
+        stem, ext = os.path.splitext(name)
+        if ext.lower() != ".mp4" or not stem:
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                continue
+        except OSError:
+            continue
+        out.append((stem, path))
     return out
 
 
@@ -399,7 +562,7 @@ def accent_note(dock_follows):
 
 
 class AccentPicker(Gtk.Box):
-    """"Condimentul tău": swatches + the honest note. Writes gtk.css/gtk-dark.css (and the extension's
+    """"Condimentul tău": swatches + custom hex + the honest note. Writes gtk.css/gtk-dark.css (and the extension's
     `accent-color` key when the schema has it) and recolours the window it is in right away."""
 
     def __init__(self, toasts, bors=None, background=None):
@@ -412,6 +575,7 @@ class AccentPicker(Gtk.Box):
         row = Gtk.Box(spacing=20, halign=Gtk.Align.START)
         current = self._saved_accent = read_accent()
         self._accent_reverting = False
+        self._custom_syncing = False
         self._accent_buttons = {}
         group = None
         for accent_id, name, *_rest in ACCENTS:
@@ -432,6 +596,47 @@ class AccentPicker(Gtk.Box):
             cell.append(Gtk.Label(label=name, css_classes=["caption"]))
             row.append(cell)
         self.append(row)
+
+        custom_group = Adw.PreferencesGroup()
+        self.custom_row = Adw.PreferencesRow(title="Culoare personalizată", activatable=False)
+        custom_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8,
+            margin_top=10, margin_bottom=10, margin_start=12, margin_end=12,
+        )
+        custom_head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        custom_head.append(Gtk.Label(label="Culoare personalizată", xalign=0, css_classes=["heading"]))
+        custom_head.append(Gtk.Label(
+            label="Alege din paletă sau scrie un cod hex (#RRGGBB)",
+            xalign=0, wrap=True, css_classes=["caption", "dim-label"],
+        ))
+        custom_box.append(custom_head)
+
+        controls = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        self._color_dialog = Gtk.ColorDialog(title="Culoare personalizată", with_alpha=False)
+        self.custom_color_button = Gtk.ColorDialogButton(dialog=self._color_dialog, valign=Gtk.Align.CENTER)
+        self.custom_color_button.update_property([Gtk.AccessibleProperty.LABEL], ["Alege o culoare personalizată"])
+        self.custom_hex_entry = Gtk.Entry(
+            placeholder_text="#E2552B",
+            max_length=7,
+            width_chars=8,
+            hexpand=True,
+            valign=Gtk.Align.CENTER,
+        )
+        self.custom_hex_entry.update_property([Gtk.AccessibleProperty.LABEL], ["Cod hex culoare personalizată"])
+        self.custom_apply_button = Gtk.Button(label="Aplică", valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        controls.append(self.custom_color_button)
+        controls.append(self.custom_hex_entry)
+        controls.append(self.custom_apply_button)
+        custom_box.append(controls)
+        self.custom_row.set_child(custom_box)
+        custom_group.add(self.custom_row)
+        self.append(custom_group)
+        self._sync_custom_controls(current)
+        self.custom_color_button.connect("notify::rgba", self._on_custom_color_picked)
+        self.custom_hex_entry.connect("changed", lambda e: e.remove_css_class("error"))
+        self.custom_hex_entry.connect("activate", lambda *_: self._apply_custom_from_entry())
+        self.custom_apply_button.connect("clicked", lambda *_: self._apply_custom_from_entry())
+
         # Honest about the limits: what follows the accent, and what cannot (the shell theme is one fixed file).
         self.note = Gtk.Label(label=accent_note(self._with_key), xalign=0, wrap=True, css_classes=["caption", "section-sub"])
         self.append(self.note)
@@ -441,9 +646,9 @@ class AccentPicker(Gtk.Box):
             self.wallpaper_row = Adw.ActionRow(title="Fundaluri pentru culoarea aleasă",
                                               activatable_widget=self.wallpaper_button)
             self.wallpaper_row.add_suffix(self.wallpaper_button)
-            group = Adw.PreferencesGroup()
-            group.add(self.wallpaper_row)
-            self.append(group)
+            self._wallpaper_group = Adw.PreferencesGroup()
+            self._wallpaper_group.add(self.wallpaper_row)
+            self.append(self._wallpaper_group)
             for key in ("picture-uri", "picture-uri-dark"):
                 if has_key(self.background, key):
                     self.background.connect(f"changed::{key}", self._refresh_wallpaper_action)
@@ -456,6 +661,36 @@ class AccentPicker(Gtk.Box):
                                                   Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._refresh_accent_provider())
 
+    @staticmethod
+    def _rgba_to_hex(rgba):
+        r = max(0, min(255, round(rgba.red * 255)))
+        g = max(0, min(255, round(rgba.green * 255)))
+        b = max(0, min(255, round(rgba.blue * 255)))
+        return f"#{r:02X}{g:02X}{b:02X}"
+
+    def _sync_custom_controls(self, accent_id):
+        hex_val = resolve_accent(accent_id)[2]
+        self._custom_syncing = True
+        try:
+            rgba = Gdk.RGBA()
+            if rgba.parse(hex_val):
+                self.custom_color_button.set_rgba(rgba)
+            self.custom_hex_entry.set_text(hex_val)
+            self.custom_hex_entry.remove_css_class("error")
+        finally:
+            self._custom_syncing = False
+
+    def _sync_buttons_to(self, target_id):
+        self._accent_reverting = True
+        try:
+            if target_id in self._accent_buttons:
+                self._accent_buttons[target_id].set_active(True)
+            else:
+                for b in self._accent_buttons.values():
+                    b.set_active(False)
+        finally:
+            self._accent_reverting = False
+
     def _refresh_accent_provider(self):
         if self._runtime_accent is None:
             return  # nothing chosen in this window: GTK already loaded the user's files at startup
@@ -465,30 +700,71 @@ class AccentPicker(Gtk.Box):
         else:
             self._accent_provider.load_from_data(css.encode())
 
+    def _apply_accent(self, accent_id):
+        if accent_by_id(accent_id) is None and normalize_custom_hex(accent_id) is None:
+            return False
+        target_id = resolve_accent(accent_id)[0]
+        try:
+            write_accent(target_id)
+        except OSError:
+            if self.toasts is not None:
+                self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea. Verifică dacă îți poți scrie în folderul personal."))
+            self._sync_buttons_to(self._saved_accent)
+            self._sync_custom_controls(self._saved_accent)
+            return False
+        self._sync_buttons_to(target_id)
+        set_bors_accent(self.bors, target_id)
+        follow_look(desktop_is_dark(), target_id)  # GTK3 apps + Oala (reloaded on the spot)
+        self._saved_accent = target_id
+        self._runtime_accent = target_id  # recolour this window right away, same colours as the files now hold
+        self._refresh_accent_provider()
+        refresh_previews(target_id)
+        self._refresh_wallpaper_action()
+        self._sync_custom_controls(target_id)
+        return True
+
+    def set_accent(self, accent_id):
+        """Apply either a preset accent ID or a custom hex accent (#RRGGBB / custom-RRGGBB)."""
+        if accent_id in self._accent_buttons:
+            btn = self._accent_buttons[accent_id]
+            if not btn.get_active():
+                btn.set_active(True)
+            else:
+                self._apply_accent(accent_id)
+            return True
+        return self._apply_accent(accent_id)
+
+    def _on_custom_color_picked(self, _btn, _pspec):
+        if self._custom_syncing or self._accent_reverting:
+            return
+        hex_val = self._rgba_to_hex(self.custom_color_button.get_rgba())
+        self.custom_hex_entry.set_text(hex_val)
+        self.custom_hex_entry.remove_css_class("error")
+        self._apply_accent(hex_val)
+
+    def _apply_custom_from_entry(self):
+        raw = (self.custom_hex_entry.get_text() or "").strip()
+        if len(raw) == 6 and all(c in "0123456789abcdefABCDEF" for c in raw):
+            raw = f"#{raw}"
+        hex_val = normalize_custom_hex(raw)
+        if hex_val is None:
+            self.custom_hex_entry.add_css_class("error")
+            if self.toasts is not None:
+                self.toasts.add_toast(Adw.Toast(title="Cod de culoare invalid. Folosește formatul #RRGGBB."))
+            return False
+        return self._apply_accent(hex_val)
+
     def _accent_toggled(self, btn, accent_id):
         if not btn.get_active() or self._accent_reverting:
             return
-        try:
-            write_accent(accent_id)
-        except OSError:
-            self.toasts.add_toast(Adw.Toast(title="Nu am putut salva culoarea. Verifică dacă îți poți scrie în folderul personal."))
-            self._accent_reverting = True  # put the check mark back on the colour that is really saved
-            self._accent_buttons[self._saved_accent].set_active(True)
-            self._accent_reverting = False
-            return
-        set_bors_accent(self.bors, accent_id)
-        follow_look(desktop_is_dark(), accent_id)  # GTK3 apps + Oala (reloaded on the spot)
-        self._saved_accent = accent_id
-        self._runtime_accent = accent_id  # recolour this window right away, same colours as the files now hold
-        self._refresh_accent_provider()
-        refresh_previews(accent_id)
-        self._refresh_wallpaper_action()
+        self._apply_accent(accent_id)
 
     def _refresh_wallpaper_action(self, *_):
         if not has_key(self.background, "picture-uri"):
             return
         pair = accent_wallpaper_pair(self._saved_accent)
         self.wallpaper_row.set_visible(pair is not None)
+        self._wallpaper_group.set_visible(pair is not None)
         if pair is None:
             return
         light_path, dark_path = pair
@@ -637,9 +913,11 @@ class WallpaperPicker(Gtk.FlowBox):
         self.buttons = {}
         preview_dir = preview_dir or PREVIEW_DIR
         group = None
+        shipped_dir = os.path.realpath(wallpaper_dir())
         for title, path, name in items:
-            thumb = os.path.join(preview_dir, name)
-            btn = _picture_card(_preview_picture(thumb if os.path.exists(thumb) else path, 110), title, None)
+            thumb = os.path.join(preview_dir, name) if name else ""
+            use_thumb = bool(thumb and os.path.isfile(thumb) and os.path.realpath(os.path.dirname(path)) == shipped_dir)
+            btn = _picture_card(_preview_picture(thumb if use_thumb else path, 110), title, None)
             if group is not None:
                 btn.set_group(group)
             group = group or btn
@@ -707,4 +985,185 @@ def more_switches_group(bors, title=None, description=None):
     if not added:
         return None
     group._bors = bors  # keep the settings object alive for the bindings
+    return group
+
+
+# --- desktop layouts (3 modes only, matching layout-logic.js) and Mod ușor -------------------------------
+LAYOUT_PRESETS = (
+    ("clasic", "Bors Clasic", "Dock flotant jos, bară de sus completă",
+     {"dock-position": "BOTTOM", "extend-height": False, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 48, "show-apps-at-top": False}),
+    ("traditional", "Masă tradițională", "Bară jos pe toată lățimea ecranului",
+     {"dock-position": "BOTTOM", "extend-height": True, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 40, "show-apps-at-top": True}),
+    ("compact", "Compact", "Dock subțire în stânga, ideal pentru laptopuri mici",
+     {"dock-position": "LEFT", "extend-height": True, "dock-fixed": True, "intellihide": False, "dash-max-icon-size": 36, "show-apps-at-top": False}),
+)
+
+LITE_MODE_BORS_KEYS = (
+    "app-grid-animations",
+    "screensaver-enabled",
+    "boiling-animation",
+    "widget-clock",
+    "widget-weather",
+    "widget-recipe",
+    "widget-radio",
+)
+
+
+def apply_layout_preset(layout_id, dock_settings=None, bors=None):
+    """Apply one of the 3 LAYOUT_PRESETS to dash-to-dock settings and bors['desktop-layout'] when available."""
+    preset = next((item for item in LAYOUT_PRESETS if item[0] == layout_id), None)
+    if preset is None:
+        return False
+    wrote = False
+    for key, value in preset[3].items():
+        if not has_key(dock_settings, key):
+            continue
+        if isinstance(value, bool):
+            dock_settings.set_boolean(key, value)
+        elif isinstance(value, int):
+            dock_settings.set_int(key, value)
+        elif isinstance(value, str):
+            dock_settings.set_string(key, value)
+        wrote = True
+    if has_key(bors, "desktop-layout"):
+        bors.set_string("desktop-layout", layout_id)
+        wrote = True
+    return wrote
+
+
+def enable_lite_mode(interface_s, bors):
+    """Snapshot animations/screensaver/widgets into bors['lite-mode-backup'], turn them off, and enable lite mode."""
+    snapshot = {"interface": {}, "bors": {}}
+    if has_key(interface_s, "enable-animations"):
+        snapshot["interface"]["enable-animations"] = interface_s.get_boolean("enable-animations")
+    for key in LITE_MODE_BORS_KEYS:
+        if has_key(bors, key):
+            snapshot["bors"][key] = bors.get_boolean(key)
+
+    already_enabled = has_key(bors, "lite-mode-enabled") and bors.get_boolean("lite-mode-enabled")
+    has_backup = has_key(bors, "lite-mode-backup") and bool((bors.get_string("lite-mode-backup") or "").strip())
+    if has_key(bors, "lite-mode-backup") and not (already_enabled and has_backup):
+        bors.set_string("lite-mode-backup", json.dumps(snapshot))
+
+    if has_key(interface_s, "enable-animations"):
+        interface_s.set_boolean("enable-animations", False)
+    for key in LITE_MODE_BORS_KEYS:
+        if has_key(bors, key):
+            bors.set_boolean(key, False)
+    if has_key(bors, "lite-mode-enabled"):
+        bors.set_boolean("lite-mode-enabled", True)
+
+
+def disable_lite_mode(interface_s, bors):
+    """Restore animations/screensaver/widgets from bors['lite-mode-backup'] safely and disable lite mode."""
+    raw = bors.get_string("lite-mode-backup") if has_key(bors, "lite-mode-backup") else ""
+    restored = None
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict):
+            iface_data = parsed.get("interface") if isinstance(parsed.get("interface"), dict) else {}
+            bors_data = parsed.get("bors") if isinstance(parsed.get("bors"), dict) else {}
+            if iface_data or bors_data:
+                restored = (iface_data, bors_data)
+
+    if restored is not None:
+        iface_data, bors_data = restored
+        for key, value in iface_data.items():
+            if isinstance(value, bool) and has_key(interface_s, key):
+                interface_s.set_boolean(key, value)
+        for key, value in bors_data.items():
+            if isinstance(value, bool) and has_key(bors, key):
+                bors.set_boolean(key, value)
+    else:
+        if has_key(interface_s, "enable-animations"):
+            interface_s.set_boolean("enable-animations", True)
+        for key in ("app-grid-animations", "screensaver-enabled"):
+            if has_key(bors, key):
+                bors.set_boolean(key, True)
+
+    if has_key(bors, "lite-mode-backup"):
+        bors.set_string("lite-mode-backup", "")
+    if has_key(bors, "lite-mode-enabled"):
+        bors.set_boolean("lite-mode-enabled", False)
+
+
+def layout_chooser_group(bors=None, dock=None, title="Aranjarea mesei", description=None):
+    """Adw.PreferencesGroup with 3 selectable rows for Bors Clasic, Masă tradițională, and Compact."""
+    dock_s = dock if dock is not None else schema_settings("org.gnome.shell.extensions.dash-to-dock")
+    group = Adw.PreferencesGroup(
+        title=title,
+        description=description or "Alege cum sunt așezate dock-ul și bara de sus.",
+    )
+    buttons = {}
+    rows = {}
+    guard = [False]
+    first = None
+
+    def infer_current():
+        if has_key(bors, "desktop-layout"):
+            cur = bors.get_string("desktop-layout")
+            if cur in buttons:
+                return cur
+        if dock_s is not None:
+            for lid, _label, _sub, vals in LAYOUT_PRESETS:
+                checks = []
+                for k in ("dock-position", "extend-height", "dash-max-icon-size", "show-apps-at-top"):
+                    if not has_key(dock_s, k):
+                        continue
+                    v = vals[k]
+                    if isinstance(v, bool):
+                        checks.append(dock_s.get_boolean(k) == v)
+                    elif isinstance(v, int):
+                        checks.append(dock_s.get_int(k) == v)
+                    elif isinstance(v, str):
+                        checks.append(dock_s.get_string(k) == v)
+                if checks and all(checks):
+                    return lid
+        return None
+
+    def sync(*_):
+        guard[0] = True
+        try:
+            cur = infer_current()
+            for lid, btn in buttons.items():
+                btn.set_active(lid == cur)
+        finally:
+            guard[0] = False
+
+    def on_toggled(btn, lid):
+        if guard[0] or not btn.get_active():
+            return
+        guard[0] = True
+        try:
+            apply_layout_preset(lid, dock_s, bors)
+        finally:
+            guard[0] = False
+
+    for lid, label, sub, _vals in LAYOUT_PRESETS:
+        btn = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+        if first is None:
+            first = btn
+        else:
+            btn.set_group(first)
+        btn.connect("toggled", on_toggled, lid)
+        row = Adw.ActionRow(title=label, subtitle=sub, activatable_widget=btn)
+        row.add_prefix(btn)
+        group.add(row)
+        buttons[lid] = btn
+        rows[lid] = row
+
+    sync()
+    if has_key(bors, "desktop-layout"):
+        bors.connect("changed::desktop-layout", sync)
+    if dock_s is not None:
+        for k in ("dock-position", "extend-height", "dash-max-icon-size", "show-apps-at-top"):
+            if has_key(dock_s, k):
+                dock_s.connect(f"changed::{k}", sync)
+
+    group.buttons = buttons
+    group.rows = rows
+    group._keep = [s for s in (bors, dock_s) if s is not None]
     return group

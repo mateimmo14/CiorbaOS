@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic of the "soup events" (disk nearly full, battery nearly empty, memory nearly full). No GNOME Shell imports, so it is
 // unit-tested with plain node: tests/soup-logic.test.mjs. extension.js only reads the disk/battery and shows

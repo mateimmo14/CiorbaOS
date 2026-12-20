@@ -60,4 +60,20 @@ done
 apt-get -o APT::Architecture=arm64 -s dist-upgrade >plan
 grep '^Inst ciorba-store ' plan
 test "$(grep -c '^Inst ' plan)" = 1
+# Simulate an upgraded v0.7 system where ciorba-screensavers was not installed yet.
+: > status-upgrade
+for file in debs/*.deb; do
+    pkg=$(dpkg-deb -f "$file" Package)
+    [[ $pkg == ciorba-screensavers ]] && continue
+    dpkg-deb -f "$file" | sed -e '/^Package:/a Status: install ok installed' \
+        -e '/^Recommends:/d' \
+        -e '/^Package: ciorba-desktop$/,$s/^Version: .*/Version: 1.0/' >>status-upgrade
+    echo >>status-upgrade
+done
+for name in $(for file in debs/*.deb; do dpkg-deb -f "$file" Depends; done | tr -d , | sort -u | xargs -n1 | grep -v '^ciorba-' | sort -u); do
+    printf 'Package: %s\nStatus: install ok installed\nArchitecture: all\nVersion: 1\nDescription: fixture\n\n' "$name" >> status-upgrade
+done
+apt-get -o APT::Architecture=arm64 -o Dir::State::status="$work/status-upgrade" -s dist-upgrade >plan-screensavers
+grep '^Inst ciorba-desktop ' plan-screensavers
+grep '^Inst ciorba-screensavers ' plan-screensavers
 echo 'Both signed indexes and all seven packages verified.'

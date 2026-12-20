@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+
+[Unit]
+Description=Update user Flatpak applications
+ConditionKernelCommandLine=!boot=casper
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --user --noninteractive --assumeyes

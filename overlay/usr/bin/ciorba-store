@@ -28,7 +28,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 APP_ID = "os.ciorba.Store"
-VERSION = "0.8.0"
+VERSION = "1.0.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
 HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -63,6 +63,21 @@ def load_catalog(path=CATALOG):
         data = json.load(f)
     # curated Flathub apps that are not built for this CPU (Steam, Spotify, ... on arm64) are left out
     return data["categories"], filter_arch(data["apps"], machine_arch())
+
+
+def load_catalog_extras(path=CATALOG):
+    """Load optional 'bundles' and 'collections' sections from catalog.json."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return [], []
+    if not isinstance(data, dict):
+        return [], []
+    bundles = data.get("bundles")
+    collections = data.get("collections")
+    return (bundles if isinstance(bundles, list) else [],
+            collections if isinstance(collections, list) else [])
 
 
 def installed_apt():
@@ -242,6 +257,351 @@ def ro_count(n, one, few):
     return f"{fmt_num(n)}{de} {few}"
 
 
+def format_bytes_ro(n):
+    """Format a byte count in human-readable units with Romanian decimal comma (e.g. '42,5 MB', '1,2 GB')."""
+    try:
+        val = float(n)
+    except (TypeError, ValueError):
+        return "0 B"
+    if val <= 0:
+        return "0 B"
+    if val < 1024:
+        return f"{int(val)} B"
+    for unit in ("KB", "MB", "GB", "TB"):
+        val /= 1024.0
+        if val < 1024.0 or unit == "TB":
+            return f"{val:.1f} {unit}".replace(".", ",")
+    return "0 B"
+
+
+_PERM_FILESYSTEMS = {
+    "home": "Acces la fișierele personale",
+    "host": "Acces la întregul disc",
+    "host-os": "Acces la întregul disc",
+    "host-etc": "Acces la întregul disc",
+    "xdg-download": "Acces la folderul Descărcări",
+    "xdg-documents": "Acces la folderul Documente",
+    "xdg-pictures": "Acces la folderul Imagini",
+    "xdg-music": "Acces la folderul Muzică",
+    "xdg-videos": "Acces la folderul Video",
+    "xdg-desktop": "Acces la Desktop",
+    "xdg-config": "Acces la configurările utilizatorului",
+    "xdg-data": "Acces la configurările utilizatorului",
+    "xdg-cache": "Acces la configurările utilizatorului",
+}
+
+_PERM_SOCKETS = {
+    "wayland": "Afișare pe ecran",
+    "x11": "Afișare pe ecran",
+    "fallback-x11": "Afișare pe ecran",
+    "pulseaudio": "Acces la sunet",
+    "pipewire": "Acces la sunet",
+    "cups": "Acces la imprimantă",
+    "pcsc": "Acces la cititor de carduri",
+    "ssh-auth": "Acces la cheile SSH",
+    "gpg-agent": "Acces la cheile GPG",
+    "session-bus": "Acces complet la sesiunea desktop (D-Bus)",
+    "system-bus": "Acces complet la serviciile de sistem (D-Bus)",
+}
+
+_PERM_DEVICES = {
+    "all": "Acces la dispozitive hardware / cameră",
+    "dri": "Accelerare grafică (GPU)",
+    "kvm": "Virtualizare hardware (KVM)",
+    "usb": "Acces la dispozitive USB",
+    "input": "Acces la dispozitive de intrare",
+}
+
+_PERM_SHARED = {
+    "network": "Acces la internet",
+}
+
+_PERM_FEATURES = {
+    "bluetooth": "Acces la Bluetooth",
+    "canbus": "Acces la rețea CAN",
+    "devel": "Instrumente de depanare (ptrace)",
+}
+
+_PERM_BUS = {
+    "org.freedesktop.secrets": "Acces la portofelul de parole",
+    "org.gnome.keyring": "Acces la portofelul de parole",
+    "org.freedesktop.Flatpak": "Poate rula comenzi sau aplicații în afara izolației",
+    "org.freedesktop.Notifications": "Poate afișa notificări",
+    "org.freedesktop.portal.Background": "Poate rula în fundal",
+    "org.freedesktop.ScreenSaver": "Poate preveni blocarea ecranului",
+    "org.gnome.ScreenSaver": "Poate preveni blocarea ecranului",
+}
+
+
+def translate_permissions_ro(perms):
+    """Translate Flatpak sandbox permissions (dict/list/str) to deduplicated plain Romanian descriptions."""
+    if not perms:
+        return []
+    out = []
+
+    def add(desc):
+        if desc and desc not in out:
+            out.append(desc)
+
+    def handle_token(token, category=None):
+        if not isinstance(token, str):
+            return
+        tok = token.strip()
+        if not tok or tok.startswith("!"):
+            return
+        for prefix, cat in (("--filesystem=", "filesystems"), ("--socket=", "sockets"),
+                            ("--device=", "devices"), ("--share=", "shared"),
+                            ("--talk-name=", "bus"), ("--own-name=", "bus")):
+            if tok.startswith(prefix):
+                tok = tok[len(prefix):]
+                category = cat
+                break
+        if not tok or tok.startswith("!"):
+            return
+        if category in ("filesystems", None):
+            base = re.sub(r":(ro|rw|create)$", "", tok)
+            if base in _PERM_FILESYSTEMS:
+                add(_PERM_FILESYSTEMS[base])
+                return
+            if base.startswith(("xdg-config/", "xdg-data/", "xdg-cache/")):
+                add("Acces la configurările utilizatorului")
+                return
+            if base.startswith("xdg-run/pipewire"):
+                add("Acces la sunet")
+                return
+            if base.startswith("xdg-run/dconf"):
+                add("Acces la preferințele sistemului")
+                return
+            if base.startswith("xdg-run/gvfs"):
+                add("Acces la unități montate")
+                return
+            if base.startswith("~/"):
+                add("Acces la fișierele personale")
+                return
+            if base.startswith(("/media", "/mnt", "/run/media")):
+                add("Acces la unități externe")
+                return
+            if base.startswith("/"):
+                add("Acces la fișiere din sistem")
+                return
+            if category == "filesystems":
+                return
+        if category in ("shared", None) and tok in _PERM_SHARED:
+            add(_PERM_SHARED[tok])
+            return
+        if category in ("sockets", None) and tok in _PERM_SOCKETS:
+            add(_PERM_SOCKETS[tok])
+            return
+        if category in ("devices", None) and tok in _PERM_DEVICES:
+            add(_PERM_DEVICES[tok])
+            return
+        if category in ("features", None) and tok in _PERM_FEATURES:
+            add(_PERM_FEATURES[tok])
+            return
+        if category in ("bus", None):
+            for prefix, desc in _PERM_BUS.items():
+                if tok == prefix or tok.startswith(prefix + "."):
+                    add(desc)
+                    return
+
+    def walk(val, category=None):
+        if isinstance(val, dict):
+            for k, v in val.items():
+                kl = str(k).strip().lower()
+                if kl in ("context",):
+                    walk(v, None)
+                elif kl in ("filesystems", "filesystem"):
+                    walk(v, "filesystems")
+                elif kl in ("sockets", "socket"):
+                    walk(v, "sockets")
+                elif kl in ("devices", "device"):
+                    walk(v, "devices")
+                elif kl in ("shared", "share"):
+                    walk(v, "shared")
+                elif kl in ("features", "feature"):
+                    walk(v, "features")
+                elif kl in ("session-bus", "system-bus", "session bus policy", "system bus policy", "talk-name", "own-name", "talk", "own"):
+                    if isinstance(v, dict):
+                        for bname, bval in v.items():
+                            if isinstance(bval, str) and bval.strip().lower() != "none":
+                                handle_token(bname, "bus")
+                            else:
+                                walk(bval, "bus")
+                    else:
+                        walk(v, "bus")
+                else:
+                    walk(v, category)
+        elif isinstance(val, (list, tuple, set)):
+            for item in val:
+                if isinstance(item, (dict, list, tuple, set)):
+                    walk(item, category)
+                elif isinstance(item, str):
+                    for part in re.split(r"[;\n]+", item):
+                        handle_token(part, category)
+        elif isinstance(val, str):
+            text = val.strip()
+            if "[" in text and "=" in text or ("\n" in text and "=" in text):
+                sec = None
+                for raw_line in text.splitlines():
+                    line = raw_line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    if line.startswith("[") and line.endswith("]"):
+                        sec = line[1:-1].strip().lower()
+                        continue
+                    if "=" in line:
+                        k, v = line.split("=", 1)
+                        kl = k.strip().lower()
+                        if sec in ("session bus policy", "system bus policy"):
+                            if v.strip().lower() != "none":
+                                handle_token(k.strip(), "bus")
+                        else:
+                            cat = {"filesystems": "filesystems", "sockets": "sockets", "devices": "devices",
+                                   "shared": "shared", "features": "features"}.get(kl, category)
+                            for part in v.split(";"):
+                                handle_token(part, cat)
+            else:
+                for part in re.split(r"[;\s,]+", text):
+                    handle_token(part, category)
+
+    walk(perms)
+    return out
+
+
+def parse_apt_history(text, max_entries=10):
+    """Parse /var/log/apt/history.log stanzas into [{'date', 'command', 'summary'}], newest first."""
+    if not text or not isinstance(text, str):
+        return []
+
+    def parse_pkgs(raw):
+        if not raw:
+            return []
+        cleaned = re.sub(r"\([^)]*\)", "", raw)
+        pkgs = []
+        for item in cleaned.split(","):
+            pkg = item.strip().split(":")[0].strip()
+            if pkg:
+                pkgs.append(pkg)
+        return pkgs
+
+    entries = []
+    for stanza in re.split(r"\r?\n\s*\r?\n", text.strip()):
+        fields = {}
+        for line in stanza.splitlines():
+            if ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            fields[k.strip()] = v.strip()
+        inst = parse_pkgs(fields.get("Install", ""))
+        upg = parse_pkgs(fields.get("Upgrade", ""))
+        rem = parse_pkgs(fields.get("Remove", "")) + parse_pkgs(fields.get("Purge", ""))
+        reinst = parse_pkgs(fields.get("Reinstall", ""))
+        downg = parse_pkgs(fields.get("Downgrade", ""))
+        if not (inst or upg or rem or reinst or downg):
+            continue
+        parts = []
+        if inst:
+            parts.append(ro_count(len(inst), "pachet instalat", "pachete instalate"))
+        if upg:
+            parts.append(ro_count(len(upg), "pachet actualizat", "pachete actualizate"))
+        if rem:
+            parts.append(ro_count(len(rem), "pachet eliminat", "pachete eliminate"))
+        if not parts and reinst:
+            parts.append(ro_count(len(reinst), "pachet reinstalat", "pachete reinstalate"))
+        if not parts and downg:
+            parts.append(ro_count(len(downg), "pachet retrogradat", "pachete retrogradate"))
+        summary = ", ".join(parts)
+        ciorba_pkgs = list(dict.fromkeys(p for p in (inst + upg + rem + reinst + downg) if p.startswith("ciorba-")))
+        if ciorba_pkgs:
+            shown = ", ".join(ciorba_pkgs[:5]) + ("…" if len(ciorba_pkgs) > 5 else "")
+            summary += f" (CiorbaOS: {shown})"
+        date_str = " ".join((fields.get("Start-Date") or "").split())
+        command = fields.get("Commandline") or ""
+        entries.append({"date": date_str, "command": command, "summary": summary})
+
+    entries.reverse()
+    if max_entries is not None:
+        return entries[:max(0, int(max_entries))]
+    return entries
+
+
+def flatpak_installed_permissions(app_id):
+    """Return raw `flatpak info --show-permissions <id>` output or None."""
+    if not valid_app_id(app_id) or not GLib.find_program_in_path("flatpak"):
+        return None
+    try:
+        r = subprocess.run(["flatpak", "info", "--show-permissions", app_id],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 and r.stdout.strip() else None
+
+
+def flatpak_timer_status(unit="ciorba-flatpak-update.timer"):
+    """Safely check (available, enabled) for the user systemd timer without crashing if no user bus exists."""
+    if not GLib.find_program_in_path("systemctl"):
+        return False, False
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-enabled", unit],
+                           capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False, False
+    out = (r.stdout or "").strip().lower()
+    err = (r.stderr or "").strip().lower()
+    if "failed to connect to bus" in err or "not found" in err or not out:
+        return False, False
+    if out in ("enabled", "enabled-runtime"):
+        return True, True
+    if out in ("disabled", "static", "indirect", "masked"):
+        return True, False
+    return False, False
+
+
+def _parse_screenshots(raw):
+    if not isinstance(raw, list):
+        return []
+    urls = []
+    for item in raw:
+        url = None
+        if isinstance(item, str):
+            url = item
+        elif isinstance(item, dict):
+            sizes = item.get("sizes")
+            if isinstance(sizes, list) and sizes:
+                candidates = []
+                for s in sizes:
+                    if not isinstance(s, dict):
+                        continue
+                    src = s.get("src") or s.get("url")
+                    if not isinstance(src, str) or not src.startswith(("https://", "http://")):
+                        continue
+                    try:
+                        w = int(s.get("width") or 0)
+                    except (TypeError, ValueError):
+                        w = 0
+                    candidates.append((abs(w - 1000) if w else 99999, src))
+                if candidates:
+                    candidates.sort(key=lambda pair: pair[0])
+                    url = candidates[0][1]
+            if not url:
+                u = item.get("url") or item.get("src")
+                if isinstance(u, str):
+                    url = u
+        if isinstance(url, str) and url.startswith(("https://", "http://")) and url not in urls:
+            urls.append(url)
+            if len(urls) >= 5:
+                break
+    return urls
+
+
+def _parse_size(val):
+    if isinstance(val, (int, float)) and val > 0:
+        return int(val)
+    if isinstance(val, str) and val.isdigit() and int(val) > 0:
+        return int(val)
+    return None
+
+
 def parse_hit(hit):
     """One Flathub hit (search/collection/appstream JSON) -> our app dict, or None when unusable."""
     if not isinstance(hit, dict):
@@ -255,6 +615,14 @@ def parse_hit(hit):
         return None
     arches = hit.get("arches")
     icon = hit.get("icon")
+    meta = hit.get("metadata") if isinstance(hit.get("metadata"), dict) else {}
+    rels = hit.get("releases") if isinstance(hit.get("releases"), list) else []
+    rel0 = rels[0] if rels and isinstance(rels[0], dict) else {}
+    dl_size = _parse_size(hit.get("download_size")) or _parse_size(meta.get("download_size")) or _parse_size(rel0.get("download_size"))
+    inst_size = _parse_size(hit.get("installed_size")) or _parse_size(meta.get("installed_size")) or _parse_size(rel0.get("installed_size")) or _parse_size(rel0.get("size"))
+    perms = hit.get("permissions")
+    if perms is None and meta:
+        perms = meta.get("permissions")
     return {
         "id": "flatpak:" + app_id, "name": str(hit.get("name") or app_id), "summary": str(hit.get("summary") or ""),
         "category": None, "source": "flatpak", "ref": app_id, "icon": None,
@@ -266,6 +634,10 @@ def parse_hit(hit):
         "installs": int(hit["installs_last_month"]) if isinstance(hit.get("installs_last_month"), (int, float)) else None,
         "arches": [a for a in arches if isinstance(a, str)] if isinstance(arches, list) else [],
         "flathub": True,
+        "screenshots": _parse_screenshots(hit.get("screenshots")),
+        "download_size": dl_size,
+        "installed_size": inst_size,
+        "permissions": perms,
     }
 
 
@@ -379,6 +751,10 @@ def icon_path(app_id):
     return os.path.join(cache_root(), "icons", app_id + ".png")
 
 
+def screenshot_path(url):
+    return os.path.join(cache_root(), "screenshots", hashlib.sha1(url.encode("utf-8")).hexdigest() + ".img")
+
+
 def icon_url(app):
     return app.get("icon_url") or f"{FLATHUB_ICONS}/{app['ref']}.png"
 
@@ -387,7 +763,7 @@ def looks_like_image(head):
     return head.startswith(b"\x89PNG") or head.startswith(b"\xff\xd8\xff")
 
 
-def download_icon(url, path, timeout=12):
+def download_icon(url, path, timeout=12, max_bytes=2 * 1024 * 1024):
     if not url.startswith(("https://", "http://")):
         return False
     tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
@@ -395,7 +771,7 @@ def download_icon(url, path, timeout=12):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            blob = r.read(2 * 1024 * 1024)
+            blob = r.read(max_bytes)
         if not looks_like_image(blob[:4]):
             return False
         with open(tmp, "wb") as f:
@@ -874,12 +1250,14 @@ class StoreWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Ciorba Store", default_width=1000, default_height=720)
         self.categories, self.catalog = load_catalog()
+        self.bundles, self.collections = load_catalog_extras()
         self.installed_apt = set()
         self.installed_fp = set()
         self.installed_fp_info = {}
         self.installed_fp_scopes = {}
         self.busy = set()
         self.buttons = []
+        self.bundle_buttons = []
         self.log = Gtk.TextBuffer()
         self.search_gen = 0
         self.search_timer = 0
@@ -887,6 +1265,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.updates = None
         self.check_id = 0
         self.release_status = "Caută actualizări pentru CiorbaOS"
+        self.release_upgrade_available = False
         self.task_active = False   # one helper job chain at a time (apt/dpkg hold a lock)
         self.task_waiting = []
 
@@ -918,6 +1297,21 @@ class StoreWindow(Adw.ApplicationWindow):
         self.buttons = [x for x in self.buttons if not self._gone(x)]
         for b in self.buttons:
             b.sync()
+        self.bundle_buttons = [(k, b) for k, b in self.bundle_buttons if not self._gone(b)]
+        for b_key, b in self.bundle_buttons:
+            self._sync_bundle_button(b_key, b)
+
+    def _sync_bundle_button(self, b_key, btn):
+        btn.set_child(None)
+        if b_key in self.busy:
+            box = Gtk.Box(spacing=8)
+            box.append(Gtk.Spinner(spinning=True))
+            box.append(Gtk.Label(label="Se lucrează…"))
+            btn.set_child(box)
+            btn.set_sensitive(False)
+        else:
+            btn.set_label("Instalează pachetul")
+            btn.set_sensitive(True)
 
     def refresh_installed(self, then=None):
         def work():
@@ -959,6 +1353,7 @@ class StoreWindow(Adw.ApplicationWindow):
         header.set_title_widget(switcher)
         menu = Gio.Menu()
         menu.append("Reîmprospătează listele de pachete", "win.refresh")
+        menu.append("Deschide Actualizatorul de sistem", "win.system-upgrade")
         menu.append("Arată jurnalul de activitate", "win.log")
         menu.append("Despre Ciorba Store", "win.about")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True))
@@ -1011,6 +1406,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         # actions
         for name, cb in (("refresh", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], done=self.after_update_check)),
+                         ("system-upgrade", lambda *_: self.launch_system_upgrade()),
                          ("log", lambda *_: self.show_log()),
                          ("about", lambda *_: self.show_about())):
             act = Gio.SimpleAction.new(name, None)
@@ -1024,6 +1420,20 @@ class StoreWindow(Adw.ApplicationWindow):
                                           Gtk.CallbackAction.new(lambda *_: self.search_btn.set_active(True) or True)))
         self.add_controller(key)
         self.progress_pulse_id = 0
+
+    def _resolve_collection_apps(self, col):
+        by_key = {}
+        for a in self.catalog:
+            by_key.setdefault(a["ref"], a)
+            by_key.setdefault(a["id"], a)
+        out = []
+        seen = set()
+        for target in col.get("apps") or []:
+            app = by_key.get(target)
+            if app and self.key(app) not in seen:
+                seen.add(self.key(app))
+                out.append(app)
+        return out
 
     def _build_explore(self):
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -1082,6 +1492,78 @@ class StoreWindow(Adw.ApplicationWindow):
         self.featured_box.append(flow)
         col.append(self.featured_box)
 
+        # collections ("Meniuri tematice")
+        self.collections_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, visible=bool(self.collections))
+        ct = Gtk.Label(label="Meniuri tematice", xalign=0)
+        ct.add_css_class("section-title")
+        self.collections_box.append(ct)
+        cflow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
+                            homogeneous=True, row_spacing=12, column_spacing=12)
+        for item in self.collections:
+            c_icon = item.get("icon") or "view-grid-symbolic"
+            if not theme.has_icon(c_icon):
+                c_icon = "view-grid-symbolic"
+            card_btn = Gtk.Button(has_frame=False)
+            card_btn.add_css_class("app-card")
+            inner = Gtk.Box(spacing=12)
+            img = Gtk.Image.new_from_icon_name(c_icon)
+            img.set_pixel_size(36)
+            img.set_valign(Gtk.Align.CENTER)
+            inner.append(img)
+            txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+            nm = Gtk.Label(label=item.get("name") or item.get("id") or "", xalign=0, ellipsize=Pango.EllipsizeMode.END)
+            nm.add_css_class("app-name")
+            txt.append(nm)
+            desc = Gtk.Label(label=item.get("description") or "", xalign=0, wrap=True, lines=2,
+                             ellipsize=Pango.EllipsizeMode.END, wrap_mode=Pango.WrapMode.WORD_CHAR)
+            desc.add_css_class("app-summary")
+            txt.append(desc)
+            resolved = self._resolve_collection_apps(item)
+            cnt = Gtk.Label(label=ro_count(len(resolved), "aplicație", "aplicații"), xalign=0)
+            cnt.add_css_class("dim-label")
+            cnt.add_css_class("caption")
+            txt.append(cnt)
+            inner.append(txt)
+            card_btn.set_child(inner)
+            card_btn.connect("clicked", lambda _b, c=item: self.show_collection(c))
+            cflow.append(card_btn)
+        self.collections_box.append(cflow)
+        col.append(self.collections_box)
+
+        # bundles ("Pachete gata făcute")
+        self.bundles_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, visible=bool(self.bundles))
+        bt = Gtk.Label(label="Pachete gata făcute", xalign=0)
+        bt.add_css_class("section-title")
+        self.bundles_box.append(bt)
+        blist = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        blist.add_css_class("boxed-list")
+        self.bundle_buttons = []
+        for bundle in self.bundles:
+            b_icon = bundle.get("icon") or "view-grid-symbolic"
+            if not theme.has_icon(b_icon):
+                b_icon = "view-grid-symbolic"
+            row = Adw.ActionRow(
+                title=GLib.markup_escape_text(bundle.get("name") or bundle.get("id") or ""),
+                subtitle=GLib.markup_escape_text(bundle.get("description") or ""),
+            )
+            row.set_subtitle_lines(2)
+            icon_w = Gtk.Image.new_from_icon_name(b_icon)
+            icon_w.set_pixel_size(32)
+            row.add_prefix(icon_w)
+            b_btn = Gtk.Button(label="Instalează pachetul", valign=Gtk.Align.CENTER)
+            b_btn.add_css_class("suggested-action")
+            b_btn.add_css_class("get-button")
+            b_btn.was_rooted = False
+            b_btn.connect("notify::root", lambda w, *_: setattr(w, "was_rooted", w.was_rooted or w.get_root() is not None))
+            b_btn.connect("clicked", lambda _b, bndl=bundle: self.install_bundle(bndl))
+            b_key = f"bundle:{bundle.get('id', '')}"
+            self.bundle_buttons.append((b_key, b_btn))
+            self._sync_bundle_button(b_key, b_btn)
+            row.add_suffix(b_btn)
+            blist.append(row)
+        self.bundles_box.append(blist)
+        col.append(self.bundles_box)
+
         # curated list of the selected category ("Alese de noi"); also the offline fallback on "Toate"
         self.curated_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.list_title = Gtk.Label(label="Alese de noi", xalign=0)
@@ -1103,6 +1585,70 @@ class StoreWindow(Adw.ApplicationWindow):
         self.chips.select_child(self.chips.get_child_at_index(0))
         return scroll
 
+    def show_collection(self, col):
+        apps = self._resolve_collection_apps(col)
+        dlg = Adw.Dialog(title=col.get("name") or "Meniu tematic", content_width=620, content_height=580)
+        tb = Adw.ToolbarView()
+        tb.add_top_bar(Adw.HeaderBar())
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(maximum_size=580, margin_top=14, margin_bottom=24, margin_start=18, margin_end=18)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        c_icon = col.get("icon") or "view-grid-symbolic"
+        if not theme.has_icon(c_icon):
+            c_icon = "view-grid-symbolic"
+        head = Gtk.Box(spacing=12)
+        img = Gtk.Image.new_from_icon_name(c_icon)
+        img.set_pixel_size(48)
+        head.append(img)
+        htxt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        ht = Gtk.Label(label=col.get("name") or "", xalign=0, wrap=True)
+        ht.add_css_class("title-2")
+        htxt.append(ht)
+        if col.get("description"):
+            hd = Gtk.Label(label=col["description"], xalign=0, wrap=True)
+            hd.add_css_class("dim-label")
+            htxt.append(hd)
+        head.append(htxt)
+        box.append(head)
+        if apps:
+            lst = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+            lst.add_css_class("boxed-list")
+            for a in apps:
+                lst.append(app_row(self, a))
+            box.append(lst)
+        else:
+            box.append(compact_status("folder-symbolic", "Nicio aplicație disponibilă",
+                                      "Aplicațiile din acest meniu nu sunt disponibile pentru această arhitectură."))
+        clamp.set_child(box)
+        scroll.set_child(clamp)
+        tb.set_content(scroll)
+        dlg.set_child(tb)
+        dlg.present(self.get_visible_dialog() or self)
+
+    def install_bundle(self, bundle):
+        b_id = bundle.get("id") or ""
+        b_name = bundle.get("name") or b_id
+        b_key = f"bundle:{b_id}"
+        if b_key in self.busy:
+            return
+        pkgs = [p for p in (bundle.get("packages") or [])
+                if isinstance(p, str) and APT_NAME.match(p) and not p.endswith("-")]
+        missing = [p for p in pkgs if p not in self.installed_apt]
+        if not missing:
+            self.toast("Deja instalat")
+            return
+        jobs = [["apt-install"] + missing[i:i + 9] for i in range(0, len(missing), 9)]
+        self.busy.add(b_key)
+        self.sync_buttons()
+
+        def finished(ok):
+            self.busy.discard(b_key)
+            self.refresh_installed()
+            self.toast(f"{b_name} e pe masă!" if ok else f"Nu a mers pentru {b_name}.", None if ok else "Detalii")
+
+        self.run_task(f"Se instalează {b_name}…", jobs, done=finished, quiet_toast=True)
+
     def show_category(self, cat):
         """Fill the Explore page for a category (None = everything, popular first)."""
         self.app_list.remove_all()
@@ -1113,11 +1659,16 @@ class StoreWindow(Adw.ApplicationWindow):
         self.curated_all = curated
         self.curated_box.set_visible(cat is not None and bool(curated))
         self.featured_box.set_visible(cat is None)
-        # on "Toate" the Flathub shelf comes first (the curated list is only the offline fallback below it)
+        self.collections_box.set_visible(cat is None and bool(self.collections))
+        self.bundles_box.set_visible(cat is None and bool(self.bundles))
+        # on "Toate" the Flathub shelf comes after featured/collections/bundles (curated list is only offline fallback)
         if cat is None:
-            self.explore_col.reorder_child_after(self.fh_box, self.featured_box)
+            self.explore_col.reorder_child_after(self.collections_box, self.featured_box)
+            self.explore_col.reorder_child_after(self.bundles_box, self.collections_box)
+            self.explore_col.reorder_child_after(self.fh_box, self.bundles_box)
         else:
             self.explore_col.reorder_child_after(self.curated_box, self.featured_box)
+            self.explore_col.reorder_child_after(self.fh_box, self.curated_box)
         names = {c["id"]: c["name"] for c in self.all_categories}
         self.fh_title.set_label("Populare pe Flathub" if cat is None else f"{names.get(cat, 'Flathub')} pe Flathub")
         if cat is None:
@@ -1170,7 +1721,32 @@ class StoreWindow(Adw.ApplicationWindow):
         scroll.set_child(clamp)
         self.installed_holder.set_child(scroll)
 
+    def launch_system_upgrade(self):
+        try:
+            app_info = Gio.DesktopAppInfo.new("os.ciorba.Upgrade.desktop")
+        except (GLib.Error, TypeError):
+            app_info = None
+        if app_info is not None:
+            try:
+                app_info.launch([], None)
+                return
+            except GLib.Error:
+                pass
+        if GLib.find_program_in_path("ciorba-upgrade"):
+            try:
+                Gio.Subprocess.new(["ciorba-upgrade"], Gio.SubprocessFlags.NONE)
+                return
+            except GLib.Error:
+                pass
+        self.toast("Actualizatorul de sistem nu este disponibil.")
+
     def rebuild_updates_page(self):
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(maximum_size=760, margin_top=18, margin_bottom=28, margin_start=18, margin_end=18)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        clamp.set_child(col)
+        scroll.set_child(clamp)
+
         check = Gtk.Button(label="Caută actualizări")
         check.add_css_class("pill")
         check.connect("clicked", lambda *_: self.run_task(
@@ -1185,11 +1761,113 @@ class StoreWindow(Adw.ApplicationWindow):
         description += ("\n\n„Actualizează tot” verifică și instalează actualizările pentru CiorbaOS, "
                         "sistem și aplicații, inclusiv Flatpak.\nDupă actualizarea desktopului, reconectează-te.")
         page = status_page("software-update-available-symbolic", title, description)
+        page.set_vexpand(False)
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER)
         for button in (go, check, notes):
             actions.append(button)
         page.set_child(actions)
-        self.updates_holder.set_child(page)
+        col.append(page)
+
+        if self.release_upgrade_available:
+            upg_group = Adw.PreferencesGroup()
+            upg_row = Adw.ActionRow(
+                title="Versiune nouă CiorbaOS disponibilă",
+                subtitle="Deschide Actualizatorul de sistem pentru actualizarea completă a ediției.",
+            )
+            upg_row.add_prefix(Gtk.Image.new_from_icon_name("system-software-update-symbolic"))
+            upg_btn = Gtk.Button(label="Deschide Actualizatorul de sistem", valign=Gtk.Align.CENTER)
+            upg_btn.add_css_class("suggested-action")
+            upg_btn.add_css_class("pill")
+            upg_btn.connect("clicked", lambda *_: self.launch_system_upgrade())
+            upg_row.add_suffix(upg_btn)
+            upg_group.add(upg_row)
+            col.append(upg_group)
+
+        auto_group = Adw.PreferencesGroup(title="Actualizări automate")
+        fp_row = Adw.SwitchRow(
+            title="Actualizări automate Flatpak (săptămânal)",
+            subtitle="Verifică și aplică săptămânal actualizările aplicațiilor Flatpak.",
+            sensitive=False,
+        )
+        fp_row._ciorba_ready = False
+        fp_row._ciorba_alive = True
+        fp_row.connect("destroy", lambda *_: setattr(fp_row, "_ciorba_alive", False))
+
+        def on_fp_switch(row, _param):
+            if not getattr(row, "_ciorba_ready", False):
+                return
+            want = row.get_active()
+            row.set_sensitive(False)
+
+            def apply_timer():
+                action = "enable" if want else "disable"
+                try:
+                    r = subprocess.run(
+                        ["systemctl", "--user", action, "--now", "ciorba-flatpak-update.timer"],
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    ok = (r.returncode == 0)
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+
+                def done_apply():
+                    if not row._ciorba_alive:
+                        return False
+                    row.set_sensitive(True)
+                    if not ok:
+                        row._ciorba_ready = False
+                        row.set_active(not want)
+                        row._ciorba_ready = True
+                        self.toast("Nu am putut modifica actualizările automate Flatpak.")
+                    return False
+
+                GLib.idle_add(done_apply)
+
+            threading.Thread(target=apply_timer, daemon=True).start()
+
+        fp_row.connect("notify::active", on_fp_switch)
+
+        def load_timer_state():
+            avail, enabled = flatpak_timer_status()
+
+            def apply_state():
+                if not fp_row._ciorba_alive:
+                    return False
+                fp_row._ciorba_ready = False
+                fp_row.set_active(enabled)
+                fp_row.set_sensitive(avail)
+                if not avail:
+                    fp_row.set_subtitle("Indisponibil în această sesiune (serviciul systemd de utilizator lipsește).")
+                fp_row._ciorba_ready = True
+                return False
+
+            GLib.idle_add(apply_state)
+
+        threading.Thread(target=load_timer_state, daemon=True).start()
+        auto_group.add(fp_row)
+        col.append(auto_group)
+
+        hist_group = Adw.PreferencesGroup(title="Istoric actualizări")
+        hist_path = os.environ.get("CIORBA_APT_HISTORY", "/var/log/apt/history.log")
+        try:
+            with open(hist_path, encoding="utf-8", errors="replace") as f:
+                hist_entries = parse_apt_history(f.read())
+        except OSError:
+            hist_entries = []
+        if not hist_entries:
+            hist_group.add(Adw.ActionRow(title="Nu există încă un istoric de actualizări."))
+        else:
+            for entry in hist_entries:
+                sub = " • ".join(p for p in (entry.get("date"), entry.get("command")) if p)
+                row = Adw.ActionRow(
+                    title=GLib.markup_escape_text(entry.get("summary") or entry.get("command") or "Operațiune APT"),
+                    subtitle=GLib.markup_escape_text(sub),
+                )
+                row.set_subtitle_lines(2)
+                hist_group.add(row)
+        col.append(hist_group)
+
+        self.updates_holder.set_child(scroll)
         self.updates_page.set_needs_attention(bool(self.updates))
         self.updates_page.set_badge_number(self.updates or 0)
 
@@ -1199,6 +1877,7 @@ class StoreWindow(Adw.ApplicationWindow):
         else:
             self.check_id += 1
             self.updates = None
+            self.release_upgrade_available = False
             self.release_status = "Verificarea a eșuat. Consultă detaliile."
             self.rebuild_updates_page()
 
@@ -1208,7 +1887,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         def done(result):
             if check_id == self.check_id:
-                self.updates, self.release_status = result
+                self.updates, self.release_status, self.release_upgrade_available = result
                 self.rebuild_updates_page()
             return False
 
@@ -1219,9 +1898,11 @@ class StoreWindow(Adw.ApplicationWindow):
                                                    env={**os.environ, "LC_ALL": "C"})
                 plan = query("apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade")
                 sources = query("apt-cache", "madison", "ciorba-release")
-                result = update_summary(plan, sources)
+                count, title = update_summary(plan, sources)
+                has_rel = bool(re.search(r"^Inst ciorba-release(?::\S+)? (?:\[[^]]+\] )?\(([0-9.]+)", plan, re.M))
+                result = (count, title, has_rel)
             except (OSError, subprocess.SubprocessError):
-                result = None, "Nu am putut verifica actualizările."
+                result = (None, "Nu am putut verifica actualizările.", False)
             GLib.idle_add(done, result)
 
         threading.Thread(target=work, daemon=True).start()
@@ -1342,7 +2023,7 @@ class StoreWindow(Adw.ApplicationWindow):
         dlg.add_response("remove", "Elimină")
         dlg.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
-        dlg.choose(self, None, lambda d, r: self._remove_answer(d, r, app))
+        dlg.choose(self.get_visible_dialog() or self, None, lambda d, r: self._remove_answer(d, r, app))
 
     def _remove_answer(self, dlg, res, app):
         if dlg.choose_finish(res) == "remove":
@@ -1450,6 +2131,8 @@ class StoreWindow(Adw.ApplicationWindow):
     def show_detail(self, app):
         app = dict(app)
         dlg = Adw.Dialog(title=app["name"], content_width=560, content_height=640)
+        alive = [True]
+        dlg.connect("closed", lambda *_: alive.__setitem__(0, False))
         tb = Adw.ToolbarView()
         tb.add_top_bar(Adw.HeaderBar())
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -1484,6 +2167,54 @@ class StoreWindow(Adw.ApplicationWindow):
         btn.add_css_class("pill")
         col.append(btn)
 
+        gallery_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
+        carousel = Adw.Carousel(spacing=8, allow_mouse_drag=True, allow_scroll_wheel=True)
+        carousel.set_size_request(-1, 240)
+        dots = Adw.CarouselIndicatorDots(carousel=carousel)
+        gallery_box.append(carousel)
+        gallery_box.append(dots)
+        col.append(gallery_box)
+        loaded_shots = set()
+
+        def populate_screenshots(urls):
+            new_urls = [u for u in (urls or []) if u not in loaded_shots][:5]
+            if not new_urls or not alive[0]:
+                return
+            for u in new_urls:
+                loaded_shots.add(u)
+
+            def fetch_all():
+                for u in new_urls:
+                    if not alive[0]:
+                        return
+                    p = screenshot_path(u)
+                    ok = os.path.exists(p) and os.path.getsize(p) > 0
+                    if not ok:
+                        ok = download_icon(u, p, max_bytes=5 * 1024 * 1024)
+                    if ok and alive[0]:
+                        def add_shot(path=p):
+                            if not alive[0]:
+                                return False
+                            try:
+                                tex = Gdk.Texture.new_from_filename(path)
+                            except GLib.Error:
+                                try:
+                                    os.unlink(path)
+                                except OSError:
+                                    pass
+                                return False
+                            pic = Gtk.Picture.new_for_paintable(tex)
+                            pic.set_content_fit(Gtk.ContentFit.CONTAIN)
+                            pic.set_can_shrink(True)
+                            pic.set_hexpand(True)
+                            pic.set_size_request(460, 240)
+                            carousel.append(pic)
+                            gallery_box.set_visible(True)
+                            return False
+                        GLib.idle_add(add_shot)
+
+            threading.Thread(target=fetch_all, daemon=True).start()
+
         facts = Adw.PreferencesGroup(margin_top=6)
         rows = {}
 
@@ -1501,12 +2232,56 @@ class StoreWindow(Adw.ApplicationWindow):
             if app.get("installs") is not None or app.get("flathub"):
                 fact("installs", "Popularitate", ro_count(app["installs"], "instalare", "instalări") + " luna trecută"
                      if app.get("installs") is not None else "—")
+            size_row = fact("size", "Dimensiune", "—")
+            size_row.set_visible(False)
             fact("id", "Identificator", app["ref"])
         else:
             fact("source", "Sursă", "Ubuntu (apt)")
             fact("id", "Pachet", app["ref"])
         col.append(facts)
+
+        perms_group = Adw.PreferencesGroup(title="Permisiuni", margin_top=6, visible=False)
+        perm_rows = []
+        col.append(perms_group)
+
+        def populate_size():
+            if "size" not in rows:
+                return
+            dl = app.get("download_size")
+            inst = app.get("installed_size")
+            parts = []
+            if dl:
+                parts.append(f"Descărcare: {format_bytes_ro(dl)}")
+            if inst:
+                parts.append(f"Instalat: {format_bytes_ro(inst)}")
+            if parts:
+                rows["size"].set_subtitle(GLib.markup_escape_text(" • ".join(parts)))
+                rows["size"].set_visible(True)
+
+        def populate_permissions(perms):
+            for r in perm_rows:
+                perms_group.remove(r)
+            perm_rows.clear()
+            if perms is None:
+                perms_group.set_visible(False)
+                return
+            items = translate_permissions_ro(perms)
+            if not items:
+                row = Adw.ActionRow(title="Nu solicită permisiuni speciale")
+                perms_group.add(row)
+                perm_rows.append(row)
+            else:
+                for desc in items:
+                    row = Adw.ActionRow(title=GLib.markup_escape_text(desc))
+                    row.add_prefix(Gtk.Image.new_from_icon_name("security-medium-symbolic"))
+                    perms_group.add(row)
+                    perm_rows.append(row)
+            perms_group.set_visible(True)
+
         if app["source"] == "flatpak":
+            populate_size()
+            populate_permissions(app.get("permissions"))
+            populate_screenshots(app.get("screenshots"))
             link = Gtk.LinkButton.new_with_label(FLATHUB_WEB + app["ref"], "Deschide pagina din Flathub")
             link.set_halign(Gtk.Align.CENTER)
             col.append(link)
@@ -1514,9 +2289,12 @@ class StoreWindow(Adw.ApplicationWindow):
             note.add_css_class("dim-label")
             note.add_css_class("caption")
             col.append(note)
-            if app.get("license") is None:
-                self._load_detail_info(app, rows, title, dev_label, dev, verified, summary)
-        dlg.present(self)
+            if not app.get("_detail_loaded"):
+                self._load_detail_info(
+                    app, rows, title, dev_label, dev, verified, summary,
+                    alive, populate_size, populate_permissions, populate_screenshots,
+                )
+        dlg.present(self.get_visible_dialog() or self)
 
     @staticmethod
     def _license_text(app):
@@ -1526,18 +2304,29 @@ class StoreWindow(Adw.ApplicationWindow):
         free = app.get("free")
         return lic + (" (liberă)" if free is True else " (proprietară)" if free is False else "")
 
-    def _load_detail_info(self, app, rows, title, dev_label, dev_box, verified, summary):
+    def _load_detail_info(self, app, rows, title, dev_label, dev_box, verified, summary,
+                          alive=None, populate_size=None, populate_permissions=None, populate_screenshots=None):
         def work():
+            info = {}
             try:
-                info = flathub_app_info(app["ref"])
+                info = flathub_app_info(app["ref"]) or {}
             except Exception as e:
                 print("ciorba-store: Flathub:", e, file=sys.stderr)
-                info = None
+            if app["ref"] in self.installed_fp and not info.get("permissions"):
+                local_perms = flatpak_installed_permissions(app["ref"])
+                if local_perms:
+                    info = dict(info, permissions=local_perms)
             GLib.idle_add(done, info)
 
         def done(info):
+            if alive is not None and not alive[0]:
+                return False
             info = info or {}
-            app.update({k: v for k, v in info.items() if v not in (None, "", []) and k in ("license", "free", "developer")})
+            app["_detail_loaded"] = True
+            for k in ("license", "free", "developer", "screenshots", "download_size", "installed_size", "permissions"):
+                v = info.get(k)
+                if v not in (None, "", []):
+                    app[k] = v
             rows["license"].set_subtitle(GLib.markup_escape_text(self._license_text(app) or "—"))
             if "installs" in rows and app.get("installs") is None:
                 rows["installs"].set_subtitle("—")
@@ -1547,6 +2336,12 @@ class StoreWindow(Adw.ApplicationWindow):
             if not app["summary"] and info.get("summary"):
                 summary.set_label(info["summary"])
                 summary.set_visible(True)
+            if populate_size:
+                populate_size()
+            if populate_permissions:
+                populate_permissions(app.get("permissions"))
+            if populate_screenshots:
+                populate_screenshots(app.get("screenshots"))
             return False
 
         threading.Thread(target=work, daemon=True).start()

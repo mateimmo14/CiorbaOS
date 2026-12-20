@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic of the automatic day/night look. No GNOME Shell imports: tests/theme-logic.test.mjs.
 // The values are exactly what Bun venit (ciorba-welcome, LOOKS / _look_toggled) writes for its look picker.
@@ -36,3 +36,19 @@ export function themeStep(lastPeriod, period, current) {
         writes['gtk-theme'] = look.theme;
     return {period, writes};
 }
+
+export function fourStagePeriod(hour) {
+    const h = ((Math.floor(hour) % 24) + 24) % 24;
+    if (h >= 6 && h <= 10)
+        return 'dimineata';
+    if (h >= 11 && h <= 16)
+        return 'pranz';
+    if (h >= 17 && h <= 20)
+        return 'seara';
+    return 'noapte';
+}
+
+export function schemeForStage(stage) {
+    return stage === 'dimineata' || stage === 'pranz' ? 'default' : 'prefer-dark';
+}
+

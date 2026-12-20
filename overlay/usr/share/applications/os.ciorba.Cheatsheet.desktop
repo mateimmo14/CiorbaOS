@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cartea de bucate
+GenericName=Scurtături și dicționar
+Comment=Manualul de scurtături și dicționarul de nume CiorbaOS
+Exec=ciorba-cheatsheet
+Icon=os.ciorba.Cheatsheet
+Terminal=false
+Categories=Utility;Documentation;
+Keywords=shortcuts;cheatsheet;help;scurtături;manual;dicționar;
+StartupWMClass=os.ciorba.Cheatsheet

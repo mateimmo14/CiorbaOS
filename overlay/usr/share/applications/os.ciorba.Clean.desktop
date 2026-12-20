@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
 [Desktop Entry]
 Type=Application
 Name=Curățenie
 GenericName=Eliberare spațiu
-Exec=kitty --class os.ciorba.Clean ciorba-clean
+Comment=Verifică și eliberează spațiul ocupat pe disc
+Exec=ciorba-clean
 Icon=user-trash
 Terminal=false
 Categories=GTK;Utility;

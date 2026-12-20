@@ -9,7 +9,10 @@ the accent) and a control whose schema or key does not exist is simply not shown
 
   ciorba-gusturi [--page=aspect|culoare|fundal|animatii|dock|obiceiuri]
 """
+import json
 import os
+import shutil
+import subprocess
 import sys
 
 import gi
@@ -20,9 +23,10 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
+import ciorba_profile as profile  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
-VERSION = "0.8.0"
+VERSION = "1.0.0"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 SETTINGS_DESKTOP = "org.gnome.Settings.desktop"
 SETTINGS_FALLBACK = ["gnome-control-center"]
@@ -38,6 +42,12 @@ BORS_SPEED_KEY = "animation-speed"  # d, 0.5..2.0: speed multiplier, 1.0 = norma
 SPEED_RANGE = (0.5, 2.0)
 SPEED_MARKS = [(0.5, "Încet"), (1.0, "Normal"), (2.0, "Rapid")]
 DEMO_MS = 700  # the "Amestecă" demo at normal speed
+BATTERY_LIMIT_BIN = os.environ.get("CIORBA_BATTERY_LIMIT_BIN") or "/usr/lib/ciorba/ciorba-battery-limit"
+POWER_PROFILES = [
+    ("power-saver", "Economic"),
+    ("balanced", "Echilibrat"),
+    ("performance", "La foc mare"),
+]
 
 
 # --- row builders: each returns None when the schema/key is missing, so the caller just skips it ----------
@@ -133,14 +143,81 @@ def add_rows(group, rows):
     return n
 
 
+def schedule_mode_row(settings):
+    """ComboRow for theme-schedule-mode (2-stage Zi / Noapte vs 4-stage)."""
+    if not look.has_key(settings, "theme-schedule-mode"):
+        return None
+    choices = [("day-night", "Zi / Noapte"), ("four-stage", "4 etape (dimineață, prânz, seară, noapte)")]
+    try:
+        rng_type, rng_vals = settings.props.settings_schema.get_key("theme-schedule-mode").get_range().unpack()
+        if rng_type == "enum" and len(rng_vals) >= 2:
+            four = next((v for v in rng_vals if any(tok in v.lower() for tok in ("4", "four", "patru"))), None)
+            day = next((v for v in rng_vals if v != four), None)
+            if day is not None and four is not None:
+                choices = [(day, "Zi / Noapte"), (four, "4 etape (dimineață, prânz, seară, noapte)")]
+    except (TypeError, ValueError, AttributeError):
+        pass
+    return combo_row_enum(settings, "theme-schedule-mode", "Program temă", None, choices)
+
+
+def fractional_scaling_row(mutter):
+    """SwitchRow toggling 'scale-monitor-framebuffer' inside org.gnome.mutter experimental-features."""
+    if not look.has_key(mutter, "experimental-features"):
+        return None
+    feature = "scale-monitor-framebuffer"
+    row = Adw.SwitchRow(
+        title="Scalare fracționară (Wayland)",
+        subtitle="Permite factori de scalare precum 125% sau 150% în Setările de afișare",
+    )
+    guard = [False]
+
+    def from_settings(*_):
+        guard[0] = True
+        try:
+            row.set_active(feature in (mutter.get_strv("experimental-features") or []))
+        finally:
+            guard[0] = False
+
+    def to_settings(_row, _pspec):
+        if guard[0]:
+            return
+        guard[0] = True
+        try:
+            features = list(mutter.get_strv("experimental-features") or [])
+            if row.get_active():
+                if feature not in features:
+                    features.append(feature)
+            else:
+                features = [f for f in features if f != feature]
+            mutter.set_strv("experimental-features", features)
+        finally:
+            guard[0] = False
+
+    from_settings()
+    row.connect("notify::active", to_settings)
+    mutter.connect("changed::experimental-features", from_settings)
+    return row
+
+
 class GusturiWindow(Adw.ApplicationWindow):
     def __init__(self, app, page=None):
         super().__init__(application=app, title="Gusturi", default_width=780, default_height=600)
         self.set_size_request(360, 294)
         self.iface = look.interface_settings()
         self.bors = look.bors_settings()
+        self._bors = self.bors
+        self._dock = look.schema_settings(DOCK_SCHEMA)
         self.background = look.background_settings()
-        self._keep = []  # Gio.Settings objects whose bindings must stay alive
+        self._keep = [s for s in (self._dock,) if s is not None]  # Gio.Settings objects whose bindings must stay alive
+        self._lite_rows = []
+        self._lite_guard = False
+        self._lite_active = (
+            self.bors.get_boolean("lite-mode-enabled")
+            if look.has_key(self.bors, "lite-mode-enabled")
+            else False
+        )
+        if look.has_key(self.bors, "lite-mode-enabled"):
+            self.bors.connect("changed::lite-mode-enabled", self._on_lite_changed)
         self.page_widgets = {}  # id -> (Adw.PreferencesPage, title)
         self.toasts = Adw.ToastOverlay()
         self.set_content(self.toasts)
@@ -259,6 +336,45 @@ class GusturiWindow(Adw.ApplicationWindow):
             page.add(g)
         return page
 
+    def _build_lite_row(self):
+        row = Adw.SwitchRow(
+            title="Mod ușor",
+            subtitle="Oprește animațiile, fundalurile video și widgeturile pentru calculatoare mai vechi sau VM-uri",
+        )
+        row.set_active(self._lite_active)
+        row.connect("notify::active", self._on_lite_toggled)
+        self._lite_rows.append(row)
+        return row
+
+    def _sync_lite_rows(self, active):
+        self._lite_active = active
+        for row in self._lite_rows:
+            if row.get_active() != active:
+                row.set_active(active)
+
+    def _on_lite_toggled(self, row, _pspec):
+        if self._lite_guard:
+            return
+        active = row.get_active()
+        self._lite_guard = True
+        try:
+            if active:
+                look.enable_lite_mode(self.iface, self.bors)
+            else:
+                look.disable_lite_mode(self.iface, self.bors)
+            self._sync_lite_rows(active)
+        finally:
+            self._lite_guard = False
+
+    def _on_lite_changed(self, *_):
+        if self._lite_guard or not look.has_key(self.bors, "lite-mode-enabled"):
+            return
+        self._lite_guard = True
+        try:
+            self._sync_lite_rows(self.bors.get_boolean("lite-mode-enabled"))
+        finally:
+            self._lite_guard = False
+
     def _page_aspect(self):
         if self.iface is None:
             return None
@@ -275,9 +391,16 @@ class GusturiWindow(Adw.ApplicationWindow):
             add_rows(hours, [
                 spin_row(self.bors, look.BORS_DAY_KEY, "Ziua începe la", "Ora locală, de la 0 la 23", 0, 23),
                 spin_row(self.bors, look.BORS_NIGHT_KEY, "Seara începe la", "Ora locală, de la 0 la 23", 0, 23),
+                schedule_mode_row(self.bors),
             ])
             self.bors.bind(look.BORS_AUTO_KEY, hours, "sensitive", Gio.SettingsBindFlags.GET)
             self._keep.append(self.bors)
+        elif look.has_key(self.bors, "theme-schedule-mode"):
+            hours = Adw.PreferencesGroup(title="Zi și noapte")
+            hours.add(schedule_mode_row(self.bors))
+            self._keep.append(self.bors)
+        lite_group = Adw.PreferencesGroup(title="Performanță")
+        lite_group.add(self._build_lite_row())
         preview = look.preview_group("Așa arată dock-ul și Oala în aspectul ales, cu condimentul tău.")
         recipes = Adw.PreferencesGroup(title="Rețete", description="Aplică imediat o combinație. Animațiile dezactivate rămân oprite.")
         for title, subtitle, params in [
@@ -299,7 +422,51 @@ class GusturiWindow(Adw.ApplicationWindow):
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", self.apply_recipe, params)
             recipes.add(row)
-        return self._page(picker_group, recipes, preview, hours)
+        custom_recipes = None
+        user_recipes = look.load_user_recipes()
+        if user_recipes:
+            custom_recipes = Adw.PreferencesGroup(
+                title="Rețete personalizate",
+                description="Rețetele tale din ~/.local/share/ciorba/recipes/.",
+            )
+            for recipe in user_recipes:
+                subtitle = recipe.get("description") or self._user_recipe_subtitle(recipe)
+                row = Adw.ActionRow(title=recipe["name"], subtitle=subtitle, activatable=True)
+                row.add_prefix(Gtk.Image.new_from_icon_name("document-properties-symbolic"))
+                row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+                row.connect("activated", self.apply_user_recipe, recipe)
+                custom_recipes.add(row)
+        return self._page(picker_group, recipes, custom_recipes, preview, hours, lite_group)
+
+    @staticmethod
+    def _user_recipe_subtitle(recipe):
+        parts = []
+        mode = recipe.get("look")
+        if mode == "dark":
+            parts.append("Întunecat")
+        elif mode == "light":
+            parts.append("Luminos")
+        elif mode == "auto":
+            parts.append("Automat")
+        accent = recipe.get("accent")
+        if accent:
+            parts.append(look.resolve_accent(accent)[1])
+        layout = recipe.get("layout")
+        if layout:
+            layout_labels = {lid: label for lid, label, *_rest in look.LAYOUT_PRESETS}
+            parts.append(layout_labels.get(layout, layout))
+        return " · ".join(parts) if parts else "Rețetă personalizată"
+
+    def apply_user_recipe(self, _row, recipe):
+        mode = recipe.get("look")
+        if mode and hasattr(self, "look_picker") and mode in self.look_picker.buttons:
+            self.look_picker.buttons[mode].set_active(True)
+        accent = recipe.get("accent")
+        if accent and hasattr(self, "accent_picker"):
+            self.accent_picker.set_accent(accent)
+        layout = recipe.get("layout")
+        if layout:
+            look.apply_layout_preset(layout, self._dock, self.bors)
 
     def apply_recipe(self, row, params):
         mode, wallpaper, accent, side, speed = params
@@ -376,6 +543,10 @@ class GusturiWindow(Adw.ApplicationWindow):
 
     def _page_animatii(self):
         """Animații: the system switch (GTK apps, GNOME Shell) and the Bors extension's own two knobs."""
+        lite_group = None
+        if self.iface is not None or self.bors is not None:
+            lite_group = Adw.PreferencesGroup(title="Performanță")
+            lite_group.add(self._build_lite_row())
         system = None
         sys_row = switch_row(self.iface, "enable-animations", "Animații",
                              "Ferestrele, meniurile și dock-ul se mișcă lin. Oprit: totul apare pe loc, fără mișcare")
@@ -401,15 +572,48 @@ class GusturiWindow(Adw.ApplicationWindow):
         demo = self._demo_group() if (system or extra) else None
         saver = switch_row(self.bors, "screensaver-enabled", "Economizor de ecran",
                            "Pornește după două minute de inactivitate, fără sunet.")
+        vm_override = switch_row(
+            self.bors,
+            "vm-screensaver-override",
+            "Forțează video și în mașină virtuală",
+            "Redă clipul video chiar și în mașini virtuale cu randare software",
+        )
         group = None
-        if saver is not None:
+        if saver is not None or vm_override is not None:
             group = Adw.PreferencesGroup(title="În repaus")
-            group.add(saver)
-            video = combo_row_enum(self.bors, "screensaver-video", "Peisaj", None,
-                                   [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")])
-            if video is not None:
-                group.add(video)
-        return self._page(system, extra, group, demo)
+            if saver is not None:
+                group.add(saver)
+                custom_videos = look.list_user_screensavers()
+                video_choices = [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")]
+                schema_allows_custom = False
+                if look.has_key(self.bors, "screensaver-video"):
+                    try:
+                        rng_type, _rng_vals = (
+                            self.bors.props.settings_schema.get_key("screensaver-video").get_range().unpack()
+                        )
+                        schema_allows_custom = rng_type == "type"
+                    except (AttributeError, TypeError, ValueError):
+                        schema_allows_custom = False
+                if schema_allows_custom and custom_videos:
+                    seen_ids = {v for v, _l in video_choices}
+                    for stem, _path in custom_videos:
+                        if stem not in seen_ids:
+                            seen_ids.add(stem)
+                            video_choices.append((stem, f"{stem} (personalizat)"))
+                video = combo_row_enum(self.bors, "screensaver-video", "Peisaj", None, video_choices)
+                if video is not None:
+                    group.add(video)
+                if custom_videos:
+                    names_text = ", ".join(stem for stem, _path in custom_videos)
+                    note_row = Adw.ActionRow(
+                        title="Clipuri personalizate",
+                        subtitle=f"Găsite în ~/.local/share/ciorba/screensavers/: {names_text} (alături de Maramureș și Carpații la apus).",
+                        activatable=False,
+                    )
+                    group.add(note_row)
+            if vm_override is not None:
+                group.add(vm_override)
+        return self._page(lite_group, system, extra, group, demo)
 
     def _speed_row(self):
         """Adw.PreferencesRow with a scale bound to `animation-speed` (marks Încet / Normal / Rapid)."""
@@ -467,7 +671,10 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.demo_anim.play()
 
     def _page_dock(self):
-        dock = look.schema_settings(DOCK_SCHEMA)
+        dock = self._dock
+        layout_group = None
+        if dock is not None or look.has_key(self._bors, "desktop-layout"):
+            layout_group = look.layout_chooser_group(self._bors, self._dock)
         dock_group = None
         if dock is not None:
             dock_group = Adw.PreferencesGroup(title="Dock-ul",
@@ -486,7 +693,8 @@ class GusturiWindow(Adw.ApplicationWindow):
                                          description="Câteva obiceiuri ale ecranului și ale touchpad-ului.")
         touchpad = look.schema_settings("org.gnome.desktop.peripherals.touchpad")
         color = look.schema_settings("org.gnome.settings-daemon.plugins.color")
-        self._keep += [s for s in (touchpad, color) if s is not None]
+        mutter = look.schema_settings("org.gnome.mutter")
+        self._keep += [s for s in (touchpad, color, mutter) if s is not None]
         n = add_rows(bar_group, [
             switch_row(self.iface, "clock-show-weekday", "Ziua săptămânii în ceas", "Apare „Lun”, „Mar”… lângă oră"),
             switch_row(self.iface, "show-battery-percentage", "Procentul bateriei", "Se vede lângă pictograma bateriei, în bara de sus"),
@@ -494,7 +702,22 @@ class GusturiWindow(Adw.ApplicationWindow):
             switch_row(color, "night-light-enabled", "Lumină de noapte", "Culori mai calde seara, mai blânde pentru ochi"),
             switch_row(self.iface, "enable-hot-corners", "Colțul activ", "Mouse-ul în colțul din stânga sus deschide prezentarea ferestrelor"),
         ])
-        return self._page(dock_group, bar_group if n else None)
+        menu_group = Adw.PreferencesGroup(
+            title="Personalizare meniu și bară",
+            description="Alege ce comutatoare și panouri apar în bara de sus și în meniul Ciorba.",
+        )
+        menu_n = add_rows(menu_group, [
+            switch_row(self.bors, "show-cpu-gauge", "Indicator procesor (CPU)", "Arată încărcarea și temperatura în bara de sus"),
+            switch_row(self.bors, "show-clipboard-panel", "Istoric clipboard în bară", "Pictogramă rapidă în bara de sus"),
+            switch_row(self.bors, "clipboard-history-enabled", "Păstrează istoricul clipboard", "Reține textele copiate recent"),
+            switch_row(self.bors, "show-caffeine-menu", "Cofeină în meniu", "Comutator pentru a menține ecranul treaz"),
+            switch_row(self.bors, "show-workspaces-menu", "Mese de lucru în meniu", "Presetări de spații de lucru în meniul Ciorba"),
+            switch_row(self.bors, "show-timer-menu", "Cronometru în meniu", "„La foc mic” în meniul Ciorba"),
+            switch_row(self.bors, "show-screenshot-menu", "Captură de ecran în meniu", "Buton rapid pentru capturi în meniul Ciorba"),
+            switch_row(self.bors, "tiling-presets-enabled", "Aranjare ferestre (tiling)", "Presetări pentru jumătăți, sferturi și treimi de ecran"),
+            fractional_scaling_row(mutter),
+        ])
+        return self._page(layout_group, dock_group, bar_group if n else None, menu_group if menu_n else None)
 
     def _page_obiceiuri(self):
         if self.bors is None:
@@ -522,7 +745,398 @@ class GusturiWindow(Adw.ApplicationWindow):
                            [("bucuresti", "București"), ("cluj", "Cluj-Napoca"), ("iasi", "Iași"),
                             ("timisoara", "Timișoara"), ("baia", "Baia Mare"), ("brasov", "Brașov")]),
         ])
-        return self._page(group, weather, widgets)
+
+        profile_group = Adw.PreferencesGroup(
+            title="Pachet la pachet (Export / Import setări)",
+            description="Salvează sau restaurează aspectul, condimentul, dock-ul și obiceiurile într-un fișier .ciorba.",
+        )
+        export_row = Adw.ActionRow(
+            title="Exportă setările (.ciorba)",
+            subtitle="Salvează configurația curentă într-un fișier portabil",
+            activatable=True,
+        )
+        export_row.add_prefix(Gtk.Image.new_from_icon_name("document-save-symbolic"))
+        export_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        export_row.connect("activated", lambda *_: self.export_settings_dialog())
+        profile_group.add(export_row)
+
+        import_row = Adw.ActionRow(
+            title="Importă setările (.ciorba)",
+            subtitle="Aplică setările dintr-un fișier .ciorba salvat anterior",
+            activatable=True,
+        )
+        import_row.add_prefix(Gtk.Image.new_from_icon_name("document-open-symbolic"))
+        import_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        import_row.connect("activated", lambda *_: self.import_settings_dialog())
+        profile_group.add(import_row)
+
+        shortcuts = Adw.PreferencesGroup(
+            title="Utilitare și ghid",
+            description="Aplicații utile pentru pornirea automată și manualul de scurtături.",
+        )
+        startup_row = Adw.ActionRow(
+            title="Ce fierbe la pornire",
+            subtitle="Alege ce aplicații pornesc automat la autentificare",
+            activatable=True,
+        )
+        startup_row.add_prefix(Gtk.Image.new_from_icon_name("system-run-symbolic"))
+        startup_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        startup_row.connect(
+            "activated",
+            lambda *_: self._launch_app("os.ciorba.Startup.desktop", ["ciorba-startup"], "Ce fierbe la pornire"),
+        )
+        shortcuts.add(startup_row)
+
+        cheatsheet_row = Adw.ActionRow(
+            title="Cartea de bucate",
+            subtitle="Manualul de scurtături și dicționarul de nume CiorbaOS",
+            activatable=True,
+        )
+        cheatsheet_row.add_prefix(Gtk.Image.new_from_icon_name("help-contents-symbolic"))
+        cheatsheet_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        cheatsheet_row.connect(
+            "activated",
+            lambda *_: self._launch_app("os.ciorba.Cheatsheet.desktop", ["ciorba-cheatsheet"], "Cartea de bucate"),
+        )
+        shortcuts.add(cheatsheet_row)
+
+        power_group = self._power_group()
+
+        return self._page(group, weather, widgets, power_group, profile_group, shortcuts)
+
+    @staticmethod
+    def _read_power_profiles():
+        ppctl = shutil.which("powerprofilesctl")
+        if not ppctl:
+            return None, [], None
+        try:
+            res = subprocess.run(
+                [ppctl, "get"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ppctl, [], None
+        if res.returncode != 0:
+            return ppctl, [], None
+        active = res.stdout.strip()
+        available = set()
+        known = dict(POWER_PROFILES)
+        try:
+            listed = subprocess.run(
+                [ppctl, "list"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+            if listed.returncode == 0:
+                for line in listed.stdout.splitlines():
+                    item = line.strip()
+                    if item.startswith("*"):
+                        item = item[1:].strip()
+                    if item.endswith(":"):
+                        cand = item[:-1].strip()
+                        if cand in known:
+                            available.add(cand)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if available:
+            if active in known:
+                available.add(active)
+            choices = [(val, label) for val, label in POWER_PROFILES if val in available]
+        else:
+            choices = list(POWER_PROFILES)
+        if active not in [v for v, _l in choices]:
+            return ppctl, choices, None
+        return ppctl, choices, active
+
+    @staticmethod
+    def _battery_limit_status():
+        if not (os.path.isfile(BATTERY_LIMIT_BIN) and os.access(BATTERY_LIMIT_BIN, os.X_OK)):
+            return None
+        try:
+            res = subprocess.run(
+                [BATTERY_LIMIT_BIN, "status"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if res.returncode != 0:
+            return None
+        try:
+            data = json.loads(res.stdout)
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(data, dict) or data.get("supported") is not True:
+            return None
+        return data
+
+    def _power_group(self):
+        group = Adw.PreferencesGroup(
+            title="Baterie și energie",
+            description="Profilul de performanță și protecția bateriei.",
+        )
+        ppctl, choices, active = self._read_power_profiles()
+        if ppctl is None:
+            group.add(Adw.ActionRow(
+                title="Profil de energie",
+                subtitle="Profilurile de energie nu sunt disponibile pe acest sistem.",
+                activatable=False,
+            ))
+        elif active is None or not choices:
+            group.add(Adw.ActionRow(
+                title="Profil de energie",
+                subtitle="Serviciul de profile de energie nu este activ în această sesiune.",
+                activatable=False,
+            ))
+        else:
+            values = [v for v, _l in choices]
+            prof_row = Adw.ComboRow(
+                title="Profil de energie",
+                subtitle="Alege echilibrul între autonomie și putere",
+                model=Gtk.StringList.new([l for _v, l in choices]),
+            )
+            guard = [True]
+            prof_row.set_selected(values.index(active))
+            guard[0] = False
+            last_profile = [active]
+
+            def on_profile_selected(row, _pspec):
+                if guard[0]:
+                    return
+                idx = row.get_selected()
+                if idx >= len(values):
+                    return
+                target = values[idx]
+                if target == last_profile[0]:
+                    return
+                previous = last_profile[0]
+                row.set_sensitive(False)
+                try:
+                    proc = Gio.Subprocess.new(
+                        [ppctl, "set", target],
+                        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+                    )
+                except GLib.Error:
+                    row.set_sensitive(True)
+                    guard[0] = True
+                    try:
+                        if previous in values:
+                            row.set_selected(values.index(previous))
+                    finally:
+                        guard[0] = False
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba profilul de energie."))
+                    return
+
+                def done(sub, res):
+                    row.set_sensitive(True)
+                    ok = False
+                    try:
+                        sub.communicate_utf8_finish(res)
+                        ok = sub.get_successful()
+                    except GLib.Error:
+                        ok = False
+                    if ok:
+                        last_profile[0] = target
+                    else:
+                        guard[0] = True
+                        try:
+                            if previous in values:
+                                row.set_selected(values.index(previous))
+                        finally:
+                            guard[0] = False
+                        self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba profilul de energie."))
+
+                proc.communicate_utf8_async(None, None, done)
+
+            prof_row.connect("notify::selected", on_profile_selected)
+            group.add(prof_row)
+
+        status = self._battery_limit_status()
+        if status is not None:
+            limit = status.get("limit")
+            bat_row = Adw.SwitchRow(
+                title="Limitează încărcarea bateriei la 80%",
+                subtitle="Protejează durata de viață a bateriei când laptopul stă mult la priză",
+            )
+            bat_guard = [True]
+            bat_row.set_active(isinstance(limit, int) and limit <= 80)
+            bat_guard[0] = False
+
+            def on_battery_toggled(row, _pspec):
+                if bat_guard[0]:
+                    return
+                want_80 = row.get_active()
+                target = "80" if want_80 else "100"
+                row.set_sensitive(False)
+                try:
+                    proc = Gio.Subprocess.new(
+                        ["pkexec", BATTERY_LIMIT_BIN, "set", target],
+                        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+                    )
+                except GLib.Error:
+                    row.set_sensitive(True)
+                    bat_guard[0] = True
+                    try:
+                        row.set_active(not want_80)
+                    finally:
+                        bat_guard[0] = False
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba limita de încărcare a bateriei."))
+                    return
+
+                def done(sub, res):
+                    row.set_sensitive(True)
+                    ok = False
+                    try:
+                        sub.communicate_utf8_finish(res)
+                        ok = sub.get_successful()
+                    except GLib.Error:
+                        ok = False
+                    if ok:
+                        self.toasts.add_toast(Adw.Toast(title=f"Limita de încărcare a fost setată la {target}%."))
+                    else:
+                        bat_guard[0] = True
+                        try:
+                            row.set_active(not want_80)
+                        finally:
+                            bat_guard[0] = False
+                        self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba limita de încărcare a bateriei."))
+
+                proc.communicate_utf8_async(None, None, done)
+
+            bat_row.connect("notify::active", on_battery_toggled)
+            group.add(bat_row)
+
+        return group
+
+    def _launch_app(self, desktop_id, fallback_cmd, label):
+        if not look.launch_desktop(desktop_id, fallback_cmd):
+            self.toasts.add_toast(Adw.Toast(title=f"Nu am putut deschide „{label}”."))
+
+    @staticmethod
+    def _ciorba_file_filters():
+        flt = Gtk.FileFilter(name="Profil CiorbaOS (.ciorba)")
+        flt.add_pattern("*.ciorba")
+        flt.add_suffix("ciorba")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(flt)
+        return filters, flt
+
+    @staticmethod
+    def _dialog_cancelled(err):
+        return err.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED) or err.matches(
+            Gtk.dialog_error_quark(), Gtk.DialogError.CANCELLED
+        )
+
+    def export_settings_dialog(self):
+        dialog = Gtk.FileDialog(title="Exportă setările (.ciorba)", modal=True)
+        filters, flt = self._ciorba_file_filters()
+        dialog.set_filters(filters)
+        dialog.set_default_filter(flt)
+        dialog.set_initial_name("profil-ciorba.ciorba")
+        home = GLib.get_home_dir()
+        if home and os.path.isdir(home):
+            dialog.set_initial_folder(Gio.File.new_for_path(home))
+
+        def done(dlg, result):
+            try:
+                gfile = dlg.save_finish(result)
+            except GLib.Error as err:
+                if not self._dialog_cancelled(err):
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut deschide dialogul de salvare."))
+                return
+            if gfile is None:
+                return
+            path = gfile.get_path()
+            if not path:
+                self.toasts.add_toast(Adw.Toast(title="Fișierul ales trebuie să fie pe acest calculator."))
+                return
+            if not path.endswith(".ciorba"):
+                path = f"{path}.ciorba"
+            self.export_settings_to(path)
+
+        dialog.save(self, None, done)
+
+    def export_settings_to(self, path):
+        if not path:
+            self.toasts.add_toast(Adw.Toast(title="Calea aleasă nu este validă."))
+            return False
+        try:
+            data = profile.collect_current_profile(
+                interface_s=self.iface,
+                bors_s=self.bors,
+                dock_s=self._dock,
+                bg_s=self.background,
+            )
+            profile.export_profile(path, data)
+        except (OSError, ValueError, TypeError):
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut exporta setările."))
+            return False
+        self.toasts.add_toast(Adw.Toast(title=f"Setările au fost exportate în {os.path.basename(path)}."))
+        return True
+
+    def import_settings_dialog(self):
+        dialog = Gtk.FileDialog(title="Importă setările (.ciorba)", modal=True)
+        filters, flt = self._ciorba_file_filters()
+        dialog.set_filters(filters)
+        dialog.set_default_filter(flt)
+        home = GLib.get_home_dir()
+        if home and os.path.isdir(home):
+            dialog.set_initial_folder(Gio.File.new_for_path(home))
+
+        def done(dlg, result):
+            try:
+                gfile = dlg.open_finish(result)
+            except GLib.Error as err:
+                if not self._dialog_cancelled(err):
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut deschide dialogul de fișiere."))
+                return
+            if gfile is None:
+                return
+            path = gfile.get_path()
+            if not path:
+                self.toasts.add_toast(Adw.Toast(title="Fișierul ales trebuie să fie pe acest calculator."))
+                return
+            self.import_settings_from(path)
+
+        dialog.open(self, None, done)
+
+    def import_settings_from(self, path):
+        if not path:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut citi fișierul ales."))
+            return False
+        try:
+            imported = profile.import_profile(path)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut citi fișierul ales."))
+            return False
+        except ValueError:
+            self.toasts.add_toast(Adw.Toast(title="Fișierul ales nu este un profil .ciorba valid."))
+            return False
+        profile.apply_profile(
+            imported,
+            interface_s=self.iface,
+            bors_s=self.bors,
+            dock_s=self._dock,
+            bg_s=self.background,
+        )
+        accent_val = imported.get("accent")
+        if accent_val and hasattr(self, "accent_picker"):
+            if look.accent_by_id(accent_val) is not None or look.normalize_custom_hex(accent_val) is not None:
+                self.accent_picker.set_accent(accent_val)
+        else:
+            dark = look.desktop_is_dark()
+            look.follow_look(dark, accent_val)
+            look.refresh_previews(accent_val, dark)
+        self.toasts.add_toast(Adw.Toast(title="Setările au fost importate."))
+        return True
+
 
 
 class GusturiApp(Adw.Application):

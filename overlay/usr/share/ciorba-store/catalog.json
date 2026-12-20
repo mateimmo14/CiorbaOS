@@ -571,5 +571,209 @@
       "icon": "org.gnome.SimpleScan",
       "summary": "Scanează documente și fotografii."
     }
+  ],
+  "collections": [
+    {
+      "id": "scoala",
+      "name": "Școală și facultate",
+      "description": "Notițe, referate, prezentări, calendar și unelte utile pentru cursuri și teme.",
+      "icon": "accessories-dictionary-symbolic",
+      "apps": [
+        "libreoffice",
+        "md.obsidian.Obsidian",
+        "org.onlyoffice.desktopeditors",
+        "org.mozilla.firefox",
+        "gnome-calendar",
+        "simple-scan",
+        "gnome-sound-recorder",
+        "default-jdk"
+      ]
+    },
+    {
+      "id": "gaming",
+      "name": "Gaming pe Linux",
+      "description": "Platforme de jocuri, lansatoare, chat vocal și jocuri gratuite pentru Linux.",
+      "icon": "applications-games-symbolic",
+      "apps": [
+        "com.valvesoftware.Steam",
+        "net.lutris.Lutris",
+        "org.prismlauncher.PrismLauncher",
+        "com.discordapp.Discord",
+        "com.usebottles.bottles",
+        "supertuxkart",
+        "0ad",
+        "wesnoth",
+        "gnome-chess"
+      ]
+    },
+    {
+      "id": "creativitate",
+      "name": "Creativitate",
+      "description": "Editare foto, ilustrație vectorială, modelare 3D, sunet, montaj video și streaming.",
+      "icon": "applications-graphics-symbolic",
+      "apps": [
+        "gimp",
+        "inkscape",
+        "krita",
+        "blender",
+        "darktable",
+        "org.kde.kdenlive",
+        "audacity",
+        "obs-studio",
+        "handbrake"
+      ]
+    },
+    {
+      "id": "confidentialitate",
+      "name": "Confidențialitate",
+      "description": "Navigare privată, mesagerie criptată, seif de parole, permisiuni și paravan de protecție.",
+      "icon": "security-high-symbolic",
+      "apps": [
+        "org.mozilla.firefox",
+        "com.brave.Browser",
+        "org.signal.Signal",
+        "keepassxc",
+        "com.github.tchx84.Flatseal",
+        "gufw",
+        "bleachbit"
+      ]
+    },
+    {
+      "id": "romania",
+      "name": "Utile în România",
+      "description": "Aplicații de zi cu zi cu suport în limba română, bugete, acte scanate și vreme.",
+      "icon": "emblem-favorite-symbolic",
+      "apps": [
+        "libreoffice",
+        "org.onlyoffice.desktopeditors",
+        "simple-scan",
+        "gnucash",
+        "vlc",
+        "gnome-weather",
+        "org.telegram.desktop",
+        "org.mozilla.thunderbird"
+      ]
+    },
+    {
+      "id": "programare",
+      "name": "Programare",
+      "description": "Editoare de cod, compilatoare, containere și unelte pentru proiecte mici sau mari.",
+      "icon": "applications-engineering-symbolic",
+      "apps": [
+        "com.visualstudio.code",
+        "org.gnome.Builder",
+        "neovim",
+        "build-essential",
+        "docker.io",
+        "nodejs",
+        "default-jdk",
+        "golang-go",
+        "btop"
+      ]
+    }
+  ],
+  "bundles": [
+    {
+      "id": "birou",
+      "name": "Ciorbă de birou",
+      "description": "LibreOffice (Writer, Calc, Impress) în limba română și scaner de documente.",
+      "icon": "x-office-document-symbolic",
+      "packages": [
+        "libreoffice-writer",
+        "libreoffice-calc",
+        "libreoffice-impress",
+        "libreoffice-gnome",
+        "libreoffice-l10n-ro",
+        "simple-scan"
+      ]
+    },
+    {
+      "id": "creativ",
+      "name": "Ciorbă creativă",
+      "description": "GIMP, Inkscape, Krita, Audacity și Kdenlive: poze, desen, sunet și montaj video.",
+      "icon": "applications-graphics-symbolic",
+      "packages": [
+        "gimp",
+        "inkscape",
+        "krita",
+        "audacity",
+        "kdenlive"
+      ]
+    },
+    {
+      "id": "dezvoltator",
+      "name": "Ciorbă de programator",
+      "description": "Compilator, git, cmake, gdb, meld, Python (pip, venv), Node.js cu npm, ripgrep, fd și fzf.",
+      "icon": "applications-engineering-symbolic",
+      "packages": [
+        "build-essential",
+        "git",
+        "cmake",
+        "gdb",
+        "meld",
+        "python3-pip",
+        "python3-venv",
+        "nodejs",
+        "npm",
+        "ripgrep",
+        "fd-find",
+        "fzf"
+      ]
+    },
+    {
+      "id": "jocuri",
+      "name": "Ciorbă de gamer",
+      "description": "RetroArch, Nestopia, mGBA, SuperTuxKart și jocuri clasice gata de pornit.",
+      "icon": "applications-games-symbolic",
+      "packages": [
+        "retroarch",
+        "libretro-nestopia",
+        "mgba-qt",
+        "supertuxkart",
+        "gnome-mines",
+        "gnome-sudoku",
+        "gnome-chess",
+        "aisleriot"
+      ]
+    },
+    {
+      "id": "complet",
+      "name": "Ciorbă cu de toate",
+      "description": "Tot ce e mai sus la un loc: birou, creativ, programare și jocuri.",
+      "icon": "view-grid-symbolic",
+      "packages": [
+        "libreoffice-writer",
+        "libreoffice-calc",
+        "libreoffice-impress",
+        "libreoffice-gnome",
+        "libreoffice-l10n-ro",
+        "simple-scan",
+        "gimp",
+        "inkscape",
+        "krita",
+        "audacity",
+        "kdenlive",
+        "build-essential",
+        "git",
+        "cmake",
+        "gdb",
+        "meld",
+        "python3-pip",
+        "python3-venv",
+        "nodejs",
+        "npm",
+        "ripgrep",
+        "fd-find",
+        "fzf",
+        "retroarch",
+        "libretro-nestopia",
+        "mgba-qt",
+        "supertuxkart",
+        "gnome-mines",
+        "gnome-sudoku",
+        "gnome-chess",
+        "aisleriot"
+      ]
+    }
   ]
 }

@@ -1,0 +1,432 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Manager de aplicații la pornire (GTK4/libadwaita GUI — Ce fierbe la pornire)."""
+import configparser
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+APP_ID = "os.ciorba.Startup"
+WINDOW_TITLE = "Ce fierbe la pornire"
+SYSTEM_AUTOSTART_DIR = "/etc/xdg/autostart"
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+
+
+def _default_user_dir():
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    if xdg_config and os.path.isabs(xdg_config):
+        return Path(xdg_config) / "autostart"
+    return Path.home() / ".config" / "autostart"
+
+
+def _validate_filename(filename):
+    if (
+        not isinstance(filename, str)
+        or not filename
+        or "/" in filename
+        or "\\" in filename
+        or "\x00" in filename
+        or ".." in filename
+        or not filename.endswith(".desktop")
+        or filename == ".desktop"
+    ):
+        raise ValueError(f"Nume de fișier .desktop invalid: {filename!r}")
+
+
+def _new_desktop_parser():
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    return cp
+
+
+def _parse_bool(value, default=False):
+    if value is None:
+        return default
+    norm = str(value).strip().lower()
+    if norm in ("true", "1", "yes"):
+        return True
+    if norm in ("false", "0", "no"):
+        return False
+    return default
+
+
+def _first_nonempty(section, keys):
+    for key in keys:
+        if key in section:
+            val = section[key].strip()
+            if val:
+                return val
+    return ""
+
+
+def _read_desktop_entry(path, source):
+    try:
+        if not path.is_file():
+            return None
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+
+    cp = _new_desktop_parser()
+    try:
+        cp.read_string(text)
+    except configparser.Error:
+        return None
+
+    if not cp.has_section("Desktop Entry"):
+        return None
+
+    sec = cp["Desktop Entry"]
+    filename = path.name
+    name = _first_nonempty(sec, ("Name[ro]", "Name[ro_RO]", "Name")) or filename[:-8]
+    comment = _first_nonempty(sec, ("Comment[ro]", "Comment[ro_RO]", "Comment"))
+    exec_cmd = sec.get("Exec", "").strip()
+    icon = sec.get("Icon", "").strip()
+    hidden = _parse_bool(sec.get("Hidden"), default=False)
+
+    return {
+        "filename": filename,
+        "name": name,
+        "comment": comment,
+        "exec": exec_cmd,
+        "icon": icon,
+        "hidden": hidden,
+        "enabled": not hidden,
+        "source": source,
+        "path": str(path),
+    }
+
+
+def _iter_desktop_files(directory):
+    if directory is None:
+        return []
+    root = Path(directory)
+    try:
+        if not root.is_dir():
+            return []
+        return sorted(
+            (p for p in root.iterdir() if p.name.endswith(".desktop") and p.name != ".desktop"),
+            key=lambda p: p.name,
+        )
+    except OSError:
+        return []
+
+
+def load_autostart_entries(system_dir=SYSTEM_AUTOSTART_DIR, user_dir=None):
+    """Merge system and user .desktop autostart entries (user overrides system)."""
+    resolved_user = _default_user_dir() if user_dir is None else Path(user_dir)
+    merged = {}
+
+    for source, directory in (("system", system_dir), ("user", resolved_user)):
+        for path in _iter_desktop_files(directory):
+            entry = _read_desktop_entry(path, source)
+            if entry is not None:
+                merged[entry["filename"]] = entry
+
+    return sorted(merged.values(), key=lambda e: (e["name"].casefold(), e["filename"]))
+
+
+def set_entry_enabled(filename, enabled, system_dir=SYSTEM_AUTOSTART_DIR, user_dir=None):
+    """Enable or disable an autostart entry by writing ~/.config/autostart/<filename> atomically."""
+    _validate_filename(filename)
+
+    resolved_user = _default_user_dir() if user_dir is None else Path(user_dir)
+    user_path = resolved_user / filename
+    sys_path = (Path(system_dir) / filename) if system_dir is not None else None
+
+    if user_path.is_file():
+        src_path = user_path
+    elif sys_path is not None and sys_path.is_file():
+        src_path = sys_path
+    else:
+        raise FileNotFoundError(f"Fișierul autostart nu a fost găsit: {filename}")
+
+    text = src_path.read_text(encoding="utf-8")
+    cp = _new_desktop_parser()
+    cp.read_string(text)
+    if not cp.has_section("Desktop Entry"):
+        cp.add_section("Desktop Entry")
+
+    cp.set("Desktop Entry", "Hidden", "false" if enabled else "true")
+    if cp.has_option("Desktop Entry", "X-GNOME-Autostart-enabled"):
+        cp.set("Desktop Entry", "X-GNOME-Autostart-enabled", "true" if enabled else "false")
+
+    resolved_user.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=resolved_user,
+            prefix=f".{filename}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = handle.name
+            cp.write(handle, space_around_delimiters=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, user_path)
+    except Exception:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+    return str(user_path)
+
+
+def filter_autostart_entries(entries, query):
+    """Return entries matching a case-insensitive search query across name, comment, exec, filename."""
+    needle = (query or "").strip().casefold()
+    if not needle:
+        return list(entries)
+    matched = []
+    for entry in entries:
+        haystack = "\n".join(
+            (
+                entry.get("name", ""),
+                entry.get("comment", ""),
+                entry.get("exec", ""),
+                entry.get("filename", ""),
+            )
+        ).casefold()
+        if needle in haystack:
+            matched.append(entry)
+    return matched
+
+
+def gui_main(argv):
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+    def load_css():
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        ui_css = os.environ.get("CIORBA_UI_CSS", UI_CSS)
+        if os.path.isfile(ui_css):
+            prov = Gtk.CssProvider()
+            try:
+                prov.load_from_path(ui_css)
+                Gtk.StyleContext.add_provider_for_display(
+                    display, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                )
+            except GLib.Error:
+                pass
+
+    class StartupWindow(Adw.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(
+                application=app,
+                title=WINDOW_TITLE,
+                default_width=640,
+                default_height=640,
+            )
+            self.set_size_request(360, 420)
+            self._entries = []
+            self._rows = []
+            self._populating = False
+
+            view = Adw.ToolbarView()
+            header = Adw.HeaderBar()
+            header.set_title_widget(
+                Adw.WindowTitle(
+                    title=WINDOW_TITLE,
+                    subtitle="Aplicații care pornesc odată cu sistemul",
+                )
+            )
+            refresh_btn = Gtk.Button(
+                icon_name="view-refresh-symbolic",
+                tooltip_text="Reîncarcă lista",
+            )
+            refresh_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Reîncarcă lista"])
+            refresh_btn.connect("clicked", lambda *_: self.reload_entries())
+            header.pack_end(refresh_btn)
+            view.add_top_bar(header)
+
+            self.toasts = Adw.ToastOverlay()
+            view.set_content(self.toasts)
+            self.set_content(view)
+
+            scrolled = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            self.toasts.set_child(scrolled)
+
+            clamp = Adw.Clamp(
+                maximum_size=680,
+                margin_top=18,
+                margin_bottom=24,
+                margin_start=14,
+                margin_end=14,
+            )
+            scrolled.set_child(clamp)
+
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+            clamp.set_child(content)
+
+            self.search_entry = Gtk.SearchEntry(
+                placeholder_text="Caută după nume, descriere sau comandă…",
+                hexpand=True,
+            )
+            self.search_entry.update_property(
+                [Gtk.AccessibleProperty.LABEL], ["Caută aplicații la pornire"]
+            )
+            self.search_entry.connect("search-changed", lambda *_: self._apply_filter())
+            content.append(self.search_entry)
+
+            self.group = Adw.PreferencesGroup(
+                title="Programe la pornire",
+                description="Modificările se aplică la următoarea autentificare.",
+            )
+            content.append(self.group)
+
+            self.empty_row = Adw.ActionRow(
+                title="Nicio aplicație găsită",
+                subtitle="Nu există aplicații la pornire care să corespundă căutării.",
+                activatable=False,
+                visible=False,
+            )
+            self.empty_row.add_prefix(
+                Gtk.Image.new_from_icon_name("system-search-symbolic")
+            )
+            self.group.add(self.empty_row)
+
+            key_ctrl = Gtk.EventControllerKey()
+            key_ctrl.connect("key-pressed", self._on_key_pressed)
+            self.add_controller(key_ctrl)
+
+            self.reload_entries()
+
+        def _on_key_pressed(self, _ctrl, keyval, _keycode, state):
+            if (state & Gdk.ModifierType.CONTROL_MASK) and keyval in (Gdk.KEY_f, Gdk.KEY_F):
+                self.search_entry.grab_focus()
+                return True
+            return False
+
+        def _toast(self, text):
+            self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+
+        def _clear_rows(self):
+            for row, _entry in self._rows:
+                self.group.remove(row)
+            self._rows.clear()
+
+        def reload_entries(self):
+            self._entries = load_autostart_entries()
+            self._clear_rows()
+            self._populating = True
+            try:
+                for entry in self._entries:
+                    row = self._build_entry_row(entry)
+                    self.group.add(row)
+                    self._rows.append((row, entry))
+            finally:
+                self._populating = False
+            self._apply_filter()
+
+        def _build_entry_row(self, entry):
+            comment = entry.get("comment", "")
+            exec_cmd = entry.get("exec", "")
+            if comment and exec_cmd:
+                subtitle = f"{comment} · {exec_cmd}"
+            else:
+                subtitle = comment or exec_cmd or entry["filename"]
+
+            row = Adw.SwitchRow(
+                title=entry["name"],
+                subtitle=subtitle,
+                subtitle_lines=2,
+                use_markup=False,
+                active=entry["enabled"],
+                tooltip_text=entry["filename"],
+            )
+            icon_name = entry.get("icon") or "application-x-executable-symbolic"
+            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon.set_pixel_size(24)
+            row.add_prefix(icon)
+            row.connect("notify::active", self._on_row_toggled, entry)
+            return row
+
+        def _on_row_toggled(self, row, _pspec, entry):
+            if self._populating:
+                return
+            desired = bool(row.get_active())
+            try:
+                set_entry_enabled(entry["filename"], desired)
+            except (OSError, ValueError):
+                self._populating = True
+                try:
+                    row.set_active(not desired)
+                finally:
+                    self._populating = False
+                self._toast(f"Nu s-a putut salva starea pentru „{entry['name']}”.")
+                return
+
+            entry["enabled"] = desired
+            entry["hidden"] = not desired
+            state_text = "activată" if desired else "dezactivată"
+            self._toast(
+                f"„{entry['name']}” a fost {state_text} (se aplică la următoarea autentificare)."
+            )
+
+        def _apply_filter(self):
+            query = self.search_entry.get_text()
+            visible_filenames = {
+                e["filename"] for e in filter_autostart_entries(self._entries, query)
+            }
+            visible_count = 0
+            for row, entry in self._rows:
+                show = entry["filename"] in visible_filenames
+                row.set_visible(show)
+                if show:
+                    visible_count += 1
+
+            if visible_count == 0:
+                if not self._entries:
+                    self.empty_row.set_title("Nicio aplicație la pornire")
+                    self.empty_row.set_subtitle(
+                        "Nu s-au găsit fișiere .desktop în directoarele de pornire automată."
+                    )
+                else:
+                    self.empty_row.set_title("Nicio aplicație găsită")
+                    self.empty_row.set_subtitle(
+                        "Nu există aplicații la pornire care să corespundă căutării."
+                    )
+                self.empty_row.set_visible(True)
+            else:
+                self.empty_row.set_visible(False)
+
+    class StartupApp(Adw.Application):
+        def __init__(self):
+            super().__init__(
+                application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS
+            )
+
+        def do_startup(self):
+            Adw.Application.do_startup(self)
+            load_css()
+
+        def do_activate(self):
+            win = self.props.active_window or StartupWindow(self)
+            win.present()
+
+    return StartupApp().run(argv)
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    return gui_main([sys.argv[0], *args])
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (KeyboardInterrupt, EOFError):
+        pass

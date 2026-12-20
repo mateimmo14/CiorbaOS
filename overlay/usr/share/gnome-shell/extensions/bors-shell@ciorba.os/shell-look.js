@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // The live parts of the Ciorba Shell look (GNOME Shell 46). Decisions and CSS text: shell-look-logic.js.
 //

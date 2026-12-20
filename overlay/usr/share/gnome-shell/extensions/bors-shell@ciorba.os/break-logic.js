@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PolyForm-Strict-1.0.0
+// SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic of "Pauza de ciorbă" (break reminder). No GNOME Shell imports: tests/break-logic.test.mjs.
 // extension.js ticks every TICK_MS with the idle time of the shell's idle monitor.

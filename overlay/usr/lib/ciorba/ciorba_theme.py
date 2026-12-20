@@ -44,7 +44,8 @@ GTK3_START = "/* >>> CiorbaOS accent (managed by Gusturi and Bun venit; write yo
 ACCENT_END = "/* <<< CiorbaOS accent */"
 _BLOCK_RE = re.compile(r"/\* >>> CiorbaOS accent[^\n]*\*/\n.*?/\* <<< CiorbaOS accent \*/[ \t]*\n?", re.S)
 _STRAY_RE = re.compile(r"^[ \t]*/\* (?:>>>|<<<) CiorbaOS accent[^\n]*\*/[ \t]*\n?", re.M)
-_ACCENT_ID_RE = re.compile(r"/\* ciorba-accent: ([a-z]+) \*/")
+_ACCENT_ID_RE = re.compile(r"/\* ciorba-accent: ([a-z]+|custom-[0-9A-Fa-f]{6}) \*/")
+_CUSTOM_HEX_RE = re.compile(r"^(?:#|custom:#|custom-)([0-9A-Fa-f]{6})$", re.IGNORECASE)
 GTK4_FILES = (("gtk.css", False), ("gtk-dark.css", True))  # (file name, dark?)
 
 KITTY_SYSTEM_DIR = "/etc/xdg/kitty"
@@ -62,8 +63,36 @@ def accent_by_id(accent_id):
     return None
 
 
+def normalize_custom_hex(value):
+    if not isinstance(value, str):
+        return None
+    m = _CUSTOM_HEX_RE.match(value.strip())
+    return f"#{m.group(1).upper()}" if m else None
+
+
+def _mix_for_contrast(bg, target, against, min_contrast=4.5):
+    for step in range(101):
+        c = mix(bg, target, step / 100)
+        if contrast(c, against) >= min_contrast:
+            return c
+    return target
+
+
+def resolve_accent(accent_id):
+    named = accent_by_id(accent_id)
+    if named is not None:
+        return named
+    bg = normalize_custom_hex(accent_id)
+    if bg is None:
+        return accent_by_id(DEFAULT_ACCENT)
+    fg = "#2B1810" if contrast(bg, "#2B1810") >= contrast(bg, "#FFFFFF") else "#FFFFFF"
+    text_light = _mix_for_contrast(bg, "#1B100C", "#FFF4DE", 4.5)
+    text_dark = _mix_for_contrast(bg, "#FFF4DE", "#1B100C", 4.5)
+    return (f"custom-{bg[1:]}", f"Personalizat ({bg})", bg, fg, text_light, text_dark)
+
+
 def _accent(accent_id):
-    return accent_by_id(accent_id) or accent_by_id(DEFAULT_ACCENT)
+    return resolve_accent(accent_id)
 
 
 def _rgb(hex_colour):
@@ -122,7 +151,7 @@ def accent_css(accent_id, dark):
 
 
 def accent_block(accent_id, dark):
-    accent_id = accent_id if accent_by_id(accent_id) else DEFAULT_ACCENT
+    accent_id = resolve_accent(accent_id)[0]
     return f"{ACCENT_START}\n/* ciorba-accent: {accent_id} */\n{accent_css(accent_id, dark)}{ACCENT_END}\n"
 
 
@@ -137,8 +166,13 @@ def read_accent_id(text):
     if not m:
         return DEFAULT_ACCENT
     found = _ACCENT_ID_RE.search(m.group(0))
-    if found and accent_by_id(found.group(1)):
-        return found.group(1)
+    if found:
+        raw_id = found.group(1)
+        if accent_by_id(raw_id):
+            return raw_id
+        custom_hex = normalize_custom_hex(raw_id)
+        if custom_hex:
+            return f"custom-{custom_hex[1:]}"
     bg = re.search(r"@define-color accent_bg_color\s+(#[0-9A-Fa-f]{6})", m.group(0))
     if bg:
         for a in ACCENTS:
@@ -158,7 +192,7 @@ def gtk3_css(accent_id, dark):
     active = mix(bg, "#000000", 0.16)
     border = mix(bg, "#000000", 0.25)
     focus = rgba(mix(bg, "#FFFFFF", 0.25), 0.7)
-    return f"""/* ciorba-accent: {accent_id} ({'dark' if dark else 'light'}) */
+    return f"""/* ciorba-accent: {_id} ({'dark' if dark else 'light'}) */
 @define-color theme_selected_bg_color {bg};
 @define-color theme_selected_fg_color {fg};
 @define-color theme_unfocused_selected_bg_color {bg};
@@ -198,7 +232,7 @@ button:visited > label:not(:disabled), placessidebar row.sidebar-new-bookmark-ro
 
 def gtk3_block(accent_id, dark):
     """The GTK3 managed block; empty for the default tomato, which the Ciorba themes already carry."""
-    accent_id = accent_id if accent_by_id(accent_id) else DEFAULT_ACCENT
+    accent_id = resolve_accent(accent_id)[0]
     if accent_id == DEFAULT_ACCENT:
         return ""
     return f"{GTK3_START}\n{gtk3_css(accent_id, dark)}{ACCENT_END}\n"
@@ -212,7 +246,7 @@ def apply_gtk3_block(text, accent_id, dark):
 def kitty_look_conf(accent_id, dark, system_dir=KITTY_SYSTEM_DIR):
     """~/.config/kitty/ciorba-current.conf: the light palette for Smântână, plus the accent on the cursor,
     the selection, the active tab and the active window border. Options kitty 0.32 knows."""
-    accent_id = accent_id if accent_by_id(accent_id) else DEFAULT_ACCENT
+    accent_id = resolve_accent(accent_id)[0]
     _id, _name, bg, fg, text_light, _text_dark = _accent(accent_id)
     lines = [
         "# Managed by CiorbaOS (Gusturi, Bun venit, look-sync): Oala follows the desktop look and the accent.",
@@ -394,15 +428,20 @@ def _write_if_changed(path, new, old):
 
 def write_accent(accent_id, user_dir=None, skel_dir=None):
     """GTK4: store the accent in gtk.css and gtk-dark.css (created from /etc/skel when missing)."""
-    if accent_by_id(accent_id) is None:
-        raise ValueError(accent_id)
+    if accent_by_id(accent_id) is not None:
+        resolved_id = accent_id
+    else:
+        custom_hex = normalize_custom_hex(accent_id)
+        if custom_hex is None:
+            raise ValueError(accent_id)
+        resolved_id = f"custom-{custom_hex[1:]}"
     user_dir = user_dir or gtk4_user_dir()
     skel_dir = skel_dir or gtk4_skel_dir()
     for name, dark in GTK4_FILES:
         text = read_text(os.path.join(user_dir, name))
         if text is None:
             text = read_text(os.path.join(skel_dir, name)) or ""
-        atomic_write(os.path.join(user_dir, name), apply_accent_block(text, accent_id, dark))
+        atomic_write(os.path.join(user_dir, name), apply_accent_block(text, resolved_id, dark))
 
 
 def read_accent(user_dir=None):

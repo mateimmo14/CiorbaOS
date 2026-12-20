@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+
+[Unit]
+Description=Weekly CiorbaOS user Flatpak updates
+ConditionKernelCommandLine=!boot=casper
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

@@ -59,4 +59,19 @@ for (let h = 6; h < 24; h++) {
 assert.strictEqual(writes, 1, 'only the 07:00 flip wrote; the manual dark pick at 10:00 was left alone, and at 19:00 nothing differed');
 assert.deepStrictEqual(cur, {scheme: 'prefer-dark', theme: 'Ciorba-dark'});
 
+for (let h = 6; h <= 10; h++)
+    assert.strictEqual(T.fourStagePeriod(h), 'dimineata');
+for (let h = 11; h <= 16; h++)
+    assert.strictEqual(T.fourStagePeriod(h), 'pranz');
+for (let h = 17; h <= 20; h++)
+    assert.strictEqual(T.fourStagePeriod(h), 'seara');
+for (const h of [21, 22, 23, 0, 1, 2, 3, 4, 5])
+    assert.strictEqual(T.fourStagePeriod(h), 'noapte');
+
+assert.strictEqual(T.schemeForStage('dimineata'), 'default');
+assert.strictEqual(T.schemeForStage('pranz'), 'default');
+assert.strictEqual(T.schemeForStage('seara'), 'prefer-dark');
+assert.strictEqual(T.schemeForStage('noapte'), 'prefer-dark');
+
 console.log('theme-logic: ok');
+

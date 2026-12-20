@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: PolyForm-Strict-1.0.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* SPDX-FileCopyrightText: 2026 mateimmo14 */
 /* Ciorba Shell: shapes, spacing and motion shared by both looks. Colours live in stylesheet-dark.css /
  * stylesheet-light.css (GNOME Shell 46 loads the one matching the colour scheme, see extensionSystem.js

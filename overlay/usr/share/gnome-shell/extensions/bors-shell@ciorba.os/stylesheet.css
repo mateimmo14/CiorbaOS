@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: PolyForm-Strict-1.0.0 */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* SPDX-FileCopyrightText: 2026 mateimmo14 */
 /* Bors Desktop: shell styling, fallback entry point.
  * GNOME Shell 46 tries, in order, <session-mode>-<variant>.css, stylesheet-<variant>.css, <session-mode>.css and

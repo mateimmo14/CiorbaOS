@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[Desktop Entry]
+Type=Application
+Name=DEX rapid
+GenericName=Dicționar românesc
+Comment=Dicționar românesc și ajutor pentru diacritice
+Keywords=dictionary;dex;romanian;diacritics;
+Exec=ciorba-dex
+Icon=accessories-dictionary
+Terminal=false
+Categories=Office;Education;Utility;
+StartupNotify=true
+StartupWMClass=os.ciorba.Dex

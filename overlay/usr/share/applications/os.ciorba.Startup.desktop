@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[Desktop Entry]
+Type=Application
+Name=Ce fierbe la pornire
+GenericName=Aplicații la pornire
+Comment=Gestionează aplicațiile care pornesc odată cu sistemul
+Keywords=startup;autostart;boot;login;
+Exec=ciorba-startup
+Icon=system-run
+Terminal=false
+Categories=Settings;System;
+StartupNotify=true
+StartupWMClass=os.ciorba.Startup

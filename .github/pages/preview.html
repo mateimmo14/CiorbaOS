@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Încearcă Bors Desktop în browser — CiorbaOS</title>
+<meta name="description" content="Sandbox interactiv pentru CiorbaOS și Bors Desktop: testează cele 3 aranjări ale mesei, tema Ciorbă caldă / Smântână, condimentele, meniul Bors, Gusturi, Ciorba Store, Oala și Cartea de bucate.">
+<meta name="theme-color" content="#2B1810" id="meta-theme-color">
+<link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">
+<link rel="icon" type="image/svg+xml" href="/img/logo.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/img/icon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<script>
+(function(){
+var t='dark';try{var s=localStorage.getItem('ciorbaos-theme');if(s==='light'||s==='dark')t=s;else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}
+document.documentElement.dataset.theme=t;
+var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='light'?'#FFF4DE':'#2B1810');
+})();
+</script>
+<style>
+:root{
+--tomato:#E2552B;--paprika:#B8321E;--btn-primary-bg:#C43A1B;
+--broth:#2B1810;--broth-2:#4A2418;--smantana:#FFF4DE;--smantana-soft:#F6E6C6;
+--parsley:#5B9A3C;--lemon:#F2C14E;--carrot:#F08A24;
+--accent:#E2552B;--accent-fg:#FFFFFF;--accent-soft:rgba(226,85,43,0.22);
+--font-sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--font-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Menlo,Consolas,monospace;
+--radius-ctrl:10px;--radius-win:14px;--max-w:1220px;
+color-scheme:dark;
+--bg:#2B1810;--bg-elev:#391E14;--card:#4A2418;--card-hover:#562A1C;
+--text:#FFF4DE;--text-muted:#E4CEB0;--border:rgba(255,244,222,0.16);--border-strong:rgba(255,244,222,0.32);
+--focus-ring:#F2C14E;
+--desk-panel:#1E100B;--desk-surface:#2B1810;--desk-surface-2:#391E14;--desk-card:#4A2418;
+--desk-text:#FFF4DE;--desk-muted:#DFC7A7;--desk-border:rgba(255,244,222,0.16);
+--desk-dock:rgba(31,17,11,0.92);
+}
+html[data-theme="light"]{
+color-scheme:light;
+--bg:#FFF4DE;--bg-elev:#F8EBD0;--card:#F6E6C6;--card-hover:#EFE0BE;
+--text:#2B1810;--text-muted:#5C3323;--border:rgba(74,36,24,0.16);--border-strong:rgba(74,36,24,0.34);
+--focus-ring:#B8321E;
+--desk-panel:#F3E2BF;--desk-surface:#FFF4DE;--desk-surface-2:#F6E6C6;--desk-card:#EFE0BE;
+--desk-text:#2B1810;--desk-muted:#5C3323;--desk-border:rgba(74,36,24,0.18);
+--desk-dock:rgba(246,230,198,0.94);
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{font-family:var(--font-sans);background-color:var(--bg);color:var(--text);line-height:1.45;display:flex;flex-direction:column}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+button,input{font-family:inherit}
+.site-top{background-color:var(--bg-elev);border-bottom:1px solid var(--border);padding:8px 14px}
+.site-top-inner{max-width:var(--max-w);margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.brand-group{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--text);text-decoration:none;font-weight:800;font-size:1rem}
+.brand img{width:24px;height:24px}
+.top-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.top-link{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:8px;border:1px solid var(--border-strong);background-color:var(--card);color:var(--text);text-decoration:none;font-size:0.84rem;font-weight:700}
+.top-link:hover{border-color:var(--accent);background-color:var(--card-hover)}
+.sandbox-toolbar{background-color:var(--bg);border-bottom:1px solid var(--border);padding:10px 14px}
+.toolbar-inner{max-width:var(--max-w);margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.toolbar-title{display:flex;flex-direction:column;gap:2px}
+.toolbar-title h1{margin:0;font-size:1.08rem;font-weight:800;letter-spacing:-0.01em}
+.toolbar-title p{margin:0;font-size:0.82rem;color:var(--text-muted)}
+.controls-cluster{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg-group{display:inline-flex;align-items:center;background-color:var(--bg-elev);border:1px solid var(--border-strong);border-radius:10px;padding:3px;gap:2px}
+.seg-btn{border:0;background:transparent;color:var(--text-muted);padding:5px 10px;border-radius:7px;font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap;transition:background-color 140ms ease,color 140ms ease}
+.seg-btn:hover{color:var(--text)}
+.seg-btn.is-active{background-color:var(--accent);color:var(--accent-fg)}
+.spice-bar{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:10px;border:1px solid var(--border-strong);background-color:var(--bg-elev)}
+.spice-dot{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;transition:transform 120ms ease,border-color 120ms ease}
+.spice-dot:hover{transform:scale(1.1)}
+.spice-dot.is-active{border-color:var(--text);box-shadow:0 0 0 2px var(--bg-elev)}
+.hex-pick-wrap{display:inline-flex;align-items:center;gap:4px;padding-left:4px;border-left:1px solid var(--border)}
+.hex-color-input{width:24px;height:22px;padding:0;border:1px solid var(--border-strong);border-radius:6px;background:transparent;cursor:pointer}
+.hex-text-input{width:70px;padding:3px 6px;border-radius:6px;border:1px solid var(--border-strong);background-color:var(--card);color:var(--text);font-family:var(--font-mono);font-size:0.76rem;text-transform:uppercase}
+.lite-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1px solid var(--border-strong);background-color:var(--bg-elev);color:var(--text);font-size:0.8rem;font-weight:700;cursor:pointer}
+.lite-btn.is-active{background-color:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.stage-wrap{flex:1;padding:14px;display:flex;justify-content:center;align-items:stretch}
+.desktop-frame{
+position:relative;width:100%;max-width:var(--max-w);min-height:620px;height:min(78vh,740px);
+border-radius:16px;border:1px solid var(--border-strong);overflow:hidden;
+background-color:var(--desk-surface);
+background-image:linear-gradient(145deg,rgba(24,11,6,0.36),rgba(43,24,16,0.18)),url("img/wallpaper-dark.webp");
+background-size:cover;background-position:center;
+box-shadow:0 24px 56px -22px rgba(0,0,0,0.65);
+display:flex;flex-direction:column;user-select:none;
+}
+html[data-theme="light"] .desktop-frame{
+background-image:linear-gradient(145deg,rgba(255,244,222,0.18),rgba(246,230,198,0.10)),url("img/wallpaper-light.webp");
+}
+.desktop-frame.lite-mode,
+.desktop-frame.lite-mode *,
+.desktop-frame.lite-mode *::before,
+.desktop-frame.lite-mode *::after{
+transition:none !important;animation:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;box-shadow:none !important;
+}
+.shell-topbar{
+position:relative;z-index:40;height:36px;padding:0 10px;background-color:var(--desk-panel);color:var(--desk-text);
+border-bottom:1px solid var(--desk-border);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.82rem;font-weight:700;flex-shrink:0
+}
+.topbar-left,.topbar-center,.topbar-right{display:flex;align-items:center;gap:6px;min-width:0}
+.pill-btn{
+display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:8px;
+border:1px solid transparent;background:transparent;color:var(--desk-text);font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap;
+transition:background-color 140ms ease,border-color 140ms ease
+}
+.pill-btn:hover,.pill-btn.is-open{background-color:var(--accent-soft);border-color:var(--accent)}
+.pill-btn.is-accent{background-color:var(--accent);color:var(--accent-fg)}
+.cpu-pill{display:inline-flex;align-items:center;gap:5px;padding:0 9px;height:26px;border-radius:8px;border:1px solid var(--desk-border);background-color:var(--desk-surface-2);color:var(--desk-text);font-size:0.77rem;font-weight:700;cursor:pointer}
+.cpu-dot{width:8px;height:8px;border-radius:50%;background-color:#5B9A3C}
+.cpu-pill.is-warm .cpu-dot{background-color:#F08A24}
+.cpu-pill.is-hot .cpu-dot{background-color:#E2552B}
+.desktop-area{position:relative;flex:1;overflow:hidden;display:flex}
+.desktop-canvas{position:relative;flex:1;overflow:auto;padding:14px}
+.desktop-hints{position:absolute;right:16px;bottom:84px;max-width:250px;background-color:var(--desk-dock);color:var(--desk-text);border:1px solid var(--desk-border);border-radius:12px;padding:10px 12px;font-size:0.78rem;pointer-events:auto}
+.desktop-frame.layout-compact .desktop-hints{bottom:18px}
+.desktop-frame.layout-traditional .desktop-hints{bottom:64px}
+.desktop-hints strong{display:block;margin-bottom:4px;color:var(--accent)}
+.desktop-hints p{margin:0;color:var(--desk-muted)}
+/* Popovers: Bors menu & Tava */
+.shell-popover{
+position:absolute;top:42px;z-index:60;width:min(320px,calc(100% - 20px));background-color:var(--desk-surface);
+color:var(--desk-text);border:1px solid var(--border-strong);border-radius:12px;padding:10px;
+box-shadow:0 16px 36px rgba(0,0,0,0.45);display:none;flex-direction:column;gap:8px
+}
+.shell-popover.is-open{display:flex}
+#bors-menu{left:10px}
+#tava-popover{right:10px}
+.menu-section-label{font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--desk-muted);padding:2px 6px}
+.menu-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background-color:var(--desk-surface-2);border:1px solid var(--desk-border);font-size:0.83rem;font-weight:600}
+.menu-row-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background-color:transparent;border:1px solid transparent;color:var(--desk-text);font-size:0.83rem;font-weight:700;cursor:pointer;text-align:left}
+.menu-row-btn:hover{background-color:var(--accent-soft);border-color:var(--accent)}
+.mini-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.mini-chip{border:1px solid var(--border-strong);background-color:var(--desk-card);color:var(--desk-text);border-radius:7px;padding:4px 8px;font-size:0.75rem;font-weight:700;cursor:pointer}
+.mini-chip:hover,.mini-chip.is-active{background-color:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.toggle-pill{width:38px;height:22px;border-radius:999px;border:1px solid var(--border-strong);background-color:var(--desk-card);position:relative;cursor:pointer;flex-shrink:0;padding:0}
+.toggle-pill::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background-color:var(--desk-text);transition:transform 140ms ease}
+.toggle-pill.is-on{background-color:var(--accent);border-color:var(--accent)}
+.toggle-pill.is-on::after{transform:translateX(16px);background-color:var(--accent-fg)}
+.tava-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background-color:var(--desk-surface-2);border:1px solid var(--desk-border);font-size:0.8rem}
+.tava-item code{font-family:var(--font-mono);font-size:0.76rem;color:var(--desk-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Toast notification inside desktop */
+.desk-toast{
+position:absolute;top:46px;left:50%;transform:translateX(-50%);z-index:70;background-color:var(--desk-surface);
+color:var(--desk-text);border:1px solid var(--accent);border-left:4px solid var(--accent);border-radius:10px;
+padding:9px 14px;font-size:0.84rem;font-weight:700;box-shadow:0 12px 26px rgba(0,0,0,0.4);display:none;max-width:90%
+}
+.desk-toast.is-shown{display:block}
+/* Windows */
+.win{
+position:absolute;background-color:var(--desk-surface);color:var(--desk-text);border:1px solid var(--border-strong);
+border-radius:var(--radius-win);box-shadow:0 18px 40px -10px rgba(0,0,0,0.55);
+display:none;flex-direction:column;overflow:hidden;min-width:290px;max-width:calc(100% - 20px);max-height:calc(100% - 24px)
+}
+.win.is-open{display:flex}
+.win.is-focused{border-color:var(--accent)}
+.win-header{
+height:38px;padding:0 10px 0 12px;background-color:var(--desk-surface-2);border-bottom:1px solid var(--desk-border);
+display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:grab;flex-shrink:0
+}
+.win-header:active{cursor:grabbing}
+.win-title{display:flex;align-items:center;gap:8px;font-size:0.86rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win-controls{display:flex;align-items:center;gap:6px}
+.win-btn{width:24px;height:24px;border-radius:7px;border:1px solid var(--desk-border);background-color:var(--desk-card);color:var(--desk-text);font-size:0.85rem;font-weight:800;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.win-btn:hover{border-color:var(--accent);background-color:var(--accent);color:var(--accent-fg)}
+.win-body{padding:14px;overflow-y:auto;flex:1;user-select:text;font-size:0.87rem}
+/* Window sizes & default positions */
+#win-gusturi{width:500px;height:440px;top:18px;left:22px}
+#win-store{width:530px;height:440px;top:38px;left:130px}
+#win-oala{width:500px;height:380px;top:56px;left:240px}
+#win-cartea{width:490px;height:420px;top:28px;left:310px}
+/* App-specific styles */
+.app-section{margin-bottom:14px}
+.app-section h3{margin:0 0 8px;font-size:0.85rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--desk-muted)}
+.card-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.choice-card{
+padding:10px;border-radius:10px;border:1px solid var(--desk-border);background-color:var(--desk-surface-2);
+color:var(--desk-text);text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;font-size:0.82rem
+}
+.choice-card:hover{border-color:var(--accent)}
+.choice-card.is-selected{border-color:var(--accent);background-color:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice-card strong{font-size:0.84rem}
+.choice-card span{font-size:0.75rem;color:var(--desk-muted)}
+.bundle-list{display:flex;flex-direction:column;gap:8px}
+.bundle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background-color:var(--desk-surface-2);border:1px solid var(--desk-border)}
+.bundle-info strong{display:block;font-size:0.88rem}
+.bundle-info span{display:block;font-size:0.77rem;color:var(--desk-muted)}
+.install-btn{padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background-color:var(--accent);color:var(--accent-fg);font-size:0.79rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.install-btn.is-installed{background-color:transparent;color:var(--desk-text);border-color:var(--parsley)}
+/* Oala terminal */
+.oala-body{background-color:#190D08;color:#FFF4DE;font-family:var(--font-mono);font-size:0.81rem;padding:12px;display:flex;flex-direction:column;gap:8px}
+.oala-quick{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:1px solid rgba(255,244,222,0.14)}
+.oala-chip{background-color:#2B1810;color:#F2C14E;border:1px solid rgba(255,244,222,0.25);border-radius:6px;padding:3px 8px;font-family:var(--font-mono);font-size:0.76rem;cursor:pointer}
+.oala-chip:hover{border-color:var(--accent);color:#FFF4DE}
+.oala-log{flex:1;overflow-y:auto;white-space:pre-wrap;line-height:1.45}
+.oala-form{display:flex;align-items:center;gap:6px;border-top:1px solid rgba(255,244,222,0.14);padding-top:8px}
+.oala-prompt{color:#5B9A3C;font-weight:700;white-space:nowrap}
+.oala-input{flex:1;min-width:0;background:transparent;border:0;color:#FFF4DE;font-family:var(--font-mono);font-size:0.82rem;outline:none}
+/* Cartea de bucate */
+.search-box{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong);background-color:var(--desk-surface-2);color:var(--desk-text);font-size:0.84rem;margin-bottom:10px}
+.kb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-bottom:1px solid var(--desk-border);font-size:0.82rem}
+.kb-row kbd{font-family:var(--font-mono);font-size:0.76rem;padding:2px 6px;border-radius:5px;border:1px solid var(--border-strong);background-color:var(--desk-card);white-space:nowrap}
+/* Dock / Taskbar — ONLY 3 REAL LAYOUTS: clasic, traditional, compact */
+.dock-shell{
+position:relative;z-index:35;display:flex;align-items:center;justify-content:center;pointer-events:none;flex-shrink:0
+}
+.dock-bar{
+pointer-events:auto;display:flex;align-items:center;gap:8px;background-color:var(--desk-dock);
+border:1px solid var(--border-strong);padding:6px 10px;transition:all 160ms ease
+}
+/* 1. Bors Clasic: floating bottom dock */
+.desktop-frame.layout-clasic .dock-shell{padding:0 12px 10px}
+.desktop-frame.layout-clasic .dock-bar{border-radius:16px;box-shadow:0 12px 26px rgba(0,0,0,0.4)}
+/* 2. Masă tradițională: full-width bottom taskbar */
+.desktop-frame.layout-traditional .dock-shell{padding:0}
+.desktop-frame.layout-traditional .dock-bar{width:100%;border-radius:0;border-left:0;border-right:0;border-bottom:0;justify-content:flex-start;padding:5px 12px}
+/* 3. Compact: slim left dock */
+.desktop-frame.layout-compact .desktop-area{flex-direction:row-reverse}
+.desktop-frame.layout-compact .dock-shell{padding:0;align-items:stretch}
+.desktop-frame.layout-compact .dock-bar{flex-direction:column;justify-content:flex-start;border-radius:0;border-top:0;border-left:0;border-bottom:0;padding:10px 6px;gap:8px}
+.dock-btn{
+position:relative;display:inline-flex;align-items:center;gap:7px;padding:6px;border-radius:11px;
+border:1px solid transparent;background:transparent;color:var(--desk-text);cursor:pointer;
+transition:transform 140ms ease,background-color 140ms ease,border-color 140ms ease
+}
+.dock-btn:hover{background-color:var(--accent-soft);border-color:var(--accent);transform:translateY(-2px)}
+.desktop-frame.layout-compact .dock-btn:hover{transform:translateX(2px)}
+.dock-btn.is-active{background-color:var(--accent-soft);border-color:var(--accent)}
+.dock-btn.is-running::after{
+content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:14px;height:3px;border-radius:3px;background-color:var(--accent)
+}
+.desktop-frame.layout-compact .dock-btn.is-running::after{bottom:auto;left:2px;top:50%;transform:translateY(-50%);width:3px;height:14px}
+.dock-icon{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background-color:var(--desk-card);border:1px solid var(--desk-border);flex-shrink:0}
+.desktop-frame.layout-compact .dock-icon{width:30px;height:30px}
+.dock-label{display:none;font-size:0.81rem;font-weight:700;white-space:nowrap}
+.desktop-frame.layout-traditional .dock-label{display:inline}
+.dock-apps-grid{display:none}
+.desktop-frame.layout-traditional .dock-apps-grid{display:inline-flex;margin-right:4px}
+@media (max-width:740px){
+.desktop-frame{height:auto;min-height:660px}
+#win-gusturi,#win-store,#win-oala,#win-cartea{position:relative;top:auto !important;left:auto !important;width:100% !important;height:auto;max-height:420px;margin-bottom:10px}
+.desktop-hints{display:none}
+.card-grid-3{grid-template-columns:1fr}
+.card-grid-2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header class="site-top">
+<div class="site-top-inner">
+<div class="brand-group">
+<a class="brand" href="index.html">
+<img src="img/logo.svg" width="24" height="24" alt="">
+<span>CiorbaOS</span>
+</a>
+<nav class="top-links" aria-label="Pagini CiorbaOS">
+<a class="top-link" href="index.html">Acasă</a>
+<a class="top-link" href="docs.html">Ghid de utilizare</a>
+<a class="top-link" href="index.html#descarca">Descarcă ISO</a>
+</nav>
+</div>
+<a class="top-link" href="https://gov.ciorba.me">Guvernul Ciorbei</a>
+</div>
+</header>
+
+<section class="sandbox-toolbar" aria-label="Controale rapide Bors Desktop">
+<div class="toolbar-inner">
+<div class="toolbar-title">
+<h1>Încearcă Bors Desktop în browser</h1>
+<p>Sandbox interactiv fără dependențe externe · 3 aranjări reale ale mesei, teme, condimente și aplicații</p>
+</div>
+<div class="controls-cluster">
+<div class="seg-group" role="group" aria-label="Aranjarea mesei">
+<button type="button" class="seg-btn layout-opt is-active" data-layout="clasic">Bors Clasic</button>
+<button type="button" class="seg-btn layout-opt" data-layout="traditional">Masă tradițională</button>
+<button type="button" class="seg-btn layout-opt" data-layout="compact">Compact</button>
+</div>
+<div class="seg-group" role="group" aria-label="Aspect">
+<button type="button" class="seg-btn theme-opt is-active" data-set-theme="dark">Ciorbă caldă</button>
+<button type="button" class="seg-btn theme-opt" data-set-theme="light">Smântână</button>
+</div>
+<div class="spice-bar" role="group" aria-label="Condimentul tău">
+<button type="button" class="spice-dot is-active" data-accent="#E2552B" data-name="Roșie" style="background:#E2552B" title="Roșie (#E2552B)" aria-label="Roșie"></button>
+<button type="button" class="spice-dot" data-accent="#5B9A3C" data-name="Pătrunjel" style="background:#5B9A3C" title="Pătrunjel (#5B9A3C)" aria-label="Pătrunjel"></button>
+<button type="button" class="spice-dot" data-accent="#F2C14E" data-name="Lămâie" style="background:#F2C14E" title="Lămâie (#F2C14E)" aria-label="Lămâie"></button>
+<button type="button" class="spice-dot" data-accent="#A8366E" data-name="Sfeclă" style="background:#A8366E" title="Sfeclă (#A8366E)" aria-label="Sfeclă"></button>
+<label class="hex-pick-wrap" title="Cod hex personalizat">
+<input id="custom-hex-picker" class="hex-color-input" type="color" value="#E2552B" aria-label="Alege culoare hex">
+<input id="custom-hex-text" class="hex-text-input" type="text" value="#E2552B" maxlength="7" aria-label="Cod hex personalizat">
+</label>
+</div>
+<button type="button" id="lite-toggle" class="lite-btn" aria-pressed="false">Mod ușor</button>
+</div>
+</div>
+</section>
+
+<main class="stage-wrap">
+<div id="desktop-frame" class="desktop-frame layout-clasic" role="application" aria-label="Simulator Bors Desktop">
+<!-- Top bar -->
+<div class="shell-topbar">
+<div class="topbar-left">
+<button type="button" id="bors-btn" class="pill-btn" aria-expanded="false" aria-controls="bors-menu">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0Z"/><path d="M7 20h10"/><path d="M8 7c0-1.5 1-2 1-3.5"/><path d="M12 7c0-1.5 1-2 1-3.5"/><path d="M16 7c0-1.5 1-2 1-3.5"/></svg>
+<span>Bors</span>
+</button>
+<button type="button" id="timer-pill" class="pill-btn is-accent" style="display:none" title="Cronometru La foc mic"></button>
+<span id="caffeine-pill" class="pill-btn" style="display:none;cursor:default" title="Foc continuu activ">Foc continuu</span>
+<span id="focus-pill" class="pill-btn" style="display:none;cursor:default" title="Nu mă deranja, mănânc">Nu deranja</span>
+</div>
+<div class="topbar-center">
+<span id="shell-clock">Dum 20:00</span>
+</div>
+<div class="topbar-right">
+<button type="button" id="cpu-pill" class="cpu-pill" title="Apasă pentru a simula sarcina procesorului">
+<span class="cpu-dot" aria-hidden="true"></span>
+<span id="cpu-label">Călduță · 18%</span>
+</button>
+<button type="button" id="weather-pill" class="pill-btn" title="Schimbă orașul">
+<span id="weather-label">București · 14°C</span>
+</button>
+<button type="button" id="tava-btn" class="pill-btn" aria-expanded="false" aria-controls="tava-popover" title="Tava — istoric clipboard (Super+V)">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+<span>Tava</span>
+</button>
+</div>
+</div>
+
+<!-- Bors menu popover -->
+<div id="bors-menu" class="shell-popover" role="dialog" aria-label="Meniul Bors">
+<div class="menu-section-label">Meniul oalei</div>
+<div class="menu-row" style="flex-direction:column;align-items:stretch">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<span>La foc mic (cronometru)</span>
+<strong id="menu-timer-status">Oprit</strong>
+</div>
+<div class="mini-chips">
+<button type="button" class="mini-chip timer-preset" data-sec="10">10s demo</button>
+<button type="button" class="mini-chip timer-preset" data-sec="300">5 min</button>
+<button type="button" class="mini-chip timer-preset" data-sec="900">15 min</button>
+<button type="button" class="mini-chip timer-preset" data-sec="1500">25 min</button>
+<button type="button" class="mini-chip" id="timer-stop-btn">Oprește</button>
+</div>
+</div>
+<div class="menu-row" style="flex-direction:column;align-items:stretch">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<span>Foc continuu (ecran treaz)</span>
+<strong id="menu-caffeine-status">Oprit</strong>
+</div>
+<div class="mini-chips">
+<button type="button" class="mini-chip caf-opt is-active" data-caf="Oprit">Oprit</button>
+<button type="button" class="mini-chip caf-opt" data-caf="30 min">30 min</button>
+<button type="button" class="mini-chip caf-opt" data-caf="1 oră">1 oră</button>
+<button type="button" class="mini-chip caf-opt" data-caf="Continuu">Continuu</button>
+</div>
+</div>
+<div class="menu-row">
+<span>Nu mă deranja, mănânc</span>
+<button type="button" id="focus-switch" class="toggle-pill" aria-pressed="false" aria-label="Nu mă deranja, mănânc"></button>
+</div>
+<div class="menu-section-label">Lansare rapidă</div>
+<button type="button" class="menu-row-btn quick-launch" data-app="gusturi"><span>Gusturi (Aspect &amp; aranjare)</span><span>→</span></button>
+<button type="button" class="menu-row-btn quick-launch" data-app="store"><span>Ciorba Store (Pachete)</span><span>→</span></button>
+<button type="button" class="menu-row-btn quick-launch" data-app="oala"><span>Oala (Terminal)</span><span>→</span></button>
+<button type="button" class="menu-row-btn quick-launch" data-app="cartea"><span>Cartea de bucate (Super+/)</span><span>→</span></button>
+</div>
+
+<!-- Tava clipboard popover -->
+<div id="tava-popover" class="shell-popover" role="dialog" aria-label="Tava — istoric clipboard">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<span class="menu-section-label" style="padding:0">Tava · Super+V</span>
+<button type="button" class="mini-chip" id="tava-add-btn">+ Copiază mostră</button>
+</div>
+<div id="tava-list" style="display:flex;flex-direction:column;gap:6px"></div>
+</div>
+
+<!-- Notification toast -->
+<div id="desk-toast" class="desk-toast" role="status" aria-live="polite"></div>
+
+<!-- Desktop area + dock -->
+<div class="desktop-area">
+<div class="desktop-canvas" id="desktop-canvas">
+<div class="desktop-hints">
+<strong>Bors Desktop 1.0 „Burtă”</strong>
+<p>Deschide aplicații din dock sau din meniul <strong>Bors</strong>, trage ferestrele de bară și încearcă comenzi în <strong>Oala</strong>.</p>
+</div>
+
+<!-- Window: Gusturi -->
+<section id="win-gusturi" class="win is-open is-focused" aria-label="Gusturi" data-app="gusturi">
+<header class="win-header">
+<div class="win-title">Gusturi · Aspect, aranjare și condiment</div>
+<div class="win-controls">
+<button type="button" class="win-btn win-min" data-app="gusturi" aria-label="Minimizează Gusturi">_</button>
+<button type="button" class="win-btn win-close" data-app="gusturi" aria-label="Închide Gusturi">×</button>
+</div>
+</header>
+<div class="win-body">
+<div class="app-section">
+<h3>Alege-ți zeama</h3>
+<div class="card-grid-2">
+<button type="button" class="choice-card theme-opt is-selected" data-set-theme="dark">
+<strong>Ciorbă caldă</strong>
+<span>Întunecat, odihnitor seara</span>
+</button>
+<button type="button" class="choice-card theme-opt" data-set-theme="light">
+<strong>Smântână</strong>
+<span>Luminos și cremos ziua</span>
+</button>
+</div>
+</div>
+<div class="app-section">
+<h3>Aranjarea mesei (3 moduri reale)</h3>
+<div class="card-grid-3">
+<button type="button" class="choice-card layout-opt is-selected" data-layout="clasic">
+<strong>Bors Clasic</strong>
+<span>Dock flotant jos</span>
+</button>
+<button type="button" class="choice-card layout-opt" data-layout="traditional">
+<strong>Masă tradițională</strong>
+<span>Bară completă jos</span>
+</button>
+<button type="button" class="choice-card layout-opt" data-layout="compact">
+<strong>Compact</strong>
+<span>Dock subțire stânga</span>
+</button>
+</div>
+</div>
+<div class="app-section">
+<h3>Condimentul tău &amp; Rețete</h3>
+<div class="mini-chips" style="margin-bottom:8px">
+<button type="button" class="mini-chip recipe-btn" data-theme="dark" data-accent="#A8366E" data-layout="compact">La munte</button>
+<button type="button" class="mini-chip recipe-btn" data-theme="light" data-accent="#5B9A3C" data-layout="clasic">La iarbă verde</button>
+<button type="button" class="mini-chip recipe-btn" data-theme="dark" data-accent="#E2552B" data-layout="traditional">Cu piper</button>
+<button type="button" class="mini-chip recipe-btn" data-theme="light" data-accent="#F2C14E" data-layout="clasic">Lămâie de vară</button>
+</div>
+<div class="menu-row">
+<div>
+<strong>Mod ușor</strong>
+<div style="font-size:0.75rem;color:var(--desk-muted)">Oprește animațiile și umbrele pentru calculatoare vechi sau VM</div>
+</div>
+<button type="button" id="gusturi-lite-switch" class="toggle-pill" aria-pressed="false" aria-label="Mod ușor"></button>
+</div>
+</div>
+</div>
+</section>
+
+<!-- Window: Ciorba Store -->
+<section id="win-store" class="win" aria-label="Ciorba Store" data-app="store">
+<header class="win-header">
+<div class="win-title">Ciorba Store · Pachete gata făcute</div>
+<div class="win-controls">
+<button type="button" class="win-btn win-min" data-app="store" aria-label="Minimizează Ciorba Store">_</button>
+<button type="button" class="win-btn win-close" data-app="store" aria-label="Închide Ciorba Store">×</button>
+</div>
+</header>
+<div class="win-body">
+<p style="margin:0 0 10px;color:var(--desk-muted)">Instalează grupuri complete de aplicații printr-un singur clic — fără Snaps.</p>
+<div class="bundle-list" id="store-bundles"></div>
+</div>
+</section>
+
+<!-- Window: Oala -->
+<section id="win-oala" class="win" aria-label="Oala" data-app="oala">
+<header class="win-header">
+<div class="win-title">Oala · Terminal (ciorba@ciorba)</div>
+<div class="win-controls">
+<button type="button" class="win-btn win-min" data-app="oala" aria-label="Minimizează Oala">_</button>
+<button type="button" class="win-btn win-close" data-app="oala" aria-label="Închide Oala">×</button>
+</div>
+</header>
+<div class="win-body oala-body">
+<div class="oala-quick">
+<button type="button" class="oala-chip" data-cmd="ciorbafetch">ciorbafetch</button>
+<button type="button" class="oala-chip" data-cmd="ciorba">ciorba</button>
+<button type="button" class="oala-chip" data-cmd="help">help</button>
+<button type="button" class="oala-chip" data-cmd="clear">clear</button>
+</div>
+<div id="oala-log" class="oala-log" aria-live="polite"></div>
+<form id="oala-form" class="oala-form">
+<span class="oala-prompt">ciorba@ciorba:~$</span>
+<input id="oala-input" class="oala-input" type="text" autocomplete="off" spellcheck="false" placeholder="scrie help, ciorbafetch, ciorba sau clear">
+</form>
+</div>
+</section>
+
+<!-- Window: Cartea de bucate -->
+<section id="win-cartea" class="win" aria-label="Cartea de bucate" data-app="cartea">
+<header class="win-header">
+<div class="win-title">Cartea de bucate · Scurtături &amp; dicționar</div>
+<div class="win-controls">
+<button type="button" class="win-btn win-min" data-app="cartea" aria-label="Minimizează Cartea de bucate">_</button>
+<button type="button" class="win-btn win-close" data-app="cartea" aria-label="Închide Cartea de bucate">×</button>
+</div>
+</header>
+<div class="win-body">
+<input id="cartea-search" class="search-box" type="search" placeholder="Caută scurtătură sau aplicație (ex. Super+V, Oala, Fișiere)…" aria-label="Caută în Cartea de bucate">
+<div id="cartea-list"></div>
+</div>
+</section>
+</div>
+
+<!-- Dock / Taskbar -->
+<div class="dock-shell">
+<nav class="dock-bar" aria-label="Dock Bors Desktop">
+<button type="button" class="dock-btn dock-apps-grid" id="dock-apps-btn" title="Aplicații">
+<span class="dock-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>
+</span>
+<span class="dock-label">Aplicații</span>
+</button>
+<button type="button" class="dock-btn is-running is-active" data-app="gusturi" title="Gusturi">
+<span class="dock-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="14" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="14" r="1" fill="currentColor"/></svg>
+</span>
+<span class="dock-label">Gusturi</span>
+</button>
+<button type="button" class="dock-btn" data-app="store" title="Ciorba Store">
+<span class="dock-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/></svg>
+</span>
+<span class="dock-label">Ciorba Store</span>
+</button>
+<button type="button" class="dock-btn" data-app="oala" title="Oala (Terminal)">
+<span class="dock-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+</span>
+<span class="dock-label">Oala</span>
+</button>
+<button type="button" class="dock-btn" data-app="cartea" title="Cartea de bucate">
+<span class="dock-icon" aria-hidden="true">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+</span>
+<span class="dock-label">Cartea de bucate</span>
+</button>
+</nav>
+</div>
+</div>
+</div>
+</main>
+
+<script>
+(function(){
+'use strict';
+var root=document.documentElement;
+var frame=document.getElementById('desktop-frame');
+var metaTheme=document.getElementById('meta-theme-color');
+var borsBtn=document.getElementById('bors-btn');
+var borsMenu=document.getElementById('bors-menu');
+var tavaBtn=document.getElementById('tava-btn');
+var tavaPop=document.getElementById('tava-popover');
+var toastEl=document.getElementById('desk-toast');
+var toastTimer=null;
+var zTop=20;
+
+var state={
+theme:root.dataset.theme==='light'?'light':'dark',
+layout:'clasic',
+accent:'#E2552B',
+lite:false,
+focus:false,
+caffeine:'Oprit',
+timerTotal:0,
+timerLeft:0,
+timerInt:null,
+cpuIdx:0,
+cityIdx:0,
+windows:{
+gusturi:{open:true,min:false},
+store:{open:false,min:false},
+oala:{open:false,min:false},
+cartea:{open:false,min:false}
+},
+focused:'gusturi'
+};
+
+function showToast(msg){
+if(state.focus)return;
+toastEl.textContent=msg;
+toastEl.classList.add('is-shown');
+if(toastTimer)clearTimeout(toastTimer);
+toastTimer=setTimeout(function(){toastEl.classList.remove('is-shown')},3200);
+}
+
+function contrastFg(hex){
+var m=/^#([0-9a-f]{6})$/i.exec(hex||'');
+if(!m)return'#FFFFFF';
+var n=parseInt(m[1],16);
+var r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+var lum=(0.2126*r+0.7152*g+0.0722*b)/255;
+return lum>0.55?'#2B1810':'#FFFFFF';
+}
+
+function hexToRgba(hex,a){
+var m=/^#([0-9a-f]{6})$/i.exec(hex||'');
+if(!m)return'rgba(226,85,43,'+a+')';
+var n=parseInt(m[1],16);
+return'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+
+function applyAccent(hex){
+if(!/^#[0-9a-f]{6}$/i.test(hex))return;
+hex=hex.toUpperCase();
+state.accent=hex;
+root.style.setProperty('--accent',hex);
+root.style.setProperty('--accent-fg',contrastFg(hex));
+root.style.setProperty('--accent-soft',hexToRgba(hex,0.22));
+document.getElementById('custom-hex-picker').value=hex;
+document.getElementById('custom-hex-text').value=hex;
+Array.prototype.forEach.call(document.querySelectorAll('.spice-dot'),function(d){
+d.classList.toggle('is-active',(d.getAttribute('data-accent')||'').toUpperCase()===hex);
+});
+}
+
+function applyTheme(t){
+state.theme=t==='light'?'light':'dark';
+root.dataset.theme=state.theme;
+if(metaTheme)metaTheme.setAttribute('content',state.theme==='light'?'#FFF4DE':'#2B1810');
+try{localStorage.setItem('ciorbaos-theme',state.theme)}catch(e){}
+Array.prototype.forEach.call(document.querySelectorAll('.theme-opt'),function(el){
+var match=el.getAttribute('data-set-theme')===state.theme;
+el.classList.toggle('is-active',match);
+el.classList.toggle('is-selected',match);
+});
+}
+
+function applyLayout(l){
+if(l!=='clasic'&&l!=='traditional'&&l!=='compact')l='clasic';
+state.layout=l;
+frame.classList.remove('layout-clasic','layout-traditional','layout-compact');
+frame.classList.add('layout-'+l);
+Array.prototype.forEach.call(document.querySelectorAll('.layout-opt'),function(el){
+var match=el.getAttribute('data-layout')===l;
+el.classList.toggle('is-active',match);
+el.classList.toggle('is-selected',match);
+});
+}
+
+function applyLite(on){
+state.lite=Boolean(on);
+frame.classList.toggle('lite-mode',state.lite);
+var tb=document.getElementById('lite-toggle');
+var sw=document.getElementById('gusturi-lite-switch');
+tb.classList.toggle('is-active',state.lite);
+tb.setAttribute('aria-pressed',state.lite?'true':'false');
+sw.classList.toggle('is-on',state.lite);
+sw.setAttribute('aria-pressed',state.lite?'true':'false');
+}
+
+function syncWindows(){
+Object.keys(state.windows).forEach(function(app){
+var wState=state.windows[app];
+var win=document.getElementById('win-'+app);
+var dockBtn=document.querySelector('.dock-btn[data-app="'+app+'"]');
+var visible=wState.open&&!wState.min;
+if(win){
+win.classList.toggle('is-open',visible);
+win.classList.toggle('is-focused',visible&&state.focused===app);
+if(visible&&!win.style.zIndex)win.style.zIndex=++zTop;
+}
+if(dockBtn){
+dockBtn.classList.toggle('is-running',wState.open);
+dockBtn.classList.toggle('is-active',visible&&state.focused===app);
+}
+});
+}
+
+function openApp(app){
+if(!state.windows[app])return;
+state.windows[app].open=true;
+state.windows[app].min=false;
+state.focused=app;
+var win=document.getElementById('win-'+app);
+if(win)win.style.zIndex=++zTop;
+syncWindows();
+if(app==='oala'){setTimeout(function(){document.getElementById('oala-input').focus()},30)}
+}
+
+function closeApp(app){
+if(!state.windows[app])return;
+state.windows[app].open=false;
+state.windows[app].min=false;
+if(state.focused===app){
+state.focused=Object.keys(state.windows).find(function(k){return state.windows[k].open&&!state.windows[k].min})||'';
+}
+syncWindows();
+}
+
+function toggleDockApp(app){
+var w=state.windows[app];
+if(!w)return;
+if(!w.open||w.min){openApp(app);return}
+if(state.focused===app){w.min=true;state.focused='';syncWindows();}
+else{openApp(app)}
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('.dock-btn[data-app]'),function(b){
+b.addEventListener('click',function(){toggleDockApp(b.getAttribute('data-app'))});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.win-close'),function(b){
+b.addEventListener('click',function(e){e.stopPropagation();closeApp(b.getAttribute('data-app'))});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.win-min'),function(b){
+b.addEventListener('click',function(e){
+e.stopPropagation();
+var app=b.getAttribute('data-app');
+if(state.windows[app]){state.windows[app].min=true;state.focused='';syncWindows()}
+});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.win'),function(win){
+win.addEventListener('mousedown',function(){
+state.focused=win.getAttribute('data-app');
+win.style.zIndex=++zTop;
+syncWindows();
+});
+var hdr=win.querySelector('.win-header');
+if(hdr){
+hdr.addEventListener('pointerdown',function(ev){
+if(window.innerWidth<=740||ev.target.closest('button'))return;
+var rect=win.getBoundingClientRect();
+var canvasRect=document.getElementById('desktop-canvas').getBoundingClientRect();
+var offX=ev.clientX-rect.left;
+var offY=ev.clientY-rect.top;
+function onMove(mv){
+var nx=Math.max(4,Math.min(canvasRect.width-120,mv.clientX-canvasRect.left-offX));
+var ny=Math.max(4,Math.min(canvasRect.height-60,mv.clientY-canvasRect.top-offY));
+win.style.left=nx+'px';
+win.style.top=ny+'px';
+}
+function onUp(){
+window.removeEventListener('pointermove',onMove);
+window.removeEventListener('pointerup',onUp);
+}
+window.addEventListener('pointermove',onMove);
+window.addEventListener('pointerup',onUp);
+});
+}
+});
+
+// Controls bindings
+Array.prototype.forEach.call(document.querySelectorAll('.layout-opt'),function(b){
+b.addEventListener('click',function(){applyLayout(b.getAttribute('data-layout'))});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.theme-opt'),function(b){
+b.addEventListener('click',function(){applyTheme(b.getAttribute('data-set-theme'))});
+});
+Array.prototype.forEach.call(document.querySelectorAll('.spice-dot'),function(b){
+b.addEventListener('click',function(){applyAccent(b.getAttribute('data-accent'))});
+});
+document.getElementById('custom-hex-picker').addEventListener('input',function(e){applyAccent(e.target.value)});
+document.getElementById('custom-hex-text').addEventListener('change',function(e){
+var v=e.target.value.trim();
+if(!v.startsWith('#'))v='#'+v;
+if(/^#[0-9a-f]{6}$/i.test(v))applyAccent(v);
+else e.target.value=state.accent;
+});
+document.getElementById('lite-toggle').addEventListener('click',function(){applyLite(!state.lite)});
+document.getElementById('gusturi-lite-switch').addEventListener('click',function(){applyLite(!state.lite)});
+Array.prototype.forEach.call(document.querySelectorAll('.recipe-btn'),function(b){
+b.addEventListener('click',function(){
+applyTheme(b.getAttribute('data-theme'));
+applyAccent(b.getAttribute('data-accent'));
+applyLayout(b.getAttribute('data-layout'));
+showToast('Rețeta „'+b.textContent+'” a fost aplicată.');
+});
+});
+
+// Popovers
+function closePopovers(){
+borsMenu.classList.remove('is-open');
+borsBtn.classList.remove('is-open');
+borsBtn.setAttribute('aria-expanded','false');
+tavaPop.classList.remove('is-open');
+tavaBtn.classList.remove('is-open');
+tavaBtn.setAttribute('aria-expanded','false');
+}
+borsBtn.addEventListener('click',function(e){
+e.stopPropagation();
+var open=!borsMenu.classList.contains('is-open');
+closePopovers();
+if(open){borsMenu.classList.add('is-open');borsBtn.classList.add('is-open');borsBtn.setAttribute('aria-expanded','true')}
+});
+tavaBtn.addEventListener('click',function(e){
+e.stopPropagation();
+var open=!tavaPop.classList.contains('is-open');
+closePopovers();
+if(open){tavaPop.classList.add('is-open');tavaBtn.classList.add('is-open');tavaBtn.setAttribute('aria-expanded','true')}
+});
+document.addEventListener('click',function(e){
+if(!e.target.closest('#bors-menu')&&!e.target.closest('#bors-btn')&&!e.target.closest('#tava-popover')&&!e.target.closest('#tava-btn')){
+closePopovers();
+}
+});
+Array.prototype.forEach.call(document.querySelectorAll('.quick-launch'),function(b){
+b.addEventListener('click',function(){openApp(b.getAttribute('data-app'));closePopovers()});
+});
+document.getElementById('dock-apps-btn').addEventListener('click',function(){openApp('cartea')});
+
+// Clock
+var daysRo=['Dum','Lun','Mar','Mie','Joi','Vin','Sâm'];
+function updateClock(){
+var d=new Date();
+var hh=String(d.getHours()).padStart(2,'0');
+var mm=String(d.getMinutes()).padStart(2,'0');
+document.getElementById('shell-clock').textContent=daysRo[d.getDay()]+' '+hh+':'+mm;
+}
+updateClock();
+setInterval(updateClock,10000);
+
+// CPU pill & Weather pill
+var cpuStates=[
+{label:'Călduță · 18%',cls:''},
+{label:'Clocotește · 64%',cls:'is-warm'},
+{label:'Ciorbă arsă · 93%',cls:'is-hot'}
+];
+document.getElementById('cpu-pill').addEventListener('click',function(){
+state.cpuIdx=(state.cpuIdx+1)%cpuStates.length;
+var cur=cpuStates[state.cpuIdx];
+var el=document.getElementById('cpu-pill');
+el.className='cpu-pill'+(cur.cls?' '+cur.cls:'');
+document.getElementById('cpu-label').textContent=cur.label;
+});
+var cities=['București · 14°C','Cluj-Napoca · 11°C','Iași · 12°C','Timișoara · 15°C','Brașov · 9°C'];
+document.getElementById('weather-pill').addEventListener('click',function(){
+state.cityIdx=(state.cityIdx+1)%cities.length;
+document.getElementById('weather-label').textContent=cities[state.cityIdx];
+});
+
+// La foc mic live countdown timer
+function formatSec(sec){
+var m=Math.floor(sec/60),s=sec%60;
+return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function renderTimer(){
+var pill=document.getElementById('timer-pill');
+var status=document.getElementById('menu-timer-status');
+if(state.timerLeft>0){
+var txt=formatSec(state.timerLeft);
+pill.style.display='inline-flex';
+pill.textContent='La foc mic · '+txt;
+status.textContent=txt;
+}else{
+pill.style.display='none';
+status.textContent='Oprit';
+}
+}
+function stopTimer(){
+if(state.timerInt){clearInterval(state.timerInt);state.timerInt=null}
+state.timerLeft=0;
+renderTimer();
+}
+function startTimer(seconds){
+stopTimer();
+state.timerTotal=seconds;
+state.timerLeft=seconds;
+renderTimer();
+state.timerInt=setInterval(function(){
+state.timerLeft-=1;
+if(state.timerLeft<=0){
+stopTimer();
+showToast('La foc mic: ciorba e gata!');
+return;
+}
+renderTimer();
+},1000);
+}
+Array.prototype.forEach.call(document.querySelectorAll('.timer-preset'),function(b){
+b.addEventListener('click',function(){startTimer(parseInt(b.getAttribute('data-sec'),10))});
+});
+document.getElementById('timer-stop-btn').addEventListener('click',stopTimer);
+document.getElementById('timer-pill').addEventListener('click',function(){borsBtn.click()});
+
+// Foc continuu & Nu mă deranja
+Array.prototype.forEach.call(document.querySelectorAll('.caf-opt'),function(b){
+b.addEventListener('click',function(){
+state.caffeine=b.getAttribute('data-caf');
+Array.prototype.forEach.call(document.querySelectorAll('.caf-opt'),function(x){
+x.classList.toggle('is-active',x===b);
+});
+document.getElementById('menu-caffeine-status').textContent=state.caffeine;
+var pill=document.getElementById('caffeine-pill');
+pill.style.display=state.caffeine==='Oprit'?'none':'inline-flex';
+pill.textContent='Foc continuu · '+state.caffeine;
+});
+});
+document.getElementById('focus-switch').addEventListener('click',function(){
+state.focus=!state.focus;
+this.classList.toggle('is-on',state.focus);
+this.setAttribute('aria-pressed',state.focus?'true':'false');
+document.getElementById('focus-pill').style.display=state.focus?'inline-flex':'none';
+if(!state.focus)showToast('Notificările au fost reactivate.');
+});
+
+// Tava clipboard items
+var tavaItems=[
+'sudo apt update && sudo apt upgrade',
+'journalctl -b -p err',
+'#E2552B',
+'Ciorbă de burtă cu smântână și usturoi'
+];
+function renderTava(){
+var list=document.getElementById('tava-list');
+list.textContent='';
+tavaItems.forEach(function(txt){
+var row=document.createElement('div');
+row.className='tava-item';
+var code=document.createElement('code');
+code.textContent=txt;
+var btn=document.createElement('button');
+btn.type='button';
+btn.className='mini-chip';
+btn.textContent='Copiază';
+btn.addEventListener('click',function(){
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(function(){});
+btn.textContent='Copiat!';
+setTimeout(function(){btn.textContent='Copiază'},1200);
+});
+row.appendChild(code);
+row.appendChild(btn);
+list.appendChild(row);
+});
+}
+renderTava();
+document.getElementById('tava-add-btn').addEventListener('click',function(){
+tavaItems.unshift('Accent curent: '+state.accent+' ('+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+')');
+if(tavaItems.length>5)tavaItems.pop();
+renderTava();
+});
+
+// Ciorba Store bundles
+var bundles=[
+{id:'birou',name:'Ciorbă de birou',desc:'LibreOffice în limba română (Writer, Calc, Impress) și scaner de documente.',installed:true},
+{id:'creativ',name:'Ciorbă creativă',desc:'GIMP, Inkscape, Krita, Audacity și Kdenlive pentru foto, vector, sunet și video.',installed:false},
+{id:'dev',name:'Ciorbă de programator',desc:'build-essential, git, cmake, gdb, meld, Python, Node.js, ripgrep, fd și fzf.',installed:false},
+{id:'gamer',name:'Ciorbă de gamer',desc:'RetroArch, Nestopia, mGBA, SuperTuxKart și jocuri clasice gata de pornit.',installed:false},
+{id:'complet',name:'Ciorbă cu de toate',desc:'Toate pachetele de birou, creativitate, programare și jocuri într-un singur clic.',installed:false}
+];
+function renderBundles(){
+var host=document.getElementById('store-bundles');
+host.textContent='';
+bundles.forEach(function(b){
+var row=document.createElement('div');
+row.className='bundle-row';
+var info=document.createElement('div');
+info.className='bundle-info';
+var strong=document.createElement('strong');
+strong.textContent=b.name;
+var span=document.createElement('span');
+span.textContent=b.desc;
+info.appendChild(strong);
+info.appendChild(span);
+var btn=document.createElement('button');
+btn.type='button';
+btn.className='install-btn'+(b.installed?' is-installed':'');
+btn.textContent=b.installed?'Instalat':'Instalează';
+btn.addEventListener('click',function(){
+b.installed=!b.installed;
+renderBundles();
+showToast(b.installed?'Pachetul „'+b.name+'” a fost instalat.':'Pachetul „'+b.name+'” a fost eliminat.');
+});
+row.appendChild(info);
+row.appendChild(btn);
+host.appendChild(row);
+});
+}
+renderBundles();
+
+// Oala interactive terminal
+var oalaLog=document.getElementById('oala-log');
+var oalaInput=document.getElementById('oala-input');
+var recipes=[
+'Potato soup · serves 4\nSoften a chopped onion and carrot in 2 tbsp of oil. Add 4 diced potatoes and 1.5 L of water. Simmer 20 min, add 250 ml borș, season with salt and lovage.',
+'Bean soup · serves 4\nSimmer chopped onion, carrot and pepper in 1.5 L water for 20 min. Add 400 g cooked beans, 200 ml tomato juice, thyme, salt and vinegar.',
+'Courgette soup · serves 4\nSimmer carrot and onion in 1.5 L water for 10 min. Add 2 diced courgettes and 2 chopped tomatoes. Cook 15 min, finish with lemon juice and fresh dill.'
+];
+function ciorbafetchText(){
+return [
+'      (    (    (        ciorba@ciorba',
+'      )  )  )  )         -------------',
+'   .-""""""""""""-.      OS: CiorbaOS 1.0.0 „Burtă”',
+'  / ~ ~ * ~ ~ ~ ~ \\      Kernel: Linux 6.8-noble',
+'  | ~  (@)  * ~ ~ |      Desktop: Bors Desktop ('+state.layout+')',
+'  |▄▀▄▀▄▀▄▀▄▀▄▀▄▀▄|      Theme: '+(state.theme==='light'?'Smântână':'Ciorbă caldă')+' ('+state.accent+')',
+'   \\_____________/       Shell: bash · Oala',
+'    `-.._____..-\'        Soup: lukewarm'
+].join('\n');
+}
+function appendOala(txt){
+oalaLog.textContent+=(oalaLog.textContent?'\n':'')+txt;
+oalaLog.scrollTop=oalaLog.scrollHeight;
+}
+function runOalaCmd(raw){
+var cmd=raw.trim();
+appendOala('ciorba@ciorba:~$ '+cmd);
+if(!cmd)return;
+var lower=cmd.toLowerCase();
+if(lower==='clear'){oalaLog.textContent='';return}
+if(lower==='help'){
+appendOala('Comenzi disponibile:\n  ciorbafetch  — informații sistem + bol ASCII\n  ciorba       — o rețetă de ciorbă aleatorie\n  clear        — curăță ecranul\n  help         — această listă');
+return;
+}
+if(lower==='ciorbafetch'){appendOala(ciorbafetchText());return}
+if(lower==='ciorba'){appendOala(recipes[Math.floor(Math.random()*recipes.length)]);return}
+if(lower==='whoami'){appendOala('ciorba');return}
+if(lower==='uname -a'){appendOala('Linux ciorba 6.8.0-generic x86_64 GNU/Linux');return}
+appendOala('bash: '+cmd+': comandă necunoscută (încearcă: help, ciorbafetch, ciorba, clear)');
+}
+appendOala(ciorbafetchText()+'\n\nScrie "help" sau apasă un buton de mai sus.');
+document.getElementById('oala-form').addEventListener('submit',function(e){
+e.preventDefault();
+runOalaCmd(oalaInput.value);
+oalaInput.value='';
+});
+Array.prototype.forEach.call(document.querySelectorAll('.oala-chip'),function(c){
+c.addEventListener('click',function(){runOalaCmd(c.getAttribute('data-cmd'))});
+});
+
+// Cartea de bucate
+var carteaItems=[
+{k:'Super + K',t:'Căutare rapidă + convertor (monede, temperaturi, unități)'},
+{k:'Super + V',t:'Tava — istoric clipboard din bara de sus'},
+{k:'Super + /',t:'Cartea de bucate — scurtături și dicționar'},
+{k:'Super + ← / →',t:'Împarte fereastra pe jumătate de ecran'},
+{k:'Ctrl + Alt + ← / →',t:'Comută între mesele de lucru (spații de lucru)'},
+{k:'Print',t:'Poză la oală — captură sau înregistrare ecran'},
+{k:'Ctrl + Alt + T',t:'Oala — terminal Kitty'},
+{k:'Cămara',t:'Manager de fișiere (Nautilus)'},
+{k:'Lingura',t:'Editor text'},
+{k:'Gustă',t:'Browser web (Epiphany)'},
+{k:'Condimente',t:'Setări de sistem'},
+{k:'Cuptor',t:'Monitor de sistem'},
+{k:'Frigider',t:'Discuri și partiții'},
+{k:'Borcan',t:'Manager de arhive (ZIP, TAR)'},
+{k:'Murături',t:'Copii de rezervă (Déjà Dup)'}
+];
+function renderCartea(filter){
+var host=document.getElementById('cartea-list');
+host.textContent='';
+var q=(filter||'').trim().toLowerCase();
+carteaItems.filter(function(it){
+return!q||it.k.toLowerCase().indexOf(q)!==-1||it.t.toLowerCase().indexOf(q)!==-1;
+}).forEach(function(it){
+var row=document.createElement('div');
+row.className='kb-row';
+var span=document.createElement('span');
+span.textContent=it.t;
+var kbd=document.createElement('kbd');
+kbd.textContent=it.k;
+row.appendChild(span);
+row.appendChild(kbd);
+host.appendChild(row);
+});
+}
+renderCartea('');
+document.getElementById('cartea-search').addEventListener('input',function(e){renderCartea(e.target.value)});
+
+// Init
+applyTheme(state.theme);
+applyAccent(state.accent);
+applyLayout(state.layout);
+applyLite(false);
+syncWindows();
+})();
+</script>
+</body>
+</html>

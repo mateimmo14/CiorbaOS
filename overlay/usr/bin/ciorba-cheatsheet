@@ -1,0 +1,165 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Cartea de bucate — Scurtături de tastatură și dicționar de nume CiorbaOS."""
+
+import os
+import sys
+
+import gi
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
+
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+try:
+    import ciorba_look as look
+except ImportError:
+    look = None
+
+SHORTCUTS = [
+    ("Super+K", "Căutare rapidă + convertor", "Deschide meniul de căutare rapidă și convertor din colțul ecranului."),
+    ("Super+V", "Tava — istoric clipboard", "Deschide istoricul de clipboard (tava cu de toate)."),
+    ("Super+/", "Cartea de bucate", "Deschide acest manual de scurtături și dicționar de nume."),
+    ("Super", "Prezentare generală", "Arată toate ferestrele deschise și spațiile de lucru."),
+    ("Super+L", "Blocare ecran", "Blochează ecranul imediat."),
+    ("Super+← / →", "Împarte fereastra stânga/dreapta", "Ancorează fereastra curentă pe jumătatea ecranului."),
+    ("Ctrl+Alt+← / →", "Spații de lucru", "Comută între spațiile de lucru (mesele de lucru)."),
+    ("Alt+Tab", "Comută ferestre", "Comută rapid între ferestrele deschise."),
+    ("Print", "Poză la oală — captură ecran", "Fă o captură de ecran completă sau parțială."),
+    ("Ctrl+Alt+T", "Oala — terminal", "Deschide rapid terminalul (Oala / kitty)."),
+]
+
+DICTIONARY = [
+    ("Cămara", "Fișiere / Nautilus", "Managerul de fișiere pentru a găsi ingredientele și rețetele.", "org.gnome.Nautilus.desktop"),
+    ("Oala", "Terminal / Kitty", "Terminalul puternic în care poți rula comenzi și vedea imagini (chafa).", "kitty.desktop"),
+    ("Lingura", "Editor text", "Editorul simplu pentru a scrie rețete și bilețele.", "org.gnome.TextEditor.desktop"),
+    ("Gustă", "Browser web / Epiphany", "Navigatorul web pentru a gusta din internet.", "org.gnome.Epiphany.desktop"),
+    ("Condimente", "Setări de sistem", "Setările sistemului (Wi-Fi, sunet, ecran, utilizatori).", "org.gnome.Settings.desktop"),
+    ("Gusturi", "Aspect, layout, animații", "Personalizează temele, culorile, fundalul și dock-ul.", "os.ciorba.Gusturi.desktop"),
+    ("Cuptor", "Monitor de sistem", "Monitorizează procesele, procesorul, memoria și temperatura.", "org.gnome.SystemMonitor.desktop"),
+    ("Abac", "Calculator", "Calculator pentru rețete, prețuri și calcule matematice.", "org.gnome.Calculator.desktop"),
+    ("Frigider", "Discuri", "Administrează discurile, partițiile și mediile USB.", "org.gnome.DiskUtility.desktop"),
+    ("Borcan", "Manager de arhive", "Comprimă și extrage arhive (ZIP, TAR).", "org.gnome.FileRoller.desktop"),
+    ("Televizorul", "Videoclipuri", "Redă filme și clipuri video.", "org.gnome.Totem.desktop"),
+    ("Murături", "Copii de rezervă / Déjà Dup", "Salvează și restaurează copii de rezervă ale fișierelor.", "org.gnome.DejaDup.desktop"),
+    ("Ciorba Store", "Magazin aplicații", "Instalează aplicații suplimentare din Ubuntu și Flathub.", "os.ciorba.Store.desktop"),
+    ("Radio Ciorba", "Radio live", "Ascultă manele și muzică live în timp ce gătești.", "os.ciorba.Radio.desktop"),
+    ("Ciorba zilei", "Rețete", "Rețete tradiționale românești zilnice.", "os.ciorba.CiorbaZilei.desktop"),
+    ("Curățenie", "Spațiu pe disc", "Curăță fișierele temporare și eliberează spațiu.", "os.ciorba.Clean.desktop"),
+    ("Cartea de bucate", "Scurtături", "Manualul cu scurtături și dicționarul de nume CiorbaOS.", "os.ciorba.Cheatsheet.desktop"),
+    ("Pipeta", "Selector culoare & convertor", "Selectează culori de pe ecran și lucrează cu coduri hex.", "org.gnome.Characters.desktop"),
+    ("DEX rapid", "Dicționar & diacritice", "Dicționar și caractere speciale / diacritice.", "org.gnome.Characters.desktop"),
+    ("Ce fierbe la pornire", "Aplicații la pornire", "Gestionează ce aplicații pornesc automat la pornire.", "gnome-tweaks.desktop"),
+]
+
+
+class CheatsheetWindow(Adw.ApplicationWindow):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.set_title("Cartea de bucate")
+        self.set_default_size(700, 560)
+
+        if look:
+            try:
+                look.load_app_css(os.getenv("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css"))
+            except Exception:
+                pass
+
+        toolbar = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+
+        self.stack = Adw.ViewStack()
+        switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        header.set_title_widget(switcher)
+        toolbar.add_top_bar(header)
+
+        self.search_entry = Gtk.SearchEntry(placeholder_text="Caută în scurtături sau dicționar…", hexpand=True)
+        self.search_entry.connect("search-changed", self._on_search_changed)
+
+        search_bar = Gtk.SearchBar()
+        clamp = Adw.Clamp(maximum_size=650, child=self.search_entry)
+        search_bar.set_child(clamp)
+        search_bar.connect_entry(self.search_entry)
+
+        search_btn = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text="Caută (Ctrl+F)")
+        search_btn.bind_property("active", search_bar, "search-mode-enabled",
+                                  GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        header.pack_start(search_btn)
+        toolbar.add_top_bar(search_bar)
+
+        # Tab 1: Scurtături tastatură
+        page1 = Adw.PreferencesPage()
+        group1 = Adw.PreferencesGroup(title="Scurtături de tastatură", description="Combinații utile pentru navigare rapidă în CiorbaOS")
+        self.shortcut_rows = []
+        for shortcut, title, desc in SHORTCUTS:
+            row = Adw.ActionRow(title=title, subtitle=desc)
+            badge = Gtk.Label(label=shortcut, css_classes=["dim-label", "card"])
+            badge.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(badge)
+            group1.add(row)
+            self.shortcut_rows.append((row, shortcut.lower(), title.lower(), desc.lower()))
+        page1.add(group1)
+
+        # Tab 2: Dicționar de nume
+        page2 = Adw.PreferencesPage()
+        group2 = Adw.PreferencesGroup(title="Dicționar de nume CiorbaOS", description="Corespondența dintre denumirile tradiționale și aplicațiile sistem")
+        self.dict_rows = []
+        for name, real, desc, desktop_id in DICTIONARY:
+            row = Adw.ActionRow(title=f"{name} ({real})", subtitle=desc)
+            btn = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=f"Pornește {name}")
+            btn.set_valign(Gtk.Align.CENTER)
+            btn.add_css_class("flat")
+
+            def make_launcher(did):
+                def _launch(*_):
+                    app_info = Gio.DesktopAppInfo.new(did)
+                    if app_info:
+                        app_info.launch([], None)
+                    else:
+                        GLib.spawn_command_line_async(did.replace(".desktop", ""))
+                return _launch
+
+            btn.connect("clicked", make_launcher(desktop_id))
+            row.add_suffix(btn)
+            group2.add(row)
+            self.dict_rows.append((row, name.lower(), real.lower(), desc.lower()))
+        page2.add(group2)
+
+        self.stack.add_titled_with_icon(page1, "shortcuts", "Scurtături tastatură", "input-keyboard-symbolic")
+        self.stack.add_titled_with_icon(page2, "dictionary", "Dicționar de nume", "help-about-symbolic")
+
+        toolbar.set_content(self.stack)
+        self.set_content(toolbar)
+
+        key_controller = Gtk.EventControllerKey()
+        key_controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_controller)
+
+    def _on_key_pressed(self, controller, keyval, keycode, state):
+        if keyval == Gdk.Key.Escape:
+            self.close()
+            return True
+        return False
+
+    def _on_search_changed(self, entry):
+        query = entry.get_text().strip().lower()
+        for row, s, t, d in self.shortcut_rows:
+            match = not query or query in s or query in t or query in d
+            row.set_visible(match)
+        for row, n, r, d in self.dict_rows:
+            match = not query or query in n or query in r or query in d
+            row.set_visible(match)
+
+
+def activate(app):
+    win = CheatsheetWindow(application=app)
+    win.present()
+
+
+if __name__ == "__main__":
+    app = Adw.Application(application_id="os.ciorba.Cheatsheet")
+    app.connect("activate", activate)
+    sys.exit(app.run(sys.argv[:1]))
