@@ -37,7 +37,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**v0.7.1 „Leuștean” (2026-12-20).** Plymouth reports device, network and login service timing, with the
+**v0.7.1 „Leuștean” (2026-12-20, published from `deploy` at `2154e5b`).** Plymouth reports device, network and login service timing, with the
 headline “S-a ars ciorba!” and the failed unit before display handoff. Esc opens Plymouth’s startup details;
 recovery reports the journal command. The site, README and Calamares now use a 10 GB minimum.
 The manual Pi 5 workflow builds a native-boot USB installer; Calamares creates a FAT boot partition and
@@ -45,8 +45,10 @@ an ext4 system partition on the SD card. The ISO job that publishes the release 
 The other architecture attaches its assets without dispatching a second mailing run.
 Verified locally: Ubuntu Noble Plymouth script parser, boot status and installer target tests, actionlint,
 shell and schema checks, Node suite, and Pi image layout/readback with a Noble DTB and fixture kernel/rootfs.
-The full Pi build, USB boot and SD install need CI and a physical board. The Calamares app resolver
-check passed with a populated local APT cache.
+Both ISO builds and BIOS, UEFI, Secure Boot and arm64 UEFI boot checks passed (#50613367709, #50613367675).
+The Pi 5 manual build passed (#50612837525, artifact #17361770684); USB boot and SD install still need a
+physical board. The mailing webhook succeeded (#50615218453), starting two seconds after publication.
+The Calamares app resolver check passed with a populated local APT cache.
 
 **v0.7.0 „Leuștean” (2026-12-19, merged to `main` and released on `deploy`).**
 Gusturi and Bun venit share a persistent matching wallpaper button. Fundal follows the active scheme. The three
