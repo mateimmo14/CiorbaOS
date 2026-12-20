@@ -1,12 +1,13 @@
 ## CiorbaOS 1.0 „Burtă” — LIVE BUILD (2026-12-20)
 Scope (owner decision): Sections 1, 2, 4, 5, 6 in 4 waves on `main` (NEVER push to `deploy` until owner asks).
 Excluded: Section 3 (extra soup personality jokes), extra ISO flavours (keep single amd64+arm64 ISO + Store bundles + Gusturi Mod ușor), Minimalist layout (ONLY 3 layouts: `clasic`, `traditional`, `compact`).
-Lesson learned: use `Model: "flash"` (not `flash_lite`) for file writes and always verify `git status` after subagents finish.
+v2 roadmap (owner decision, 2026-12-20): recorded in `AGENTS.md` §6 & §8 that v2 will add a secondary desktop environment.
+Use `Model: "flash"` (not `flash_lite`) for file writes and always verify `git status`.
 
 - **Wave 1 (DONE & PUSHED on `main`: `1564fea` + `de4ba6a`, `[skip ci]`):** version `1.0.0 „Burtă”`, 19 Bors schema keys, 6 logic modules + Node tests, 8 Shell modules + `extension.js`/`screensaver.js`/`tarhon-desktop.js`/`tarhon-lock@ciorba.os`, Gusturi 3-mode `Aranjarea mesei` + `Mod ușor` + 4-stage schedule + menu/bar toggles.
-- **Wave 2A (7/8 DONE on disk, not yet committed):** `ciorba_theme.py` custom hex accent, `ciorba_profile.py`, `ciorba-cheatsheet`, `ciorba_convert.py` + `ciorba-converter-provider` + `ciorba-pipeta`, `ciorba_radio_data.py` + `ciorba-radio`, `ciorba_dex.py` + `ciorba-dex`, GTK4 `ciorba-clean` (+ `--cli`). (`ciorba-startup` missed writing on `flash_lite` -> redoing on `flash` in 2B.)
-- **Wave 2B (IN PROGRESS — 3 `flash` subagents running):** `ciorba-startup` redo, Gusturi Wave 2 wiring (custom hex picker, Pachet la pachet UI, links), Bun venit v2 4-step wizard.
-- **Wave 3 (NEXT):** Store curated collections + bundles (`catalog.json`), `store-helper` (`apt-clean`, `deb-install`, `system-upgrade`) + `ciorba-pkg-install`, weekly Flatpak user timer, `ciorba-store` screenshots/sizes/permissions/history/auto-update.
+- **Wave 2 (DONE & PUSHED on `main`: `3427ade`, `[skip ci]`):** custom hex accent (`ciorba_theme.py`), `ciorba_profile.py` (`.ciorba` export/import), `ciorba-cheatsheet`, `ciorba_convert.py` + `ciorba-converter-provider` + `ciorba-pipeta`, `ciorba_radio_data.py` + `ciorba-radio`, `ciorba_dex.py` + `ciorba-dex`, GTK4 `ciorba-clean` (+ `--cli`), `ciorba-startup`, Gusturi Wave 2 wiring, Bun venit v2 4-step wizard, registered in `packages.py`. All Wave 2 + regression tests passed (including `gusturi-test` 24/24, `welcome-accent-test` 18/18, `look-followers-test` 12/12).
+- **Wave 3A (IN PROGRESS — 3 parallel `flash` subagents running):** `catalog.json` curated collections + bundles; `store-helper` (`apt-clean`, `deb-install`, `system-upgrade`) + `ciorba_pkg.py` + `ciorba-pkg-install` + `tests/pkg-install-test.py`; `ciorba-flatpak-update.{service,timer}`.
+- **Wave 3B (NEXT):** `ciorba-store` (Pachete bundles, Meniuri tematice, screenshots carousel, download/installed size, Romanian permissions, APT update history, weekly Flatpak auto-update switch, link to `ciorba-upgrade`) + register Wave 3 files in `build/updates/packages.py`.
 - **Wave 4 (PENDING):** `ciorba-info` diagnostics, optional Btrfs snapshot hook, LUKS Plymouth polish + `partition.conf` (keep `onlyPresentWithEncryption: false`!), VM screensaver auto-tuning, `fprintd` + 80% battery limit, `ciorba-upgrade`, user hooks + `docs/CUSTOMIZING.md`, `install-test.yml` CI, `.github/pages/{docs,preview,index}.html`, `packages.py` + `README.md` + `AGENTS.md` + full verification (push Wave 4 WITHOUT `[skip ci]` so Pages deploys).
 
 ## Licensing, assets & arm64 Guest Additions (2026-12-20)
