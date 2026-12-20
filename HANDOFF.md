@@ -1,3 +1,7 @@
+## Tarhon v0.8.0 deploy
+Now: Merged main at 2f8e80a into deploy and pushed c8e44f9 with Tarhon release notes.
+Next: Verify amd64 and arm64 runs, published tag, artifacts, APT and mailing webhook.
+
 ## Tarhon desktop
 Now: Weather, four optional desktop widgets, Super+K search, lock styling, live manele Radio Ciorba and Ciorba zilei are on main. Radio Pro Manele is the default with three fallbacks.
 Next: Test weather and station playback on an unrestricted installed system and check widgets, search and lock in GNOME.
