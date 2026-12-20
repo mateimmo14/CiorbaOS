@@ -17,10 +17,16 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.7.1 in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: 0.8 „Tarhon” in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## Tarhon screensavers
+
+After two idle minutes, Bors cycles through a steaming bowl, bubbles, embroidery, tarragon leaves
+and moonlit mountains every 30 seconds. Turn them off in **Gusturi → Animații → Economizor de ecran**.
+GNOME controls screen blanking and locking.
 
 ## What's new in 0.7
 

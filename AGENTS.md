@@ -37,6 +37,11 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**v0.8 „Tarhon” (2026-12-20, development).** Five idle scenes in Bors, enabled by default.
+Gusturi → Animații controls the screensaver. Scene drawing and GTK checks run locally.
+Verify idle activation, input dismissal and lock transitions in a real GNOME session.
+Start each feature on a branch, push finished features to main, merge into deploy only on release request.
+
 **v0.7.1 „Leuștean” (2026-12-20, published from `deploy` at `2154e5b`).** Plymouth reports device, network and login service timing, with the
 headline “S-a ars ciorba!” and the failed unit before display handoff. Esc opens Plymouth’s startup details;
 recovery reports the journal command. The site, README and Calamares now use a 10 GB minimum.

@@ -22,7 +22,7 @@ sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 SETTINGS_DESKTOP = "org.gnome.Settings.desktop"
 SETTINGS_FALLBACK = ["gnome-control-center"]
@@ -399,7 +399,13 @@ class GusturiWindow(Adw.ApplicationWindow):
                 self.iface.bind("enable-animations", extra, "sensitive", Gio.SettingsBindFlags.GET)
             self._keep.append(self.bors)
         demo = self._demo_group() if (system or extra) else None
-        return self._page(system, extra, demo)
+        saver = switch_row(self.bors, "screensaver-enabled", "Economizor de ecran",
+                           "După două minute de inactivitate, cinci scene se schimbă la fiecare 30 de secunde.")
+        group = None
+        if saver is not None:
+            group = Adw.PreferencesGroup(title="În repaus")
+            group.add(saver)
+        return self._page(system, extra, group, demo)
 
     def _speed_row(self):
         """Adw.PreferencesRow with a scale bound to `animation-speed` (marks Încet / Normal / Rapid)."""
