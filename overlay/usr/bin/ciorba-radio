@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Play live Romanian manele stations with automatic failover."""
+import sys
+
+import gi
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gio, GLib, Gtk
+
+# Public station streams, listed in the Romanian radio playlist.
+# https://github.com/junguler/m3u-radio-music-playlists/blob/main/romanian.m3u
+STATIONS = (
+    ("Radio Pro Manele", "http://radiopromanele.zapto.org:8000/"),
+    ("Radiouri Manele", "https://play.wrhradios.com/8044/stream"),
+    ("Radio VIP FM Manele", "https://radio.sonicpanel.ro/8270/stream"),
+    ("RadioGoogleVirtual Manele Hit", "https://radio.sonicpanel.ro/8104/stream"),
+)
+
+
+class Radio(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="os.ciorba.Radio")
+        self.player = None
+        self.retry = 0
+
+    def do_activate(self):
+        if self.props.active_window:
+            self.props.active_window.present()
+            return
+        window = Adw.ApplicationWindow(application=self, title="Radio Ciorba",
+                                       default_width=390, default_height=400)
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(Adw.HeaderBar())
+        page = Adw.StatusPage(title="Radio Ciorba", icon_name="audio-x-generic-symbolic",
+                              description="Manele în direct, zi și noapte.")
+        controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        self.station = Adw.ComboRow(title="Post", model=Gtk.StringList.new([name for name, _ in STATIONS]))
+        stations = Adw.PreferencesGroup()
+        stations.set_size_request(280, -1)
+        stations.add(self.station)
+        controls.append(stations)
+        self.status = Gtk.Label(label="Oprit", wrap=True)
+        controls.append(self.status)
+        button = Gtk.ToggleButton(label="Redă")
+        button.add_css_class("suggested-action")
+        button.connect("toggled", self.toggle)
+        controls.append(button)
+        self.station.connect("notify::selected", lambda *_: self.toggle(button))
+        page.set_child(controls)
+        toolbar.set_content(page)
+        window.set_content(toolbar)
+        window.connect("close-request", lambda *_: self.stop() or False)
+        window.present()
+
+    def toggle(self, button):
+        self.stop()
+        button.set_label("Oprește" if button.get_active() else "Redă")
+        if button.get_active():
+            self.play(self.station.get_selected())
+
+    def play(self, index):
+        self.retry = 0
+        name, url = STATIONS[index]
+        try:
+            process = Gio.Subprocess.new([
+                "mpv", "--no-config", "--no-video", "--no-terminal", "--network-timeout=12", "--", url
+            ], Gio.SubprocessFlags.NONE)
+        except GLib.Error:
+            self.status.set_text("Playerul audio nu este disponibil.")
+            return GLib.SOURCE_REMOVE
+        self.player = process
+        self.status.set_text(f"Post în direct · {name}")
+        process.wait_async(None, self.finished, index)
+        return GLib.SOURCE_REMOVE
+
+    def finished(self, process, result, index):
+        process.wait_finish(result)
+        if self.player is process:
+            self.player = None
+            self.status.set_text("Semnal pierdut. Se încearcă următorul post…")
+            self.retry = GLib.timeout_add_seconds(4, self.play, (index + 1) % len(STATIONS))
+
+    def stop(self):
+        if self.retry:
+            GLib.source_remove(self.retry)
+            self.retry = 0
+        process, self.player = self.player, None
+        if process:
+            process.force_exit()
+        self.status.set_text("Oprit")
+
+
+if __name__ == "__main__":
+    sys.exit(Radio().run())

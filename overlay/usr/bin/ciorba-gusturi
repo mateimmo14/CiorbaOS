@@ -508,7 +508,21 @@ class GusturiWindow(Adw.ApplicationWindow):
             group.add(spin)
             if look.has_key(self.bors, "break-reminder-enabled"):
                 self.bors.bind("break-reminder-enabled", spin, "sensitive", Gio.SettingsBindFlags.GET)
-        return self._page(group)
+        widgets = Adw.PreferencesGroup(title="Widgeturi pe desktop")
+        add_rows(widgets, [
+            switch_row(self.bors, "widget-clock", "Ceas", None),
+            switch_row(self.bors, "widget-weather", "Vreme pe desktop", None),
+            switch_row(self.bors, "widget-recipe", "Ciorba zilei", None),
+            switch_row(self.bors, "widget-radio", "Radio Ciorba", None),
+        ])
+        weather = Adw.PreferencesGroup(title="Vremea")
+        add_rows(weather, [
+            switch_row(self.bors, "weather-panel", "Vreme în bara de sus", None),
+            combo_row_enum(self.bors, "weather-city", "Oraș", "Prognoză de la Open-Meteo",
+                           [("bucuresti", "București"), ("cluj", "Cluj-Napoca"), ("iasi", "Iași"),
+                            ("timisoara", "Timișoara"), ("baia", "Baia Mare"), ("brasov", "Brașov")]),
+        ])
+        return self._page(group, weather, widgets)
 
 
 class GusturiApp(Adw.Application):

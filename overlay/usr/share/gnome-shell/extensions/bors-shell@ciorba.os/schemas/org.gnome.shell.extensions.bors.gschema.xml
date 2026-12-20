@@ -5,6 +5,13 @@
      setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->
 <schemalist>
   <schema id="org.gnome.shell.extensions.bors" path="/org/gnome/shell/extensions/bors/">
+    <key name="bors-search" type="as"><default>['&lt;Super&gt;k']</default></key>
+    <key name="weather-city" type="s"><default>'bucuresti'</default></key>
+    <key name="weather-panel" type="b"><default>true</default></key>
+    <key name="widget-clock" type="b"><default>false</default></key>
+    <key name="widget-weather" type="b"><default>false</default></key>
+    <key name="widget-recipe" type="b"><default>false</default></key>
+    <key name="widget-radio" type="b"><default>false</default></key>
     <key name="screensaver-video" type="s">
       <choices>
         <choice value="maramures"/>

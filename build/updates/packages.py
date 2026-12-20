@@ -31,6 +31,8 @@ FILES = {
         etc/xdg/autostart/ciorba-look-sync.desktop""",
     "tools": """
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
+        usr/bin/ciorba-radio usr/bin/ciorba-zilei
+        usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
         usr/share/applications/os.ciorba.About.desktop usr/share/applications/os.ciorba.Clean.desktop
         usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
         etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",
@@ -43,10 +45,10 @@ ART = {
 }
 DEPS = {
     "screensavers": "mpv",
-    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, ciorba-store",
+    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store",
     "store": "python3, python3-gi, gir1.2-adw-1, pkexec",
     "gusturi": "python3, python3-gi, gir1.2-adw-1",
-    "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect",
+    "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv",
     "themes": "python3, yaru-theme-gtk, gnome-session-canberra",
     "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates",
 }

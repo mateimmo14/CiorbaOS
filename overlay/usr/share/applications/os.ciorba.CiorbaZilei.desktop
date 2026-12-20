@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ciorba zilei
+Comment=Ingrediente și pași pentru o rețetă de ciorbă
+Exec=ciorba-zilei
+Icon=accessories-text-editor
+Categories=Utility;
+Terminal=false

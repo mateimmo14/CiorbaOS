@@ -28,6 +28,15 @@ After two idle minutes Bors plays **Ciorbă în Maramureș** silently. Choose **
 in Gusturi → Animații → Peisaj. Calamares downloads both 1080p videos in `ciorba-screensavers`.
 Offline installs and reduced motion use a still wallpaper. GNOME controls blanking and locking.
 
+## Tarhon desktop
+
+- **Super+K** opens GNOME search for apps, settings and results from installed search providers.
+- The weather panel shows current conditions from Open-Meteo. Set your city and add clock, weather,
+  recipe or radio widgets under **Gusturi → Obiceiuri**. Widgets appear on the desktop with apps out of the way.
+- **Radio Ciorba** plays live manele on demand and switches stations when a stream drops.
+  **Ciorba zilei** shows an offline recipe with ingredients and cooking steps.
+- The lock screen uses Tarhon clock styling with GNOME's usual unlock controls.
+
 ## What's new in 0.7
 
 * **Gusturi → Culoare** keeps the matching day and night wallpapers one click away. The Fundal page follows the current light or dark look.
