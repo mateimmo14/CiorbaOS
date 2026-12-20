@@ -1,6 +1,6 @@
 ## Tarhon desktop
-Now: Building weather, desktop widgets, native search shortcut, lock styling, Radio Ciorba and Ciorba zilei on feature/tarhon-desktop.
-Next: Verify package and settings locally, then push main.
+Now: Weather, four optional desktop widgets, Super+K search, lock styling, live manele Radio Ciorba and Ciorba zilei are on main. Radio Pro Manele is the default with three fallbacks.
+Next: Test weather and station playback on an unrestricted installed system and check widgets, search and lock in GNOME.
 
 ## Tarhon screensavers
 Now: Silent 1080p Maramureș and Carpathians in ciorba-screensavers on main. GTK, Node, package build and Calamares checks passed.
