@@ -4,34 +4,34 @@ Hash: SHA256
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Sun, 20 Dec 2026 14:08:28 +0000
+Date: Sun, 20 Dec 2026 14:23:52 +0000
 Label: CiorbaOS
 Origin: CiorbaOS
 Suite: stable
 MD5Sum:
- b99cb8cebb842ead1386b804607711b6             2605 main/binary-amd64/Packages
- b28f30068c0a7b5e9252e1962cf8dd51              860 main/binary-amd64/Packages.gz
- b99cb8cebb842ead1386b804607711b6             2605 main/binary-arm64/Packages
- b28f30068c0a7b5e9252e1962cf8dd51              860 main/binary-arm64/Packages.gz
+ cbe51052dec857f4d013a1229169c566             2605 main/binary-amd64/Packages
+ 9f353811dcd051df13b90826826621bb              862 main/binary-amd64/Packages.gz
+ cbe51052dec857f4d013a1229169c566             2605 main/binary-arm64/Packages
+ 9f353811dcd051df13b90826826621bb              862 main/binary-arm64/Packages.gz
 SHA1:
- dd5d80b7bfe2b1849b455d857454650febcf0236             2605 main/binary-amd64/Packages
- 97b314b0779c7063e57ab6e86481b2802cb4f4f7              860 main/binary-amd64/Packages.gz
- dd5d80b7bfe2b1849b455d857454650febcf0236             2605 main/binary-arm64/Packages
- 97b314b0779c7063e57ab6e86481b2802cb4f4f7              860 main/binary-arm64/Packages.gz
+ 8fcc12e65b7826398eb07dac0d0e1fc0ba21e684             2605 main/binary-amd64/Packages
+ 0b9ad2c178ee97c4d006838631bf24faaccaab99              862 main/binary-amd64/Packages.gz
+ 8fcc12e65b7826398eb07dac0d0e1fc0ba21e684             2605 main/binary-arm64/Packages
+ 0b9ad2c178ee97c4d006838631bf24faaccaab99              862 main/binary-arm64/Packages.gz
 SHA256:
- 55487c8ef6ca89e71f6a8610a14907837dd668b6b5c442d3765b4fbe202f8ca3             2605 main/binary-amd64/Packages
- b5aa6b7bfe909882586395c66d85a687ac0e82aafee628776a09f77833cac68f              860 main/binary-amd64/Packages.gz
- 55487c8ef6ca89e71f6a8610a14907837dd668b6b5c442d3765b4fbe202f8ca3             2605 main/binary-arm64/Packages
- b5aa6b7bfe909882586395c66d85a687ac0e82aafee628776a09f77833cac68f              860 main/binary-arm64/Packages.gz
+ e0fe0148f243a4db48bd4abb773b34189910d67323a6e3fec7f83a73dd47005a             2605 main/binary-amd64/Packages
+ ab8c095f246e41f942c94a5335d567b0b04468dac50b1e8a0ab45ce790f34a00              862 main/binary-amd64/Packages.gz
+ e0fe0148f243a4db48bd4abb773b34189910d67323a6e3fec7f83a73dd47005a             2605 main/binary-arm64/Packages
+ ab8c095f246e41f942c94a5335d567b0b04468dac50b1e8a0ab45ce790f34a00              862 main/binary-arm64/Packages.gz
 SHA512:
- 8b9c5a117e8a2b5397316bed8bc2d39f4e5b12ee62e2d233aafb3d5796b38d2db9de36a88ad4cd615bcf771137f6f475009de07a52a1613c9dcd1fe6d70f621b             2605 main/binary-amd64/Packages
- 35d0f91316c35f179fd8c2e891cff5efd81d3f9ece341ccaf580a5cc056d9e8b190be67e0c63ff6f5af23e0d2012342a82a5731717c8426b5520358ad91585a4              860 main/binary-amd64/Packages.gz
- 8b9c5a117e8a2b5397316bed8bc2d39f4e5b12ee62e2d233aafb3d5796b38d2db9de36a88ad4cd615bcf771137f6f475009de07a52a1613c9dcd1fe6d70f621b             2605 main/binary-arm64/Packages
- 35d0f91316c35f179fd8c2e891cff5efd81d3f9ece341ccaf580a5cc056d9e8b190be67e0c63ff6f5af23e0d2012342a82a5731717c8426b5520358ad91585a4              860 main/binary-arm64/Packages.gz
+ 15d3e49b99a6be22d0c3bcb2709320164f11f17bc3f548301da3d652508d7d79f2c39ed806742179d127551447b793b380298e29c818f5f13a8ac960c768009a             2605 main/binary-amd64/Packages
+ 301cc2d00e08bf7a9b87be49eb9980ff812b201ea4d4521440d2610336086679baa6e442ce37af891513ade78251ee29693273c2e54e2a7026a9ba5a90812f7d              862 main/binary-amd64/Packages.gz
+ 15d3e49b99a6be22d0c3bcb2709320164f11f17bc3f548301da3d652508d7d79f2c39ed806742179d127551447b793b380298e29c818f5f13a8ac960c768009a             2605 main/binary-arm64/Packages
+ 301cc2d00e08bf7a9b87be49eb9980ff812b201ea4d4521440d2610336086679baa6e442ce37af891513ade78251ee29693273c2e54e2a7026a9ba5a90812f7d              862 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQQ/ArWUbDz8oyd9PxMSTTjbVkEq/QUCayfhXAAKCRASTTjbVkEq
-/VRrAP40+Qef0Iqsvx5rRP56uVPBvW/yi+cSmffi8Fgo1lpikgD+LU6hi1LnYbJQ
-p8Pqnbn9W4TALVw+7kQ2FXIq0bhI9wU=
-=sXBa
+iHUEARYIAB0WIQQ/ArWUbDz8oyd9PxMSTTjbVkEq/QUCayfk+AAKCRASTTjbVkEq
+/RxAAP9oydXUpu6/sGrK+LlYouGQg6qOBwgPLR5E8hhzF2YO4wD/XiHtrKd9UXa1
+AO95Qo06H9GEYrgAjEwM1sp50jarvQc=
+=KmT0
 -----END PGP SIGNATURE-----

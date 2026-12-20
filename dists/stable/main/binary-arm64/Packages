@@ -71,13 +71,13 @@ Priority: optional
 Description: CiorbaOS themes component
 
 Package: ciorba-tools
-Version: 1.30
+Version: 1.31
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv
-Filename: pool/main/ciorba-tools_1.30_all.deb
-Size: 15222
-SHA256: 7ee117027cdae338a9f3268a4e3a48dd82d506ceda4bc6d0e53b2ed35a52cef0
+Filename: pool/main/ciorba-tools_1.31_all.deb
+Size: 49560
+SHA256: 5d4d1db293fb5914aff3522341504e8d28326ac4e353ce367f4a1dde45c781cc
 Section: misc
 Priority: optional
 Description: CiorbaOS tools component
