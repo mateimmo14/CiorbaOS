@@ -1,3 +1,9 @@
+## Tarhon screensaver fix (2026-12-20)
+Now: Fixed Tarhon v0.8 screensaver failures on `main` (`10f7899`) and published a single signed `ciorba-desktop` APT update (`1.46`, `Recommends: ciorba-screensavers`; other 6 packages unchanged). Workflow `update-package.yml` run `50639365905` and Pages `static.yml` run `50639407477` both succeeded.
+Fixes: `ciorba-desktop` recommends `ciorba-screensavers` so `apt dist-upgrade` pulls in the videos (ISO builds unaffected because `dpkg` ignores `Recommends`); Bors menu closes with `PopupAnimation.NONE` before starting; `screensaver.js` retries while `modalCount > 0`, delays `add_user_active_watch` (1000 ms manual / 400 ms idle), uses `file://` for the backdrop with a live clock + Romanian hint on all monitors (`trackFullscreen: true`), launches `mpv` with `--ontop --panscan=1.0 --msg-level=all=error` and activation/window promotion (`window-created`), and keeps the clock backdrop visible if `mpv` exits non-zero.
+Verified locally: `node --check`, all `tests/*.test.mjs`, `py_compile`, `glib-compile-schemas --strict --dry-run`, `bash -n`, and `tests/apt-smoke.sh` (including `dist-upgrade` pulling `ciorba-screensavers`).
+Next: Verify idle activation, manual start, `mpv` playback, input dismissal, and lock transitions in a real GNOME session after updating and logging out/in.
+
 ## Tarhon Pages
 Now: Updating the Romanian site for v0.8.0 with Tarhon features and current verified ISO links.
 Now: Tarhon v0.8.0 feature section is live on Pages (main 243cb4c, workflow 50637945444). Mobile/desktop and version/download fallbacks passed.
