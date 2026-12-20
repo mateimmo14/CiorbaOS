@@ -1,3 +1,11 @@
+## Licensing, assets & arm64 Guest Additions (2026-12-20)
+Now: Resolved all three open owner questions on `main` (`11df0a4`, `[skip ci]`):
+- GNOME Shell extensions (`bors-shell@ciorba.os` and `tarhon-lock@ciorba.os`) relicensed to `GPL-2.0-or-later` (21 files updated, 5 missing `SPDX-FileCopyrightText` headers added, `/usr/share/common-licenses/GPL-2` copied as `LICENSE` into both extension dirs). Tests and the rest of the repo remain `PolyForm-Strict-1.0.0`.
+- Supplied wallpapers, original logo upload (`assets/logo-original.jpg`), ciorbafetch photo, and default avatar confirmed as owner-created AI-generated assets (documented in `NOTICE.md`, `README.md`, and `AGENTS.md`).
+- No VirtualBox Guest Additions on arm64 (do not pursue arm64 Guest Additions or shared-clipboard workarounds; existing amd64 packages unchanged).
+Verified locally: zero `PolyForm` matches in `overlay/usr/share/gnome-shell/extensions/`, `node --check` on all extension JS files, all 10 `tests/*.test.mjs`, `glib-compile-schemas --strict --dry-run` on `bors-shell@ciorba.os/schemas`, and `tests/look-followers-test.py` (12/12).
+Next: Real-system / VM verification items remain (Tarhon screensaver, desktop features, v0.8.0 release check, and v0.7.1 Pi 5 / Plymouth checks).
+
 ## Tarhon screensaver fix (2026-12-20)
 Now: Fixed Tarhon v0.8 screensaver failures on `main` (`10f7899`) and published a single signed `ciorba-desktop` APT update (`1.46`, `Recommends: ciorba-screensavers`; other 6 packages unchanged). Workflow `update-package.yml` run `50639365905` and Pages `static.yml` run `50639407477` both succeeded.
 Fixes: `ciorba-desktop` recommends `ciorba-screensavers` so `apt dist-upgrade` pulls in the videos (ISO builds unaffected because `dpkg` ignores `Recommends`); Bors menu closes with `PopupAnimation.NONE` before starting; `screensaver.js` retries while `modalCount > 0`, delays `add_user_active_watch` (1000 ms manual / 400 ms idle), uses `file://` for the backdrop with a live clock + Romanian hint on all monitors (`trackFullscreen: true`), launches `mpv` with `--ontop --panscan=1.0 --msg-level=all=error` and activation/window promotion (`window-created`), and keeps the clock backdrop visible if `mpv` exits non-zero.
@@ -108,9 +116,7 @@ Not seen on a real screen: light shell look, app-grid animation frames, folder d
    show on the INSTALLED system, and what else they found.
 
 ## Open questions for the owner
-* GPL-2.0-or-later for the Bors shell extension (GNOME Shell extensions are arguably derivative of GPL code)? Not answered.
-* Are the supplied logo/wallpapers theirs to license? Not answered.
-* VirtualBox on Apple Silicon has no Guest Additions in our arm64 image (no shared clipboard/folders); consider a lighter route.
+None — all three earlier open questions (Bors extension GPL-2.0-or-later license, supplied logo/wallpaper origin, and arm64 VirtualBox Guest Additions) were resolved on 2026-12-20 (`main` commit `11df0a4`).
 
 ## Facts learned this session (also in AGENTS.md §1)
 * Owner tests in VirtualBox on an M1 Mac, so the arm64 ISO. Installed 0.4 had no DNS (missing systemd-resolved) and booted
@@ -140,8 +146,9 @@ Not seen on a real screen: light shell look, app-grid animation frames, folder d
   itself (403): never work around that. md-only/tests-only pushes to `deploy` build nothing on purpose.
 * Everything a normal user sees is Romanian (ș ț comma-below, Romanian plurals); terminal/log/repo docs English; Flathub
   descriptions stay English. Joke in the name, plain line says what happens; never joke in errors/destructive dialogs.
-* Supplied images (logo, photo, 2 wallpapers, avatar) used as given; the rest drawn from code (never commit rendered PNGs of drawn art).
-* License PolyForm Strict 1.0.0. Trademark statement in NOTICE.md (independent project, not Canonical's; no Ubuntu logo).
+* Supplied images (original logo upload, photo, wallpapers, avatar) are owner-created AI-generated assets (confirmed 2026-12-20), used as given; the rest drawn from code (never commit rendered PNGs of drawn art).
+* License PolyForm Strict 1.0.0 overall, except the GNOME Shell extensions (`bors-shell@ciorba.os`, `tarhon-lock@ciorba.os`), which are `GPL-2.0-or-later` (updated 2026-12-20). Trademark statement in NOTICE.md (independent project, not Canonical's; no Ubuntu logo).
+* No VirtualBox Guest Additions on arm64 (owner decision, 2026-12-20): do not pursue arm64 Guest Additions or shared-clipboard workarounds; leave existing amd64 packages unchanged.
 * Release names: owner picks (soups to 0.3: Zeamă, Perișoare, Zarzavat; ingredients from 0.4: Cimbru, **0.5 Sare** chosen
   by me on their delegation: "a funny ingredient that fixes the taste").
 * One terminal "Oala" (kitty), no snaps, Store shows all of Flathub, auto security updates, amd64 + arm64 releases.
