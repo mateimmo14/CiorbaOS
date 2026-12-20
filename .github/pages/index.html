@@ -704,10 +704,15 @@ nlSubmit.textContent='Se trimite…';
 setNlStatus('','');
 var controller=typeof AbortController==='function'?new AbortController():null;
 var tid=controller?setTimeout(function(){controller.abort()},10000):null;
-var opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email})};
+var opts={method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({email:email})};
 if(controller)opts.signal=controller.signal;
 fetch('https://mail.ciorba.me',opts)
 .then(function(r){
+if(r.type==='opaque'){
+setNlStatus('Te-ai abonat! Te anunțăm la următoarea versiune CiorbaOS.','is-ok');
+nlInput.value='';
+return;
+}
 if(r.status===400){
 setNlStatus('Adresa de e-mail nu este validă. Verifică și încearcă din nou.','is-err');
 nlInput.focus();
