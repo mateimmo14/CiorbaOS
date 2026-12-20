@@ -3,13 +3,15 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {drawScene} from './scenes.js';
+
+
+import {videoPath, playerArgs} from './video-logic.js';
 
 export class Screensaver {
     constructor(settings) {
         this.settings = settings;
         this.monitor = global.backend.get_core_idle_monitor();
-        this.areas = [];
+        this.covers = [];
         this.changed = settings.connect('changed::screensaver-enabled', () => this.configure());
         this.monitors = Main.layoutManager.connect('monitors-changed', () => this.hide());
         this.configure();
@@ -32,7 +34,7 @@ export class Screensaver {
                 try {
                     const [inhibited] = bus.call_finish(result).deepUnpack();
                     if (inhibited || !this.watch || this.monitor.get_idletime() < 120000 ||
-                        Main.sessionMode.isLocked || Main.modalCount || this.areas.length ||
+                        Main.sessionMode.isLocked || Main.modalCount || this.active ||
                         Main.layoutManager.monitors.some(monitor => monitor.inFullscreen))
                         return;
                     this.show();
@@ -44,44 +46,45 @@ export class Screensaver {
     }
 
     show() {
-        const start = GLib.get_monotonic_time();
+        const file = videoPath(this.settings.get_string('screensaver-video'));
+        const play = St.Settings.get().enable_animations &&
+            GLib.file_test(file, GLib.FileTest.IS_REGULAR) && GLib.find_program_in_path('mpv');
         this.active = this.monitor.add_user_active_watch(() => {
             this.active = 0;
             this.hide();
         });
-        this.elapsed = 0;
-        for (const {x, y, width, height} of Main.layoutManager.monitors) {
-            const area = new St.DrawingArea({x, y, width, height, reactive: true});
-            this.areas.push(area);
-            area.connect('repaint', actor => {
-                const cr = actor.get_context();
-                try {
-                    drawScene(cr, ...actor.get_surface_size(), this.elapsed);
-                } finally {
-                    cr.$dispose();
+        // Keep the other displays dark. A missing download uses the same still backdrop.
+        for (const monitor of Main.layoutManager.monitors) {
+            if (play && monitor === Main.layoutManager.primaryMonitor)
+                continue;
+            const {x, y, width, height} = monitor;
+            const cover = new St.Widget({x, y, width, height, reactive: true,
+                style: 'background-color: #1b100c; background-image: url("/usr/share/backgrounds/ciorba/ciorba-de-seara.jpg"); background-size: cover;'});
+            this.covers.push(cover);
+            Main.layoutManager.addTopChrome(cover);
+        }
+        if (play) {
+            const player = Gio.Subprocess.new(playerArgs(file), Gio.SubprocessFlags.NONE);
+            this.player = player;
+            player.wait_async(null, (process, result) => {
+                process.wait_finish(result);
+                if (this.player === process) {
+                    this.player = null;
+                    this.hide();
                 }
             });
-            Main.layoutManager.addTopChrome(area, {affectsInputRegion: true});
         }
-        const animate = St.Settings.get().enable_animations;
-        this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, animate ? 80 : 30000, () => {
-            const seconds = (GLib.get_monotonic_time() - start) / 1e6;
-            this.elapsed = animate ? seconds : Math.floor(seconds / 30) * 30;
-            for (const area of this.areas)
-                area.queue_repaint();
-            return GLib.SOURCE_CONTINUE;
-        });
     }
 
     hide() {
-        if (this.timer)
-            GLib.Source.remove(this.timer);
+        this.player?.force_exit();
+        this.player = null;
         if (this.active)
             this.monitor.remove_watch(this.active);
-        this.timer = this.active = 0;
-        for (const area of this.areas)
-            area.destroy();
-        this.areas = [];
+        this.active = 0;
+        for (const cover of this.covers)
+            cover.destroy();
+        this.covers = [];
     }
 
     destroy() {

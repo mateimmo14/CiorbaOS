@@ -100,7 +100,7 @@ def drivers_calls():
 
 
 inst, marker = scenario("minim", "minim", "", True)
-assert not inst and not marker, "minim must not install anything"
+assert inst[0][-1] == "ciorba-screensavers" and not marker
 inst, marker = scenario("complet", "complet", "vlc,gimp", True)
 pk = inst[0]
 assert "vlc" in pk and "supertuxkart" in pk and "libreoffice-writer" in pk and pk.count("gimp") == 1, pk
@@ -111,19 +111,19 @@ inst, marker = scenario("failing apt", "creativ", "", True, fail_rc=100)
 assert len(inst) > 1 and marker, "bulk failure must fall back to one-by-one and leave a note"
 # the proprietary-drivers option
 inst, marker = scenario("drivers only", "minim", "drivers", True)
-assert not inst and not marker, "drivers only: no apt packages, and success leaves no note"
+assert inst[0][-1] == "ciorba-screensavers" and not marker
 dc = drivers_calls()
 assert len(dc) == 1 and dc[0][-3:] == ["ubuntu-drivers", "install", "--no-oem"] and "DEBIAN_FRONTEND=noninteractive" in dc[0], dc
 inst, marker = scenario("drivers fail", "minim", "drivers", True, fail_rc=1)
-assert marker and marker_lines() == ["drivere"], "failed drivers must leave exactly the line 'drivere'"
+assert marker and set(marker_lines()) == {"drivere", "ciorba-screensavers"}, "failed drivers must leave exactly the line 'drivere'"
 inst, marker = scenario("drivers offline", "minim", "drivers", False)
-assert not drivers_calls() and marker and marker_lines() == ["drivere"], "offline: do not run, leave 'drivere'"
+assert not drivers_calls() and marker and set(marker_lines()) == {"drivere", "ciorba-screensavers"}, "offline: do not run, leave 'drivere'"
 inst, marker = scenario("apps + drivers fail", "minim", "vlc,drivers", True, fail_rc=100)
-assert marker and set(marker_lines()) == {"vlc", "drivere"}, marker_lines()
+assert marker and set(marker_lines()) == {"vlc", "drivere", "ciorba-screensavers"}, marker_lines()
 calls_order = [("drivers" if "ubuntu-drivers" in c else "apt") for c in calls if "install" in c]
 assert calls_order[-1] == "drivers", "drivers run after the packages"
 inst, marker = scenario("apps + drivers ok", "minim", "vlc,drivers", True)
-assert [c for c in calls if "install" in c][0][-1] == "vlc" and len(drivers_calls()) == 1 and not marker
+assert [c for c in calls if "install" in c][0][-2:] == ["vlc", "ciorba-screensavers"] and len(drivers_calls()) == 1 and not marker
 print("job logic OK")
 
 # --- package names exist -----------------------------------------------------------

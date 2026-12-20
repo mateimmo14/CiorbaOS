@@ -37,7 +37,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**v0.8 „Tarhon” (2026-12-20, development).** Five idle scenes in Bors, enabled by default.
+**v0.8 „Tarhon” (2026-12-20, development).** Two silent 1080p videos in the downloadable ciorba-screensavers package. Maramureș is the default.
 Gusturi → Animații controls the screensaver. Scene drawing and GTK checks run locally.
 Verify idle activation, input dismissal and lock transitions in a real GNOME session.
 Start each feature on a branch, push finished features to main, merge into deploy only on release request.

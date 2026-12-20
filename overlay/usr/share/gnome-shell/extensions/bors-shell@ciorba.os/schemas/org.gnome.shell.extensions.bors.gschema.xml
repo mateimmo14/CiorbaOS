@@ -5,6 +5,14 @@
      setup.sh runs glib-compile-schemas on this directory; gschemas.compiled is generated, never committed. -->
 <schemalist>
   <schema id="org.gnome.shell.extensions.bors" path="/org/gnome/shell/extensions/bors/">
+    <key name="screensaver-video" type="s">
+      <choices>
+        <choice value="maramures"/>
+        <choice value="carpati"/>
+      </choices>
+      <default>'maramures'</default>
+      <summary>Selected silent screensaver video</summary>
+    </key>
     <key name="screensaver-enabled" type="b">
       <default>true</default>
       <summary>Show rotating screensavers after two minutes of inactivity</summary>

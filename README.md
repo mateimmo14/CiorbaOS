@@ -24,9 +24,9 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 ## Tarhon screensavers
 
-After two idle minutes, Bors cycles through a steaming bowl, bubbles, embroidery, tarragon leaves
-and moonlit mountains every 30 seconds. Turn them off in **Gusturi → Animații → Economizor de ecran**.
-GNOME controls screen blanking and locking.
+After two idle minutes Bors plays **Ciorbă în Maramureș** silently. Choose **Carpații la apus**
+in Gusturi → Animații → Peisaj. Calamares downloads both 1080p videos in `ciorba-screensavers`.
+Offline installs and reduced motion use a still wallpaper. GNOME controls blanking and locking.
 
 ## What's new in 0.7
 

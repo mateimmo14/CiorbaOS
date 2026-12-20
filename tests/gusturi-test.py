@@ -714,6 +714,11 @@ def animations_page_rows_write_keys():
     assert sw.get_active() is True and extra.get_sensitive() is True
     saver = find_rows(win, "Economizor de ecran")[0]
     assert saver.get_active() is b.get_boolean("screensaver-enabled") is True
+    video = find_rows(win, "Peisaj")[0]
+    assert video.get_selected() == 0
+    video.set_selected(1)
+    assert b.get_string("screensaver-video") == "carpati"
+    video.set_selected(0)
     saver.set_active(False)
     assert b.get_boolean("screensaver-enabled") is False
     saver.set_active(True)

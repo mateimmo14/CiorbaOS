@@ -68,7 +68,9 @@ fi
 debs=$(mktemp -d "$WORK/packages.XXXXXX")
 python3 -I "$ROOT/build/updates/packages.py" "$ART" "$debs" "$OS_VERSION" "$OS_CODENAME" "${key[@]}"
 mkdir -p "$CHROOT/build/debs" "$ROOT/apt-debs"
-cp "$debs"/*.deb "$CHROOT/build/debs/"
+for package in "$debs"/*.deb; do
+    [[ ${package##*/} == ciorba-screensavers_* ]] || cp "$package" "$CHROOT/build/debs/"
+done
 cp "$debs"/*.deb "$ROOT/apt-debs/"
 
 # --- run it ------------------------------------------------------------------

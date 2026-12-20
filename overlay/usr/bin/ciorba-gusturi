@@ -400,11 +400,15 @@ class GusturiWindow(Adw.ApplicationWindow):
             self._keep.append(self.bors)
         demo = self._demo_group() if (system or extra) else None
         saver = switch_row(self.bors, "screensaver-enabled", "Economizor de ecran",
-                           "După două minute de inactivitate, cinci scene se schimbă la fiecare 30 de secunde.")
+                           "Pornește după două minute de inactivitate, fără sunet.")
         group = None
         if saver is not None:
             group = Adw.PreferencesGroup(title="În repaus")
             group.add(saver)
+            video = combo_row_enum(self.bors, "screensaver-video", "Peisaj", None,
+                                   [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")])
+            if video is not None:
+                group.add(video)
         return self._page(system, extra, group, demo)
 
     def _speed_row(self):

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Only CiorbaOS-owned paths. Leave Ubuntu files, live boot setup and Calamares to the ISO.
 FILES = {
+    "screensavers": "",
     "desktop": """
         usr/share/gnome-shell usr/share/gnome-session usr/share/wayland-sessions
         usr/share/xsessions usr/share/desktop-directories usr/lib/ciorba/rename-apps.py
@@ -41,6 +42,7 @@ ART = {
     "themes": "backgrounds ciorba ciorba-welcome gnome-background-properties icons sounds",
 }
 DEPS = {
+    "screensavers": "mpv",
     "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, ciorba-store",
     "store": "python3, python3-gi, gir1.2-adw-1, pkexec",
     "gusturi": "python3, python3-gi, gir1.2-adw-1",
@@ -100,6 +102,12 @@ Pin-Priority: -1
 def build(name, root, args):
     paths = ["overlay/" + p for p in FILES[name].split()]
     inputs = paths + ["build/updates/packages.py"]
+    if name == "screensavers":
+        inputs.append("assets/screensavers")
+        destination = root / "usr/share/ciorba-screensavers"
+        destination.mkdir(parents=True)
+        for video in ("maramures.mp4", "carpati.mp4"):
+            shutil.copyfile(ROOT / "assets/screensavers" / video, destination / video)
     if name in ART:
         inputs += ["artwork", "assets"]
         for directory in ART[name].split():

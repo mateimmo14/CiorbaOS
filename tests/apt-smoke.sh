@@ -32,7 +32,7 @@ for arch in amd64 arm64; do
     apt-get --error-on=any -o APT::Architecture=$arch update
     mkdir "$arch"
     cd "$arch"
-    for name in desktop store themes gusturi tools release; do
+    for name in desktop store themes gusturi tools release screensavers; do
         apt-get -o APT::Architecture=$arch download "ciorba-$name"
         cmp ciorba-"$name"_*.deb ../debs/ciorba-"$name"_*.deb
         dpkg-deb -x ciorba-"$name"_*.deb ../root
@@ -60,4 +60,4 @@ done
 apt-get -o APT::Architecture=arm64 -s dist-upgrade >plan
 grep '^Inst ciorba-store ' plan
 test "$(grep -c '^Inst ' plan)" = 1
-echo 'Both signed indexes and all six packages verified.'
+echo 'Both signed indexes and all seven packages verified.'
