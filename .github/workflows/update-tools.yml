@@ -1,0 +1,37 @@
+name: Publish ciorba-tools update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: stable-tools-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install package index tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils dpkg-dev
+
+      - name: Load archive public key
+        env:
+          CIORBA_APT_PUBLIC_KEY: ${{ vars.CIORBA_APT_PUBLIC_KEY }}
+          RELEASE: "true"
+        run: bash build/updates/key.sh
+
+      - name: Build, sign and publish the tools package
+        env:
+          CIORBA_APT_PRIVATE_KEY: ${{ secrets.CIORBA_APT_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash build/updates/refresh-tools.sh

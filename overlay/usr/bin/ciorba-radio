@@ -32,7 +32,7 @@ class Radio(Adw.Application):
                                        default_width=390, default_height=400)
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(Adw.HeaderBar())
-        page = Adw.StatusPage(title="Radio Ciorba", icon_name="audio-x-generic-symbolic",
+        page = Adw.StatusPage(title="Radio Ciorba", icon_name="os.ciorba.Radio",
                               description="Manele în direct, zi și noapte.")
         controls = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         self.station = Adw.ComboRow(title="Post", model=Gtk.StringList.new([name for name, _ in STATIONS]))

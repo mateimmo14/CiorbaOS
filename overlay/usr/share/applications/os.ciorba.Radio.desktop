@@ -3,6 +3,6 @@ Type=Application
 Name=Radio Ciorba
 Comment=Ascultă posturi de manele în direct
 Exec=ciorba-radio
-Icon=audio-x-generic
+Icon=os.ciorba.Radio
 Categories=AudioVideo;Audio;Player;
 Terminal=false

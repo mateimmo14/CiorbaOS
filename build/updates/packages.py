@@ -33,6 +33,9 @@ FILES = {
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
         usr/bin/ciorba-radio usr/bin/ciorba-zilei
         usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
+        usr/share/icons/hicolor/48x48/apps/os.ciorba.Radio.png
+        usr/share/icons/hicolor/128x128/apps/os.ciorba.Radio.png
+        usr/share/icons/hicolor/256x256/apps/os.ciorba.Radio.png
         usr/share/applications/os.ciorba.About.desktop usr/share/applications/os.ciorba.Clean.desktop
         usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
         etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",
@@ -168,6 +171,7 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("codename")
     parser.add_argument("--key", type=Path)
+    parser.add_argument("--component", choices=FILES)
     args = parser.parse_args()
     if git("rev-parse", "--is-shallow-repository") != "false":
         parser.error("Package revisions need a full checkout")
@@ -175,6 +179,6 @@ if __name__ == "__main__":
         parser.error("Invalid version or codename")
     os.umask(0o022)
     args.out.mkdir(parents=True, exist_ok=True)
-    for name in FILES:
+    for name in ([args.component] if args.component else FILES):
         with tempfile.TemporaryDirectory() as tmp:
             build(name, Path(tmp), args)
