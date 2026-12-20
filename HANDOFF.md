@@ -1,3 +1,7 @@
+## Radio Ciorba icon
+Now: Designing the Radio Ciorba icon and a signed ciorba-tools-only APT update.
+Next: Validate package and publish through Pages without an ISO release.
+
 ## Tarhon v0.8.0 deploy
 Now: Merged main at 2f8e80a into deploy and pushed c8e44f9 with Tarhon release notes.
 Next: Verify amd64 and arm64 runs, published tag, artifacts, APT and mailing webhook.
