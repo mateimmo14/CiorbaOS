@@ -1,7 +1,7 @@
 ## Manual screensaver
 Now: Ciorba menu action pushed to main. Radio icon ciorba-tools 1.31 published and Pages succeeded. The desktop-only package publish is running.
-Next: Verify signed package index and Pages, then test manual playback in GNOME.
-
+Now: Both signed package-only updates and Pages deployments succeeded. Radio icon is in ciorba-tools 1.31. Manual screensaver starts from the Ciorba menu using the selected Gusturi scene. Shell lifecycle mock, schema-facing screensaver tests and actionlint passed.
+Next: Verify the menu start and input dismissal in a real GNOME session.
 ## Radio Ciorba icon
 Now: Designing the Radio Ciorba icon and a signed ciorba-tools-only APT update.
 Next: Validate package and publish through Pages without an ISO release.
