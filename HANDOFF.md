@@ -1,3 +1,7 @@
+## Tarhon Pages
+Now: Updating the Romanian site for v0.8.0 with Tarhon features and current verified ISO links.
+Next: Check desktop and mobile layouts, then publish Pages.
+
 ## Manual screensaver
 Now: Ciorba menu action pushed to main. Radio icon ciorba-tools 1.31 published and Pages succeeded. The desktop-only package publish is running.
 Now: Both signed package-only updates and Pages deployments succeeded. Radio icon is in ciorba-tools 1.31. Manual screensaver starts from the Ciorba menu using the selected Gusturi scene. Shell lifecycle mock, schema-facing screensaver tests and actionlint passed.
