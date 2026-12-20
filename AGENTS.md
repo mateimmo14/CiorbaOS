@@ -37,7 +37,10 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**v1.0 „Burtă” (2026-12-20, on `main`, NOT deployed to `deploy` yet).** Built across 4 waves per owner scope
+**v1.0 „Burtă” (2026-12-20, initial deploy `d3b7e4a`).** Both initial ISO builds failed because
+`ciorba-desktop` and `ciorba-tools` both owned `os.ciorba.Converter.ini`. The desktop package now owns the
+GNOME search-provider registration and tools retains its D-Bus service and implementation. The APT smoke
+test rejects duplicate files across components. Built across 4 waves per owner scope
 (Sections 1, 2, 4, 5, 6; excluding Section 3 soup-personality extras, extra ISO flavours, and Minimalist layout):
 - **Wave 1 (`1564fea`, `de4ba6a`):** Version bump `1.0.0 „Burtă”` (`CIORBAOS_1_0`), 19 Bors schema keys, pure logic + Node tests (`clipboard`, `timer`/Pomodoro, `layout`/`lite-mode` 3 modes only, 4-stage `theme`, `tiling`, `caffeine`), Shell modules (`clipboard.js`, `caffeine.js`, `focus-mode.js`, `app-volume.js`, `power-profile.js`, `tarhon-desktop.js` + `tarhon-lock@ciorba.os` weather/radio pill), `extension.js`/`screensaver.js` integration, and Gusturi **Aranjarea mesei** (3 modes), **Mod ușor**, 4-stage schedule, and menu/bar toggles (+ Wayland fractional scaling).
 - **Wave 2 (`3427ade`):** Custom hex accent WCAG palette (`ciorba_theme.py`), **Pachet la pachet** `.ciorba` export/import (`ciorba_profile.py`), **Cartea de bucate** (`ciorba-cheatsheet`, `Super+/`), **Pipeta** + `Super+K` converter D-Bus `SearchProvider2`, upgraded **Radio Ciorba**, **DEX rapid** & diacritics helper, GTK4 **Curățenie** (`--cli` kept), **Ce fierbe la pornire** (`ciorba-startup`), Gusturi Wave 2 wiring, and **Bun venit v2** 4-step wizard.
