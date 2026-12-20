@@ -1,6 +1,6 @@
 ## v0.8 Tarhon
-Now: Building five default-on idle scenes on feature/tarhon-screensavers from fd671bd.
-Next: Verify settings and scene rendering, then push main. Deploy only on release request.
+Now: Five Tarhon screensavers pushed to main from feature/tarhon-screensavers. Local Cairo render, Node and 24 GTK checks passed.
+Next: Verify idle and unlock on real hardware. Deploy only on release request.
 
 ## v0.7.1 boot status, Pi 5 and mailing (2026-12-20)
 
