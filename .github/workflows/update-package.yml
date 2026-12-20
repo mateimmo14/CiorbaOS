@@ -1,14 +1,20 @@
-name: Publish ciorba-tools update
+name: Publish CiorbaOS package update
 
 on:
   workflow_dispatch:
+    inputs:
+      component:
+        description: Component to publish
+        type: choice
+        options: [tools, desktop]
+        default: tools
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: stable-tools-update
+  group: stable-package-update
   cancel-in-progress: false
 
 jobs:
@@ -30,8 +36,9 @@ jobs:
           RELEASE: "true"
         run: bash build/updates/key.sh
 
-      - name: Build, sign and publish the tools package
+      - name: Build, sign and publish the package
         env:
           CIORBA_APT_PRIVATE_KEY: ${{ secrets.CIORBA_APT_PRIVATE_KEY }}
           GH_TOKEN: ${{ github.token }}
-        run: bash build/updates/refresh-tools.sh
+          COMPONENT: ${{ inputs.component }}
+        run: bash build/updates/refresh-component.sh "$COMPONENT"

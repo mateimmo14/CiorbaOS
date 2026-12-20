@@ -45,6 +45,29 @@ export class Screensaver {
             });
     }
 
+    startManually() {
+        // Wait until the popup has closed and its activation event is dispatched.
+        this.cancelManualStart();
+        this.manualStart = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this.manualStart = 0;
+            if (!Main.sessionMode.isLocked && !Main.modalCount && !this.active) {
+                try {
+                    this.show();
+                } catch (error) {
+                    this.hide();
+                    logError(error, 'Bors screensaver');
+                }
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    cancelManualStart() {
+        if (this.manualStart)
+            GLib.Source.remove(this.manualStart);
+        this.manualStart = 0;
+    }
+
     show() {
         const file = videoPath(this.settings.get_string('screensaver-video'));
         const play = St.Settings.get().enable_animations &&
@@ -77,6 +100,7 @@ export class Screensaver {
     }
 
     hide() {
+        this.cancelManualStart();
         this.player?.force_exit();
         this.player = null;
         if (this.active)

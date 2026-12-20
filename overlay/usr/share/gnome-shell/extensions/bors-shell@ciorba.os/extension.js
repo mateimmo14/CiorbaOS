@@ -91,7 +91,7 @@ function pad2(n) {
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings, board, timerState) {
+    _init(extension, settings, board, timerState, startScreensaver) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
         this._settingsIds = [];
@@ -137,6 +137,9 @@ class BorsButton extends PanelMenu.Button {
             Main.notify('Bors spune:', quote);
         });
         this.menu.addMenuItem(wisdom);
+
+        if (settings)
+            this.menu.addAction('Pornește economizorul de ecran', startScreensaver);
 
         const lock = new PopupMenu.PopupMenuItem('Blochează ecranul');
         lock.connect('activate', () => {
@@ -931,7 +934,8 @@ export default class BorsShellExtension extends Extension {
         // Shell can disable our extension on lock and re-enable the same
         // instance at unlock. Keep the deadline when the panel actor goes away.
         this._timerState ??= {active: null};
-        this._button = new BorsButton(this, this._settings, this._board, this._timerState);
+        this._button = new BorsButton(this, this._settings, this._board, this._timerState,
+            () => this._screensaver?.startManually());
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
         if (Main.layoutManager._startingUp) {

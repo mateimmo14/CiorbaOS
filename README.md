@@ -26,6 +26,7 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 After two idle minutes Bors plays **Ciorbă în Maramureș** silently. Choose **Carpații la apus**
 in Gusturi → Animații → Peisaj. Calamares downloads both 1080p videos in `ciorba-screensavers`.
+Use **Pornește economizorul de ecran** in the top-left Ciorba menu to start it immediately.
 Offline installs and reduced motion use a still wallpaper. GNOME controls blanking and locking.
 
 ## Tarhon desktop
