@@ -1,9 +1,7 @@
-Now: Replacing drawn scenes with silent Maramureș and Carpathians videos on ciorba-screensavers.
-Next: Check package, installer and Gusturi, push main only.
+## Tarhon screensavers
+Now: Silent 1080p Maramureș and Carpathians in ciorba-screensavers on main. GTK, Node, package build and Calamares checks passed.
+Next: Verify live idle playback and signing on the next release.
 
-## v0.8 Tarhon
-Now: Five Tarhon screensavers pushed to main from feature/tarhon-screensavers. Local Cairo render, Node and 24 GTK checks passed.
-Next: Verify idle and unlock on real hardware. Deploy only on release request.
 
 ## v0.7.1 boot status, Pi 5 and mailing (2026-12-20)
 
