@@ -1,0 +1,8 @@
+{
+  "uuid": "tarhon-lock@ciorba.os",
+  "name": "Ecran de blocare Tarhon",
+  "description": "Ceas și culori pentru ecranul de blocare Bors",
+  "shell-version": ["46"],
+  "session-modes": ["user", "ubuntu", "unlock-dialog"],
+  "url": "https://github.com/mateimmo14/CiorbaOS"
+}

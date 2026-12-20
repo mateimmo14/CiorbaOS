@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+from datetime import date
+import sys
+
+import gi
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gtk
+
+RECIPES = (
+    ("Ciorbă de cartofi", "4 cartofi, 1 morcov, 1 ceapă, 250 ml borș, leuștean",
+     "Călește ceapa și morcovul, apoi adaugă cartofii și 1,5 l de apă. Fierbe 20 de minute. "
+     "Adaugă borșul, mai lasă 5 minute și presară leuștean."),
+    ("Ciorbă de fasole", "400 g fasole fiartă, 1 morcov, 1 ceapă, 1 ardei, 200 ml suc de roșii, cimbru",
+     "Fierbe legumele tocate în 1,5 l de apă timp de 20 de minute. Adaugă fasolea, sucul de roșii "
+     "și cimbrul. Mai fierbe 10 minute și potrivește cu sare și oțet."),
+    ("Ciorbă de dovlecei", "2 dovlecei, 2 roșii, 1 ceapă, 1 morcov, lămâie, mărar",
+     "Fierbe ceapa și morcovul 10 minute în 1,5 l de apă. Adaugă dovleceii și roșiile cuburi, "
+     "mai fierbe 15 minute și acrește cu zeamă de lămâie. Servește cu mărar."),
+    ("Ciorbă de legume cu tarhon", "1 morcov, 1 ceapă, 2 cartofi, 150 g fasole verde, tarhon, oțet",
+     "Fierbe morcovul și ceapa în 1,5 l de apă. După 10 minute adaugă cartofii și fasolea verde. "
+     "Fierbe până se înmoaie, apoi adaugă tarhon tocat și o lingură de oțet."),
+)
+
+
+def activate(app):
+    if app.props.active_window:
+        app.props.active_window.present()
+        return
+    title, ingredients, method = RECIPES[date.today().toordinal() % len(RECIPES)]
+    window = Adw.ApplicationWindow(application=app, title="Ciorba zilei",
+                                   default_width=460, default_height=380)
+    toolbar = Adw.ToolbarView()
+    toolbar.add_top_bar(Adw.HeaderBar())
+    page = Adw.PreferencesPage()
+    recipe = Adw.PreferencesGroup(title=title, description="4 porții")
+    for label, content in (("Ingrediente", ingredients), ("Preparare", method)):
+        row = Adw.ActionRow(title=label, subtitle=content, subtitle_lines=0)
+        recipe.add(row)
+    page.add(recipe)
+    toolbar.set_content(page)
+    window.set_content(toolbar)
+    window.present()
+
+
+if __name__ == "__main__":
+    application = Adw.Application(application_id="os.ciorba.CiorbaZilei")
+    application.connect("activate", activate)
+    sys.exit(application.run())

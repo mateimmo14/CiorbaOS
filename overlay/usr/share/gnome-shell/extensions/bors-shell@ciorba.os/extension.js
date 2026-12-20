@@ -43,6 +43,8 @@ import * as Break from './break-logic.js';
 import * as Theme from './theme-logic.js';
 import * as Look from './look-logic.js';
 import * as ShellLook from './shell-look.js';
+import {Screensaver} from './screensaver.js';
+import {TarhonDesktop} from './tarhon-desktop.js';
 import {countdown} from './timer-logic.js';
 import {PRESETS, openPreset} from './workspace-presets.js';
 
@@ -952,11 +954,13 @@ export default class BorsShellExtension extends Extension {
             this._soup = new SoupEvents(this._settings, this._board);
             this._break = new BreakReminder(this._settings, this._board);
             this._autoTheme = new AutoTheme(this._settings, this._look);
+            this._screensaver = new Screensaver(this._settings);
+            this._tarhon = new TarhonDesktop(this._settings);
         }
     }
 
     disable() {
-        for (const key of ['_gridAnimator', '_dockAnimator', '_accentStyle', '_speed']) {
+        for (const key of ['_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed']) {
             try {
                 this[key]?.destroy();
             } catch (e) {

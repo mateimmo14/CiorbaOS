@@ -6,3 +6,17 @@
  * scheme. So on CiorbaOS stylesheet-dark.css or stylesheet-light.css is used; this file only matters for a
  * session mode without a colour-scheme variant, and then it gives the dark look. */
 @import url("stylesheet-dark.css");
+
+.tarhon-widgets {
+    spacing: 10px;
+}
+.tarhon-widget {
+    padding: 14px 18px;
+    background-color: rgba(31, 19, 14, 0.9);
+    color: #fff4de;
+    border: 1px solid rgba(255, 230, 191, 0.22);
+    border-radius: 12px;
+}
+.tarhon-widget-button:hover, .tarhon-widget-button:focus {
+    background-color: #583125;
+}

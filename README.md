@@ -17,10 +17,25 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.7.1 in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
+> **Status: 0.8 „Tarhon” in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
 > Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
 > install to disk and real hardware have **not** been tested yet: read
 > [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## Tarhon screensavers
+
+After two idle minutes Bors plays **Ciorbă în Maramureș** silently. Choose **Carpații la apus**
+in Gusturi → Animații → Peisaj. Calamares downloads both 1080p videos in `ciorba-screensavers`.
+Offline installs and reduced motion use a still wallpaper. GNOME controls blanking and locking.
+
+## Tarhon desktop
+
+- **Super+K** opens GNOME search for apps, settings and results from installed search providers.
+- The weather panel shows current conditions from Open-Meteo. Set your city and add clock, weather,
+  recipe or radio widgets under **Gusturi → Obiceiuri**. Widgets appear on the desktop with apps out of the way.
+- **Radio Ciorba** plays live manele on demand and switches stations when a stream drops.
+  **Ciorba zilei** shows an offline recipe with ingredients and cooking steps.
+- The lock screen uses Tarhon clock styling with GNOME's usual unlock controls.
 
 ## What's new in 0.7
 

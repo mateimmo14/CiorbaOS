@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: PolyForm-Strict-1.0.0 */
+.unlock-dialog-clock-time {
+    font-size: 80pt;
+    font-weight: 300;
+    color: #fff4de;
+}
+.unlock-dialog-clock-date {
+    font-size: 18pt;
+    color: #edcc9d;
+}
+.unlock-dialog-clock-hint {
+    color: #fff4de;
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
-# Sign exactly the architecture-independent packages included in the tested amd64 ISO.
+# Sign exactly the architecture-independent packages produced by the amd64 build.
 set -euo pipefail
 shopt -s nullglob
 debs=$(realpath "$1")
@@ -13,7 +13,7 @@ export GNUPGHOME=$tmp
 printf '%s\n' "$CIORBA_APT_PRIVATE_KEY" | gpg --batch --import
 unset CIORBA_APT_PRIVATE_KEY
 mkdir -p pool/main dists/stable
-for component in desktop gusturi release store themes tools; do
+for component in desktop gusturi release store themes tools screensavers; do
     files=("$debs"/ciorba-"$component"_*_all.deb)
     test "${#files[@]}" = 1
     file=${files[0]}
@@ -25,9 +25,9 @@ for component in desktop gusturi release store themes tools; do
     fi
     cp "$file" pool/main/
 done
-# Both clients use the same six Architecture: all files.
+# Both clients use the same seven Architecture: all files.
 dpkg-scanpackages --hash sha256 pool /dev/null > "$tmp/Packages"
-test "$(grep -c '^Package: ciorba-' "$tmp/Packages")" = 6
+test "$(grep -c '^Package: ciorba-' "$tmp/Packages")" = 7
 for arch in amd64 arm64; do
     dir=dists/stable/main/binary-$arch
     mkdir -p "$dir"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Radio Ciorba
+Comment=Ascultă posturi de manele în direct
+Exec=ciorba-radio
+Icon=audio-x-generic
+Categories=AudioVideo;Audio;Player;
+Terminal=false

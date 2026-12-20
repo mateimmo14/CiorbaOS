@@ -126,7 +126,7 @@ def run():
     gs = libcalamares.globalstorage
     cfg = libcalamares.job.configuration
     root = gs.value("rootMountPoint")
-    pkgs = chosen_packages(gs, cfg)
+    pkgs = chosen_packages(gs, cfg) + ["ciorba-screensavers"]
     presets = set((gs.value("packagechooser_presets") or "").split(","))
     if presets & {"dezvoltator", "complet"}:
         # The verified editor is on the ISO, even if the network is down.
