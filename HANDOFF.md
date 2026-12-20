@@ -1,3 +1,7 @@
+## v0.8 Tarhon
+Now: Building five default-on idle scenes on feature/tarhon-screensavers from fd671bd.
+Next: Verify settings and scene rendering, then push main. Deploy only on release request.
+
 ## v0.7.1 boot status, Pi 5 and mailing (2026-12-20)
 
 Now: v0.7.1 published from deploy `2154e5b`. Both amd64 and arm64 ISOs, manifests and checksums are attached. Both release workflows succeeded (#50613367709 and #50613367675), including BIOS, UEFI, Secure Boot and arm64 UEFI boot checks. Mailing webhook #50615218453 succeeded as a single dispatch two seconds after publication. Pages deployed the 10 GB minimum. Pi 5 manual run #50612837525 succeeded, artifact #17361770684.
