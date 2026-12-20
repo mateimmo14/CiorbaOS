@@ -1,15 +1,24 @@
-## CiorbaOS 1.0 „Burtă” — LIVE BUILD (2026-12-20, uncommitted on `main` yet)
+## CiorbaOS 1.0 „Burtă” — LIVE BUILD (2026-12-20)
 Scope (owner decision): Sections 1, 2, 4, 5, 6 in 4 waves on `main` (NEVER push to `deploy` until owner asks).
 Excluded: Section 3 (extra soup personality jokes), extra ISO flavours (keep single amd64+arm64 ISO + Store bundles + Gusturi Mod ușor), Minimalist layout (ONLY 3 layouts: `clasic`, `traditional`, `compact`).
-Owner asked to work autonomously using parallel `flash`/`flash_lite` subagents and update `HANDOFF.md` before/after every wave.
+Autonomous execution with parallel `flash`/`flash_lite` subagents. Always verify `git status` after subagents finish (Wave 1A schema subagent missed persisting edits; caught & fixed in `de4ba6a`).
 
-- **Wave 1A (DONE, verified locally, not yet committed on `main`):**
+- **Wave 1 (DONE & PUSHED on `main`: `1564fea` + `de4ba6a`, `[skip ci]`):**
   - Version bump to `1.0.0` / `Burtă` / `CIORBAOS_1_0` (`build/config.env`, `branding.desc`, `ciorbafetch`, `ciorba-store`, `ciorba-welcome`, `ciorba-gusturi`, `ciorba-info`).
-  - 19 new keys added to `org.gnome.shell.extensions.bors.gschema.xml` (`glib-compile-schemas --strict --dry-run` passed).
-  - Pure logic + Node tests passing: `clipboard-logic.js`, `timer-logic.js` (Pomodoro/pause/resume/custom), `layout-logic.js` (3 modes + lite mode), `theme-logic.js` (4-stage), `tiling-logic.js`, `caffeine-logic.js`.
-  - Shell feature modules passing `node --check`: `clipboard.js`, `caffeine.js`, `focus-mode.js`, `app-volume.js`, `power-profile.js`, `shell-look-logic.js` (`.tile-preview`), `tarhon-desktop.js` (`setSuppressed` + `lock-status.json`), `tarhon-lock@ciorba.os/{extension.js,stylesheet.css}`.
-- **Wave 1B (IN PROGRESS — 2 `flash` subagents running):** integrating `extension.js` + `screensaver.js`, and `ciorba_look.py` + `ciorba-gusturi`.
-- **Wave 2 (NEXT):** custom hex accent (`ciorba_theme.py`), `ciorba_profile.py` (`.ciorba` export/import), `ciorba-cheatsheet`, `ciorba-pipeta` + `Super+K` converter provider, `ciorba-radio` upgrades, `ciorba-dex`, GTK4 `ciorba-clean`, `ciorba-startup`, Gusturi Wave 2 wiring, Bun venit v2 4-step wizard.
+  - 19 new keys in `org.gnome.shell.extensions.bors.gschema.xml` (`glib-compile-schemas --strict --dry-run` clean).
+  - Pure logic + Node tests passing (13 suites): `clipboard-logic`, `timer-logic`, `layout-logic`, `theme-logic`, `tiling-logic`, `caffeine-logic`.
+  - Shell modules + `extension.js`/`screensaver.js`/`tarhon-desktop.js`/`tarhon-lock@ciorba.os` integrated (`node --check` passed).
+  - `ciorba_look.py` + `ciorba-gusturi` updated with 3-mode `Aranjarea mesei`, `Mod ușor`, 4-stage schedule, menu/bar toggles, Wayland fractional scaling (`24/24` gusturi, `18/18` welcome passed under `xvfb-run`).
+- **Wave 2A (IN PROGRESS — 8 parallel subagents running):**
+  - `ciorba_theme.py` custom hex accent + `tests/custom-accent-test.py`
+  - `ciorba_profile.py` `.ciorba` export/import + `tests/profile-test.py`
+  - `ciorba-cheatsheet` + desktop entry
+  - `ciorba_convert.py`, `ciorba-converter-provider` + D-Bus/search-provider, `ciorba-pipeta` + `tests/convert-test.py`
+  - `ciorba_radio_data.py`, `ciorba-radio` upgrades + `tests/radio-test.py`
+  - `ciorba_dex.py`, `ciorba-dex` + `tests/dex-test.py`
+  - GTK4 `ciorba-clean` (+ `--cli`) + `tests/clean-test.py`
+  - `ciorba-startup` + `tests/startup-test.py`
+- **Wave 2B (NEXT):** Gusturi Wave 2 wiring (custom accent UI, Pachet la pachet UI, link to startup manager) + Bun venit v2 4-step wizard + register Wave 2 files in `build/updates/packages.py`.
 - **Wave 3 (PENDING):** Store curated collections + bundles (`catalog.json`), `store-helper` (`apt-clean`, `deb-install`, `system-upgrade`) + `ciorba-pkg-install`, weekly Flatpak user timer, `ciorba-store` screenshots/sizes/permissions/history/auto-update.
 - **Wave 4 (PENDING):** `ciorba-info` diagnostics (`Control la bucătărie`), optional Btrfs snapshot hook (`ciorba-snapshot`), LUKS Plymouth polish + `partition.conf` (keep `onlyPresentWithEncryption: false`!), VM screensaver auto-tuning, `fprintd` + 80% battery limit, `ciorba-upgrade`, user hooks + `docs/CUSTOMIZING.md`, `install-test.yml` CI, `.github/pages/{docs,preview,index}.html`, `packages.py` + `README.md` + `AGENTS.md` + full verification (push Wave 4 WITHOUT `[skip ci]` so Pages deploys).
 
