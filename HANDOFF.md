@@ -1,7 +1,8 @@
-## v0.7.1 boot status
+## v0.7.1 boot status, Pi 5 and mailing (2026-12-20)
 
-Now: Pulled main at `27601af` and started `feature/boot-status-v0.7.1` at the owner's request. They asked for the final failure headline to be “S-a ars ciorba!”.
-Next: Integrate a read-only boot status panel with the existing Plymouth theme and verify the success, failure and details paths locally before CI.
+Now: Feature branch and main are at `4ce6e54`. Owner requested release, so deploy is at `565e877`. The two ISO runs are #50612842727 and #50612842765. The Pi 5 manual workflow is running on main as #50612837525. Pages #50612820750 includes the 10 GB minimum. The new mailing workflow kicks in after successful amd64 deploy and resolves the published tag by deploy SHA.
+Verified: Noble Plymouth parser, timing and failure fixtures, Node suite, target check, schema and shell validation, actionlint, and Pi image assembly/readback with a Noble Pi device tree and fixture kernel/root filesystem. The local Calamares apps test hit an empty APT candidate cache after its job fixtures.
+Next: Confirm both release ISOs and the notification run, look for the published Pi artifact, and test Pi 5 USB boot and installation to microSD on hardware.
 
 ## v0.7 (`feature/v0.7`)
 Released: CiorbaOS 0.7.0 „Leuștean” is live on `deploy` (`66be3d2`, tag `v0.7.0`, amd64 #50530059541 and arm64 #50530059550 both succeeded, signed APT live at `https://os.ciorba.me/apt/` with `ciorba-release 0.7.0+17`). Pages on `main` (`320f98a`, deploy #50541487479 succeeded) now includes a release mailing list signup card at the bottom of `.github/pages/index.html` (`POST https://mail.ciorba.me` with JSON `{"email": "..."}`, plus `Sinceritate` removed earlier in `1c7ef5e`).
