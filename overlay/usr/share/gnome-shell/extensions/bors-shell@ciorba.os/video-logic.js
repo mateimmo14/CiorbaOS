@@ -36,3 +36,21 @@ export function shouldArmUserActive(manual) {
 export function canStartManual({isLocked, modalCount, running}) {
     return !isLocked && !modalCount && !running;
 }
+
+export function shouldUseStaticInVm({isVm = false, softwareRenderer = false, userOverride = false} = {}) {
+    return Boolean(isVm && softwareRenderer && !userOverride);
+}
+
+export function isSoftwareRendererText(text) {
+    if (!text || typeof text !== 'string')
+        return false;
+    return /llvmpipe|softpipe|swrast|swiftshader|virtualbox|software/i.test(text);
+}
+
+export function userScreensaverDir(homeDir) {
+    if (!homeDir || typeof homeDir !== 'string')
+        return '';
+    const base = homeDir.replace(/\/+$/, '');
+    return `${base}/.local/share/ciorba/screensavers`;
+}
+

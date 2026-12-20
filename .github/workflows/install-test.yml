@@ -1,0 +1,84 @@
+name: Install Test (QEMU)
+
+# Manual-only QEMU two-phase install/boot test workflow.
+# Never runs automatically on push or pull request and never publishes releases.
+on:
+  workflow_dispatch:
+    inputs:
+      iso_url:
+        description: "Direct HTTPS URL to a CiorbaOS ISO image to download and test"
+        type: string
+        required: true
+      arch:
+        description: "Target architecture"
+        type: choice
+        options:
+          - amd64
+          - arm64
+        default: amd64
+
+permissions:
+  contents: read
+
+jobs:
+  install-test:
+    name: Install test (${{ inputs.arch }})
+    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QEMU, firmware, and qemu-utils
+        env:
+          TARGET_ARCH: ${{ inputs.arch }}
+        run: |
+          sudo apt-get update
+          if [ "$TARGET_ARCH" = "arm64" ]; then
+            sudo apt-get install -y --no-install-recommends \
+              qemu-system-arm qemu-efi-aarch64 ipxe-qemu qemu-utils curl ca-certificates
+          else
+            sudo apt-get install -y --no-install-recommends \
+              qemu-system-x86 ovmf qemu-utils curl ca-certificates
+          fi
+
+      - name: Allow KVM for this user when available
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "No /dev/kvm: QEMU will fall back to TCG emulation"
+
+      - name: Download ISO
+        env:
+          ISO_URL: ${{ inputs.iso_url }}
+        run: |
+          mkdir -p work install-test-out
+          curl -fL --retry 3 --retry-delay 5 -o work/ciorbaos.iso "$ISO_URL"
+          ls -lh work/ciorbaos.iso
+
+      - name: Run QEMU install test
+        env:
+          TARGET_ARCH: ${{ inputs.arch }}
+        run: |
+          python3 build/ci/install-test.py \
+            --iso work/ciorbaos.iso \
+            --disk work/install-disk.qcow2 \
+            --arch "$TARGET_ARCH" \
+            --out install-test-out
+
+      - name: Show tail of serial logs
+        if: always()
+        run: |
+          for log in install-test-out/phase*-serial.log; do
+            if [ -f "$log" ]; then
+              echo "=== $log ==="
+              tail -n 60 "$log" || true
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-test-${{ inputs.arch }}
+          path: install-test-out/
+          retention-days: 14

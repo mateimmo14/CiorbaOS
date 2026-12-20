@@ -37,14 +37,18 @@ FILES = {
     "tools": """
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
         usr/bin/ciorba-radio usr/bin/ciorba-zilei usr/bin/ciorba-cheatsheet usr/bin/ciorba-pipeta
-        usr/bin/ciorba-dex usr/bin/ciorba-startup
+        usr/bin/ciorba-dex usr/bin/ciorba-startup usr/bin/ciorba-upgrade
         usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba-converter-provider
         usr/lib/ciorba/ciorba_radio_data.py usr/lib/ciorba/ciorba_dex.py
+        usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py
+        usr/lib/ciorba/ciorba-battery-limit
+        usr/share/polkit-1/actions/os.ciorba.battery.policy
         usr/share/gnome-shell/search-providers/os.ciorba.Converter.ini
         usr/share/dbus-1/services/os.ciorba.Converter.service
         usr/share/applications/os.ciorba.Radio.desktop usr/share/applications/os.ciorba.CiorbaZilei.desktop
         usr/share/applications/os.ciorba.Cheatsheet.desktop usr/share/applications/os.ciorba.Pipeta.desktop
         usr/share/applications/os.ciorba.Dex.desktop usr/share/applications/os.ciorba.Startup.desktop
+        usr/share/applications/os.ciorba.Upgrade.desktop
         usr/share/icons/hicolor/48x48/apps/os.ciorba.Radio.png
         usr/share/icons/hicolor/128x128/apps/os.ciorba.Radio.png
         usr/share/icons/hicolor/256x256/apps/os.ciorba.Radio.png
@@ -52,7 +56,9 @@ FILES = {
         usr/share/applications/os.ciorba.Connect.desktop usr/share/applications/os.ciorba.Welcome.desktop
         etc/xdg/autostart/os.ciorba.Welcome-autostart.desktop""",
     "release": """
-        usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check etc/apt/apt.conf.d/99ciorba""",
+        usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check usr/lib/ciorba/ciorba-snapshot
+        etc/apt/apt.conf.d/99ciorba etc/apt/apt.conf.d/80ciorba-snapshot
+        etc/grub.d/42_ciorba_snapshots""",
 }
 ART = {
     "desktop": "gnome-shell",

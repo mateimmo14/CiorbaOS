@@ -163,6 +163,8 @@ fwupd
 alsa-ucm-conf
 ubuntu-drivers-common
 software-properties-gtk
+fprintd
+libpam-fprintd
 
 ## --- printers, scanners, Bluetooth, network discovery -----------------------
 # Condimente's Printers panel needs the CUPS daemon, cups-pk-helper and the system-config-printer

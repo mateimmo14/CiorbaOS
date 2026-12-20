@@ -25,6 +25,9 @@ import yaml  # noqa: E402
 
 partition_conf = Path(__file__).resolve().parents[1] / "overlay/etc/calamares/modules/partition.conf"
 cfg = yaml.safe_load(partition_conf.read_text(encoding="utf-8"))
+assert cfg.get("enableLuksAutomatedPartitioning") is True, (
+    f"partition.conf must set enableLuksAutomatedPartitioning: true, got {cfg.get('enableLuksAutomatedPartitioning')!r}"
+)
 layout = cfg.get("partitionLayout")
 assert isinstance(layout, list) and layout, "partition.conf must define a non-empty partitionLayout"
 root_entries = [entry for entry in layout if isinstance(entry, dict) and entry.get("mountPoint") == "/"]

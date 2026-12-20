@@ -17,12 +17,179 @@ import {
     shouldStartIdle,
     shouldArmUserActive,
     canStartManual,
+    shouldUseStaticInVm,
+    isSoftwareRendererText,
+    userScreensaverDir,
 } from './video-logic.js';
 
 const CLOCK_CARD_STYLE = 'background-color: rgba(27, 16, 12, 0.72); border: 1px solid rgba(255, 244, 222, 0.14); border-radius: 12px; padding: 20px 30px;';
 const CLOCK_TEXT_STYLE = 'color: #fff4de; font-size: 48px; font-weight: 600;';
 const HINT_TEXT_STYLE = 'color: rgba(255, 244, 222, 0.82); font-size: 14px; margin-top: 8px;';
 const DISMISS_HINT = 'Mișcă mouse-ul sau apasă o tastă pentru a reveni';
+
+const VM_DMI_PATTERN = /qemu|kvm|virtualbox|vbox|vmware|bochs|xen|hyper-v|virtual machine|parallels|utm|bhyve|innotek|standard pc/i;
+const SOFTWARE_DRM_DRIVERS = new Set([
+    'bochs-drm',
+    'cirrus',
+    'qxl',
+    'simple-framebuffer',
+    'simpledrm',
+    'vboxvideo',
+]);
+
+let _vmCached = null;
+let _vmProbeStarted = false;
+let _swCached = null;
+let _swProbeStarted = false;
+
+function readTextFile(path) {
+    try {
+        if (!GLib.file_test(path, GLib.FileTest.IS_REGULAR))
+            return '';
+        const [ok, bytes] = GLib.file_get_contents(path);
+        if (!ok || !bytes)
+            return '';
+        return new TextDecoder().decode(bytes);
+    } catch (_e) {
+        return '';
+    }
+}
+
+function detectVmQuick() {
+    for (const path of ['/sys/class/dmi/id/product_name', '/sys/class/dmi/id/sys_vendor', '/sys/class/dmi/id/board_name']) {
+        const text = readTextFile(path).trim();
+        if (text && VM_DMI_PATTERN.test(text))
+            return true;
+    }
+    if (readTextFile('/sys/hypervisor/type').trim())
+        return true;
+    const cpuinfo = readTextFile('/proc/cpuinfo');
+    if (cpuinfo && /\bhypervisor\b/i.test(cpuinfo))
+        return true;
+    return false;
+}
+
+function probeVmAsync() {
+    if (_vmProbeStarted)
+        return;
+    _vmProbeStarted = true;
+    try {
+        const bin = GLib.find_program_in_path('systemd-detect-virt');
+        if (!bin)
+            return;
+        const proc = Gio.Subprocess.new(
+            [bin, '--vm'],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        proc.communicate_utf8_async(null, null, (sub, res) => {
+            try {
+                const [, stdout] = sub.communicate_utf8_finish(res);
+                const out = (stdout ?? '').trim().toLowerCase();
+                const ok = sub.get_if_exited() && sub.get_exit_status() === 0;
+                _vmCached = Boolean(ok && out && out !== 'none');
+            } catch (_e) {
+                // keep synchronous sysfs/procfs fallback
+            }
+        });
+    } catch (_e) {
+        // ignore probe failure
+    }
+}
+
+function checkRendererEnv() {
+    const alwaysSw = (GLib.getenv('LIBGL_ALWAYS_SOFTWARE') ?? '').trim().toLowerCase();
+    if (alwaysSw === '1' || alwaysSw === 'true' || alwaysSw === 'yes')
+        return true;
+    const glRenderer = (GLib.getenv('GL_RENDERER') ?? '').trim();
+    if (glRenderer)
+        return isSoftwareRendererText(glRenderer);
+    const galliumDriver = (GLib.getenv('GALLIUM_DRIVER') ?? '').trim();
+    if (galliumDriver && isSoftwareRendererText(galliumDriver))
+        return true;
+    return null;
+}
+
+function detectSoftwareRendererQuick() {
+    const envResult = checkRendererEnv();
+    if (envResult !== null)
+        return envResult;
+    if (!GLib.file_test('/dev/dri', GLib.FileTest.IS_DIR))
+        return true;
+    let hasCard = false;
+    let hasRenderNode = false;
+    try {
+        const enumerator = Gio.File.new_for_path('/dev/dri').enumerate_children(
+            'standard::name',
+            Gio.FileQueryInfoFlags.NONE,
+            null);
+        let info;
+        while ((info = enumerator.next_file(null)) !== null) {
+            const name = info.get_name();
+            if (/^card\d+$/.test(name))
+                hasCard = true;
+            else if (/^renderD\d+$/.test(name))
+                hasRenderNode = true;
+        }
+        enumerator.close(null);
+    } catch (_e) {
+        return true;
+    }
+    if (!hasCard || !hasRenderNode)
+        return true;
+    try {
+        const drmEnum = Gio.File.new_for_path('/sys/class/drm').enumerate_children(
+            'standard::name',
+            Gio.FileQueryInfoFlags.NONE,
+            null);
+        let info;
+        while ((info = drmEnum.next_file(null)) !== null) {
+            const name = info.get_name();
+            if (!/^card\d+$/.test(name))
+                continue;
+            const driverLink = `/sys/class/drm/${name}/device/driver`;
+            if (GLib.file_test(driverLink, GLib.FileTest.IS_SYMLINK)) {
+                const target = GLib.file_read_link(driverLink);
+                const driverName = GLib.path_get_basename(target);
+                if (SOFTWARE_DRM_DRIVERS.has(driverName)) {
+                    drmEnum.close(null);
+                    return true;
+                }
+            }
+        }
+        drmEnum.close(null);
+    } catch (_e) {
+        // ignore sysfs drm inspection failure
+    }
+    return false;
+}
+
+function probeRendererAsync() {
+    if (_swProbeStarted)
+        return;
+    _swProbeStarted = true;
+    try {
+        const bin = GLib.find_program_in_path('glxinfo');
+        if (!bin)
+            return;
+        const proc = Gio.Subprocess.new(
+            [bin, '-B'],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        proc.communicate_utf8_async(null, null, (sub, res) => {
+            try {
+                const [, stdout] = sub.communicate_utf8_finish(res);
+                if (!sub.get_if_exited() || sub.get_exit_status() !== 0)
+                    return;
+                const lines = (stdout ?? '').split('\n');
+                const rendererLine = lines.find(line => /OpenGL renderer string:/i.test(line)) ?? stdout ?? '';
+                if (rendererLine.trim())
+                    _swCached = isSoftwareRendererText(rendererLine);
+            } catch (_e) {
+                // keep /dev/dri and env fallback
+            }
+        });
+    } catch (_e) {
+        // ignore probe failure
+    }
+}
 
 export class Screensaver {
     constructor(settings, options = {}) {
@@ -41,6 +208,8 @@ export class Screensaver {
         this.promoteIdle = 0;
         this.covers = [];
         this.clockLabels = [];
+        probeVmAsync();
+        probeRendererAsync();
         this.changed = settings.connect('changed::screensaver-enabled', () => this.configure());
         this.monitors = Main.layoutManager.connect('monitors-changed', () => this.hide());
         this.configure();
@@ -139,11 +308,90 @@ export class Screensaver {
             label.set_text(text);
     }
 
+    _isVm() {
+        return _vmCached !== null ? _vmCached : detectVmQuick();
+    }
+
+    _isSoftwareRenderer() {
+        const envResult = checkRendererEnv();
+        if (envResult !== null)
+            return envResult;
+        return _swCached !== null ? _swCached : detectSoftwareRendererQuick();
+    }
+
+    _getBoolSetting(key, fallback = false) {
+        try {
+            if (this.settings?.settings_schema && !this.settings.settings_schema.has_key(key))
+                return fallback;
+            return this.settings.get_boolean(key);
+        } catch (_e) {
+            return fallback;
+        }
+    }
+
+    _isValidVideoFile(path) {
+        if (!path || !GLib.file_test(path, GLib.FileTest.IS_REGULAR))
+            return false;
+        try {
+            const info = Gio.File.new_for_path(path).query_info(
+                'standard::size',
+                Gio.FileQueryInfoFlags.NONE,
+                null);
+            return info.get_size() > 0;
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    _resolveVideoPath(choice) {
+        const raw = typeof choice === 'string' ? choice.trim() : '';
+        const userDir = userScreensaverDir(GLib.get_home_dir());
+        if (userDir && GLib.file_test(userDir, GLib.FileTest.IS_DIR)) {
+            const safeName = raw && !raw.includes('/') && !raw.includes('\\') && !raw.includes('..') && raw !== '.';
+            if (safeName) {
+                const fileName = raw.toLowerCase().endsWith('.mp4') ? raw : `${raw}.mp4`;
+                const candidate = GLib.build_filenamev([userDir, fileName]);
+                if (this._isValidVideoFile(candidate))
+                    return candidate;
+            }
+            if (raw && raw !== 'maramures' && raw !== 'carpati') {
+                try {
+                    const enumerator = Gio.File.new_for_path(userDir).enumerate_children(
+                        'standard::name,standard::type,standard::size',
+                        Gio.FileQueryInfoFlags.NONE,
+                        null);
+                    const files = [];
+                    let info;
+                    while ((info = enumerator.next_file(null)) !== null) {
+                        const name = info.get_name();
+                        if (info.get_file_type() === Gio.FileType.REGULAR &&
+                            info.get_size() > 0 &&
+                            name.toLowerCase().endsWith('.mp4')) {
+                            files.push(name);
+                        }
+                    }
+                    enumerator.close(null);
+                    files.sort();
+                    if (files.length > 0)
+                        return GLib.build_filenamev([userDir, files[0]]);
+                } catch (_e) {
+                    // ignore unreadable user screensaver directory
+                }
+            }
+        }
+        return videoPath(raw);
+    }
+
     show({manual = false} = {}) {
         this.hide();
         this.running = true;
-        const file = videoPath(this.settings.get_string('screensaver-video'));
-        const play = St.Settings.get().enable_animations &&
+        const file = this._resolveVideoPath(this.settings.get_string('screensaver-video'));
+        const staticInVm = shouldUseStaticInVm({
+            isVm: this._isVm(),
+            softwareRenderer: this._isSoftwareRenderer(),
+            userOverride: this._getBoolSetting('vm-screensaver-override', false),
+        });
+        const play = !staticInVm && St.Settings.get().enable_animations &&
             GLib.file_test(file, GLib.FileTest.IS_REGULAR) && Boolean(GLib.find_program_in_path('mpv'));
         const backdropStyle = coverStyle();
         const primary = Main.layoutManager.primaryMonitor;

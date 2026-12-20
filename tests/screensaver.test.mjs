@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
     IDLE_TIMEOUT_MS,
+    MANUAL_START_DELAY_MS,
     BACKDROP_PATH,
     videoPath,
     playerArgs,
@@ -9,6 +10,9 @@ import {
     shouldStartIdle,
     shouldArmUserActive,
     canStartManual,
+    shouldUseStaticInVm,
+    isSoftwareRendererText,
+    userScreensaverDir,
 } from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/video-logic.js';
 
 assert.equal(videoPath(''), videoPath('maramures'));
@@ -56,3 +60,42 @@ assert.equal(canStartManual({isLocked: false, modalCount: 0, running: false}), t
 assert.equal(canStartManual({isLocked: true, modalCount: 0, running: false}), false);
 assert.equal(canStartManual({isLocked: false, modalCount: 1, running: false}), false);
 assert.equal(canStartManual({isLocked: false, modalCount: 0, running: true}), false);
+assert.ok(MANUAL_START_DELAY_MS > 0);
+
+assert.equal(shouldUseStaticInVm({isVm: true, softwareRenderer: true, userOverride: false}), true);
+assert.equal(shouldUseStaticInVm({isVm: true, softwareRenderer: true, userOverride: true}), false);
+assert.equal(shouldUseStaticInVm({isVm: true, softwareRenderer: false, userOverride: false}), false);
+assert.equal(shouldUseStaticInVm({isVm: false, softwareRenderer: true, userOverride: false}), false);
+assert.equal(shouldUseStaticInVm({isVm: false, softwareRenderer: false, userOverride: false}), false);
+assert.equal(shouldUseStaticInVm(), false);
+
+for (const swText of [
+    'llvmpipe (LLVM 17.0.6, 256 bits)',
+    'LLVMPipe',
+    'softpipe',
+    'Mesa DRI swrast',
+    'Google SwiftShader',
+    'VirtualBox Graphics Adapter',
+    'VirtualBox software',
+    'Software Rasterizer',
+]) {
+    assert.equal(isSoftwareRendererText(swText), true, swText);
+}
+
+for (const hwText of [
+    'Mesa Intel(R) UHD Graphics 620',
+    'AMD Radeon RX 6800',
+    'NVIDIA GeForce RTX 3080',
+    'virgl',
+    '',
+    null,
+    undefined,
+]) {
+    assert.equal(isSoftwareRendererText(hwText), false, String(hwText));
+}
+
+assert.equal(userScreensaverDir('/home/matei'), '/home/matei/.local/share/ciorba/screensavers');
+assert.equal(userScreensaverDir('/home/matei/'), '/home/matei/.local/share/ciorba/screensavers');
+assert.equal(userScreensaverDir(''), '');
+assert.equal(userScreensaverDir(null), '');
+

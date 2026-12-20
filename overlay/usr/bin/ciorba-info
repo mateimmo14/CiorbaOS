@@ -1,20 +1,36 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Piper desktop information and opt-in phone pairing."""
+"""CiorbaOS system information, diagnostics, and opt-in phone pairing."""
 import os
 import platform
 import sys
+import threading
 from pathlib import Path
 
 import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, GLib, Gtk
+gi.require_version("Gdk", "4.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
-import ciorba_look as look
+import ciorba_diag as diag  # noqa: E402
+import ciorba_look as look  # noqa: E402
 
 EXTENSION = "gsconnect@andyholmes.github.io"
+
+_STATUS_ICONS = {
+    "ok": ("emblem-ok-symbolic", ["success"]),
+    "warn": ("dialog-warning-symbolic", ["warning"]),
+    "fail": ("dialog-error-symbolic", ["error"]),
+}
+
+
+def _ro_count(n, singular, plural):
+    if n == 1:
+        return f"1 {singular}"
+    de = " de" if (n >= 20 and (n % 100 == 0 or n % 100 >= 20)) else ""
+    return f"{n}{de} {plural}"
 
 
 def hardware():
@@ -83,34 +99,176 @@ def about(page):
     page.add(credits)
 
 
+def diagnostics_page(toasts, win):
+    page = Adw.PreferencesPage()
+    actions_group = Adw.PreferencesGroup(
+        title="Control la bucătărie",
+        description="Verificările rulează local. Raportul copiat elimină utilizatorul, gazda, adresele MAC și IP-urile private.",
+    )
+    page.add(actions_group)
+
+    controls_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, margin_bottom=6)
+    refresh_btn = Gtk.Button(
+        child=Adw.ButtonContent(icon_name="view-refresh-symbolic", label="Reîmprospătează"),
+    )
+    copy_btn = Gtk.Button(
+        child=Adw.ButtonContent(icon_name="edit-copy-symbolic", label="Copiază raportul anonimizat"),
+        css_classes=["suggested-action"],
+    )
+    spinner = Gtk.Spinner(visible=False, valign=Gtk.Align.CENTER)
+    controls_box.append(refresh_btn)
+    controls_box.append(copy_btn)
+    controls_box.append(spinner)
+    actions_group.add(controls_box)
+
+    summary_label = Gtk.Label(
+        label="Se pregătesc verificările...",
+        xalign=0,
+        wrap=True,
+        css_classes=["dim-label"],
+    )
+    actions_group.add(summary_label)
+
+    results_group = Adw.PreferencesGroup(title="Rezultate")
+    page.add(results_group)
+
+    state = {"running": False, "results": [], "rows": [], "closed": False}
+
+    def _on_close(_w):
+        state["closed"] = True
+        return False
+
+    win.connect("close-request", _on_close)
+
+    def _clear_rows():
+        for row in state["rows"]:
+            results_group.remove(row)
+        state["rows"].clear()
+
+    def _finish_scan(results):
+        if state["closed"]:
+            return GLib.SOURCE_REMOVE
+        state["running"] = False
+        state["results"] = results
+        _clear_rows()
+
+        counts = {"ok": 0, "warn": 0, "fail": 0}
+        for item in results:
+            status = item.get("status", "warn")
+            counts[status] = counts.get(status, 0) + 1
+            icon_name, css = _STATUS_ICONS.get(status, ("dialog-warning-symbolic", ["warning"]))
+            row = Adw.ActionRow(
+                title=GLib.markup_escape_text(item.get("name", "")),
+                subtitle=GLib.markup_escape_text(item.get("detail", "")),
+            )
+            row.set_subtitle_lines(0)
+            row.add_prefix(Gtk.Image(icon_name=icon_name, css_classes=css))
+            results_group.add(row)
+            state["rows"].append(row)
+
+        summary_label.set_text(
+            f"{_ro_count(len(results), 'verificare', 'verificări')}: "
+            f"{counts['ok']} OK · "
+            f"{_ro_count(counts['warn'], 'avertisment', 'avertismente')} · "
+            f"{_ro_count(counts['fail'], 'eroare', 'erori')}."
+        )
+        spinner.stop()
+        spinner.set_visible(False)
+        refresh_btn.set_sensitive(True)
+        copy_btn.set_sensitive(True)
+        return GLib.SOURCE_REMOVE
+
+    def start_scan(*_args):
+        if state["running"]:
+            return
+        state["running"] = True
+        refresh_btn.set_sensitive(False)
+        copy_btn.set_sensitive(False)
+        summary_label.set_text("Se verifică componentele sistemului...")
+        spinner.set_visible(True)
+        spinner.start()
+        _clear_rows()
+        loading_row = Adw.ActionRow(
+            title="Verificare în curs",
+            subtitle="Se adună informațiile de diagnostic...",
+        )
+        results_group.add(loading_row)
+        state["rows"].append(loading_row)
+
+        def worker():
+            results = diag.run_diagnostics()
+            GLib.idle_add(_finish_scan, results)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def copy_report(*_args):
+        report = diag.format_report(state["results"] or None)
+        display = Gdk.Display.get_default()
+        if display is not None:
+            display.get_clipboard().set(report)
+            toasts.add_toast(Adw.Toast(title="Raportul anonimizat a fost copiat în clipboard.", timeout=3))
+        else:
+            toasts.add_toast(Adw.Toast(title="Clipboard-ul nu este disponibil.", timeout=3))
+
+    refresh_btn.connect("clicked", start_scan)
+    copy_btn.connect("clicked", copy_report)
+    start_scan()
+    return page
+
+
 def activate(app):
     if app.get_active_window():
         app.get_active_window().present()
         return
     look.load_app_css(os.getenv("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css"))
     title = "Ciorba Connect" if connect else "Despre CiorbaOS"
-    win = Adw.ApplicationWindow(application=app, title=title, default_width=490, default_height=650)
-    view = Adw.ToolbarView()
-    view.add_top_bar(Adw.HeaderBar())
-    win.set_content(view)
-    page = Adw.PreferencesPage()
-    view.set_content(page)
-    header = Adw.PreferencesGroup()
-    page.add(header)
+    win = Adw.ApplicationWindow(
+        application=app,
+        title=title,
+        default_width=490 if connect else 540,
+        default_height=650 if connect else 680,
+    )
     if connect:
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        win.set_content(view)
+        page = Adw.PreferencesPage()
+        view.set_content(page)
+        header = Adw.PreferencesGroup()
+        page.add(header)
         header.add(Gtk.Image(icon_name="phone-symbolic", pixel_size=80))
         connection(page)
     else:
+        toasts = Adw.ToastOverlay()
+        win.set_content(toasts)
+
+        stack = Adw.ViewStack()
+        switcher = Adw.ViewSwitcher(stack=stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        toolbar = Adw.ToolbarView(content=stack)
+        toolbar.add_top_bar(Adw.HeaderBar(title_widget=switcher))
+        toasts.set_child(toolbar)
+
+        about_page = Adw.PreferencesPage()
+        header = Adw.PreferencesGroup()
+        about_page.add(header)
         crest = Gtk.Picture.new_for_filename(os.getenv("CIORBA_CREST", "/usr/share/ciorba/stema.svg"))
         crest.set_size_request(120, 136)
+        reveal = Gtk.Revealer(child=Gtk.Label(label="Ministerul Ciorbei · Direcția Generală de Burtă", wrap=True))
         taps = Gtk.GestureClick()
         taps.connect("pressed", lambda _, count, x, y: reveal.set_reveal_child(True) if count == 3 else None)
         crest.add_controller(taps)
         header.add(crest)
         header.add(Gtk.Label(label="CiorbaOS 1.0.0 „Burtă”", css_classes=["title-1"]))
-        reveal = Gtk.Revealer(child=Gtk.Label(label="Ministerul Ciorbei · Direcția Generală de Burtă", wrap=True))
         header.add(reveal)
-        about(page)
+        about(about_page)
+
+        stack.add_titled_with_icon(about_page, "despre", "Despre", "help-about-symbolic")
+        stack.add_titled_with_icon(
+            diagnostics_page(toasts, win),
+            "diagnostic",
+            "Control la bucătărie",
+            "utilities-system-monitor-symbolic",
+        )
     win.present()
 
 

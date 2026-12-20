@@ -9,7 +9,10 @@ the accent) and a control whose schema or key does not exist is simply not shown
 
   ciorba-gusturi [--page=aspect|culoare|fundal|animatii|dock|obiceiuri]
 """
+import json
 import os
+import shutil
+import subprocess
 import sys
 
 import gi
@@ -39,6 +42,12 @@ BORS_SPEED_KEY = "animation-speed"  # d, 0.5..2.0: speed multiplier, 1.0 = norma
 SPEED_RANGE = (0.5, 2.0)
 SPEED_MARKS = [(0.5, "Încet"), (1.0, "Normal"), (2.0, "Rapid")]
 DEMO_MS = 700  # the "Amestecă" demo at normal speed
+BATTERY_LIMIT_BIN = os.environ.get("CIORBA_BATTERY_LIMIT_BIN") or "/usr/lib/ciorba/ciorba-battery-limit"
+POWER_PROFILES = [
+    ("power-saver", "Economic"),
+    ("balanced", "Echilibrat"),
+    ("performance", "La foc mare"),
+]
 
 
 # --- row builders: each returns None when the schema/key is missing, so the caller just skips it ----------
@@ -413,7 +422,51 @@ class GusturiWindow(Adw.ApplicationWindow):
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", self.apply_recipe, params)
             recipes.add(row)
-        return self._page(picker_group, recipes, preview, hours, lite_group)
+        custom_recipes = None
+        user_recipes = look.load_user_recipes()
+        if user_recipes:
+            custom_recipes = Adw.PreferencesGroup(
+                title="Rețete personalizate",
+                description="Rețetele tale din ~/.local/share/ciorba/recipes/.",
+            )
+            for recipe in user_recipes:
+                subtitle = recipe.get("description") or self._user_recipe_subtitle(recipe)
+                row = Adw.ActionRow(title=recipe["name"], subtitle=subtitle, activatable=True)
+                row.add_prefix(Gtk.Image.new_from_icon_name("document-properties-symbolic"))
+                row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+                row.connect("activated", self.apply_user_recipe, recipe)
+                custom_recipes.add(row)
+        return self._page(picker_group, recipes, custom_recipes, preview, hours, lite_group)
+
+    @staticmethod
+    def _user_recipe_subtitle(recipe):
+        parts = []
+        mode = recipe.get("look")
+        if mode == "dark":
+            parts.append("Întunecat")
+        elif mode == "light":
+            parts.append("Luminos")
+        elif mode == "auto":
+            parts.append("Automat")
+        accent = recipe.get("accent")
+        if accent:
+            parts.append(look.resolve_accent(accent)[1])
+        layout = recipe.get("layout")
+        if layout:
+            layout_labels = {lid: label for lid, label, *_rest in look.LAYOUT_PRESETS}
+            parts.append(layout_labels.get(layout, layout))
+        return " · ".join(parts) if parts else "Rețetă personalizată"
+
+    def apply_user_recipe(self, _row, recipe):
+        mode = recipe.get("look")
+        if mode and hasattr(self, "look_picker") and mode in self.look_picker.buttons:
+            self.look_picker.buttons[mode].set_active(True)
+        accent = recipe.get("accent")
+        if accent and hasattr(self, "accent_picker"):
+            self.accent_picker.set_accent(accent)
+        layout = recipe.get("layout")
+        if layout:
+            look.apply_layout_preset(layout, self._dock, self.bors)
 
     def apply_recipe(self, row, params):
         mode, wallpaper, accent, side, speed = params
@@ -519,14 +572,47 @@ class GusturiWindow(Adw.ApplicationWindow):
         demo = self._demo_group() if (system or extra) else None
         saver = switch_row(self.bors, "screensaver-enabled", "Economizor de ecran",
                            "Pornește după două minute de inactivitate, fără sunet.")
+        vm_override = switch_row(
+            self.bors,
+            "vm-screensaver-override",
+            "Forțează video și în mașină virtuală",
+            "Redă clipul video chiar și în mașini virtuale cu randare software",
+        )
         group = None
-        if saver is not None:
+        if saver is not None or vm_override is not None:
             group = Adw.PreferencesGroup(title="În repaus")
-            group.add(saver)
-            video = combo_row_enum(self.bors, "screensaver-video", "Peisaj", None,
-                                   [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")])
-            if video is not None:
-                group.add(video)
+            if saver is not None:
+                group.add(saver)
+                custom_videos = look.list_user_screensavers()
+                video_choices = [("maramures", "Ciorbă în Maramureș"), ("carpati", "Carpații la apus")]
+                schema_allows_custom = False
+                if look.has_key(self.bors, "screensaver-video"):
+                    try:
+                        rng_type, _rng_vals = (
+                            self.bors.props.settings_schema.get_key("screensaver-video").get_range().unpack()
+                        )
+                        schema_allows_custom = rng_type == "type"
+                    except (AttributeError, TypeError, ValueError):
+                        schema_allows_custom = False
+                if schema_allows_custom and custom_videos:
+                    seen_ids = {v for v, _l in video_choices}
+                    for stem, _path in custom_videos:
+                        if stem not in seen_ids:
+                            seen_ids.add(stem)
+                            video_choices.append((stem, f"{stem} (personalizat)"))
+                video = combo_row_enum(self.bors, "screensaver-video", "Peisaj", None, video_choices)
+                if video is not None:
+                    group.add(video)
+                if custom_videos:
+                    names_text = ", ".join(stem for stem, _path in custom_videos)
+                    note_row = Adw.ActionRow(
+                        title="Clipuri personalizate",
+                        subtitle=f"Găsite în ~/.local/share/ciorba/screensavers/: {names_text} (alături de Maramureș și Carpații la apus).",
+                        activatable=False,
+                    )
+                    group.add(note_row)
+            if vm_override is not None:
+                group.add(vm_override)
         return self._page(lite_group, system, extra, group, demo)
 
     def _speed_row(self):
@@ -714,7 +800,220 @@ class GusturiWindow(Adw.ApplicationWindow):
         )
         shortcuts.add(cheatsheet_row)
 
-        return self._page(group, weather, widgets, profile_group, shortcuts)
+        power_group = self._power_group()
+
+        return self._page(group, weather, widgets, power_group, profile_group, shortcuts)
+
+    @staticmethod
+    def _read_power_profiles():
+        ppctl = shutil.which("powerprofilesctl")
+        if not ppctl:
+            return None, [], None
+        try:
+            res = subprocess.run(
+                [ppctl, "get"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ppctl, [], None
+        if res.returncode != 0:
+            return ppctl, [], None
+        active = res.stdout.strip()
+        available = set()
+        known = dict(POWER_PROFILES)
+        try:
+            listed = subprocess.run(
+                [ppctl, "list"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+            if listed.returncode == 0:
+                for line in listed.stdout.splitlines():
+                    item = line.strip()
+                    if item.startswith("*"):
+                        item = item[1:].strip()
+                    if item.endswith(":"):
+                        cand = item[:-1].strip()
+                        if cand in known:
+                            available.add(cand)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if available:
+            if active in known:
+                available.add(active)
+            choices = [(val, label) for val, label in POWER_PROFILES if val in available]
+        else:
+            choices = list(POWER_PROFILES)
+        if active not in [v for v, _l in choices]:
+            return ppctl, choices, None
+        return ppctl, choices, active
+
+    @staticmethod
+    def _battery_limit_status():
+        if not (os.path.isfile(BATTERY_LIMIT_BIN) and os.access(BATTERY_LIMIT_BIN, os.X_OK)):
+            return None
+        try:
+            res = subprocess.run(
+                [BATTERY_LIMIT_BIN, "status"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if res.returncode != 0:
+            return None
+        try:
+            data = json.loads(res.stdout)
+        except (ValueError, TypeError):
+            return None
+        if not isinstance(data, dict) or data.get("supported") is not True:
+            return None
+        return data
+
+    def _power_group(self):
+        group = Adw.PreferencesGroup(
+            title="Baterie și energie",
+            description="Profilul de performanță și protecția bateriei.",
+        )
+        ppctl, choices, active = self._read_power_profiles()
+        if ppctl is None:
+            group.add(Adw.ActionRow(
+                title="Profil de energie",
+                subtitle="Profilurile de energie nu sunt disponibile pe acest sistem.",
+                activatable=False,
+            ))
+        elif active is None or not choices:
+            group.add(Adw.ActionRow(
+                title="Profil de energie",
+                subtitle="Serviciul de profile de energie nu este activ în această sesiune.",
+                activatable=False,
+            ))
+        else:
+            values = [v for v, _l in choices]
+            prof_row = Adw.ComboRow(
+                title="Profil de energie",
+                subtitle="Alege echilibrul între autonomie și putere",
+                model=Gtk.StringList.new([l for _v, l in choices]),
+            )
+            guard = [True]
+            prof_row.set_selected(values.index(active))
+            guard[0] = False
+            last_profile = [active]
+
+            def on_profile_selected(row, _pspec):
+                if guard[0]:
+                    return
+                idx = row.get_selected()
+                if idx >= len(values):
+                    return
+                target = values[idx]
+                if target == last_profile[0]:
+                    return
+                previous = last_profile[0]
+                row.set_sensitive(False)
+                try:
+                    proc = Gio.Subprocess.new(
+                        [ppctl, "set", target],
+                        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+                    )
+                except GLib.Error:
+                    row.set_sensitive(True)
+                    guard[0] = True
+                    try:
+                        if previous in values:
+                            row.set_selected(values.index(previous))
+                    finally:
+                        guard[0] = False
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba profilul de energie."))
+                    return
+
+                def done(sub, res):
+                    row.set_sensitive(True)
+                    ok = False
+                    try:
+                        sub.communicate_utf8_finish(res)
+                        ok = sub.get_successful()
+                    except GLib.Error:
+                        ok = False
+                    if ok:
+                        last_profile[0] = target
+                    else:
+                        guard[0] = True
+                        try:
+                            if previous in values:
+                                row.set_selected(values.index(previous))
+                        finally:
+                            guard[0] = False
+                        self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba profilul de energie."))
+
+                proc.communicate_utf8_async(None, None, done)
+
+            prof_row.connect("notify::selected", on_profile_selected)
+            group.add(prof_row)
+
+        status = self._battery_limit_status()
+        if status is not None:
+            limit = status.get("limit")
+            bat_row = Adw.SwitchRow(
+                title="Limitează încărcarea bateriei la 80%",
+                subtitle="Protejează durata de viață a bateriei când laptopul stă mult la priză",
+            )
+            bat_guard = [True]
+            bat_row.set_active(isinstance(limit, int) and limit <= 80)
+            bat_guard[0] = False
+
+            def on_battery_toggled(row, _pspec):
+                if bat_guard[0]:
+                    return
+                want_80 = row.get_active()
+                target = "80" if want_80 else "100"
+                row.set_sensitive(False)
+                try:
+                    proc = Gio.Subprocess.new(
+                        ["pkexec", BATTERY_LIMIT_BIN, "set", target],
+                        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+                    )
+                except GLib.Error:
+                    row.set_sensitive(True)
+                    bat_guard[0] = True
+                    try:
+                        row.set_active(not want_80)
+                    finally:
+                        bat_guard[0] = False
+                    self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba limita de încărcare a bateriei."))
+                    return
+
+                def done(sub, res):
+                    row.set_sensitive(True)
+                    ok = False
+                    try:
+                        sub.communicate_utf8_finish(res)
+                        ok = sub.get_successful()
+                    except GLib.Error:
+                        ok = False
+                    if ok:
+                        self.toasts.add_toast(Adw.Toast(title=f"Limita de încărcare a fost setată la {target}%."))
+                    else:
+                        bat_guard[0] = True
+                        try:
+                            row.set_active(not want_80)
+                        finally:
+                            bat_guard[0] = False
+                        self.toasts.add_toast(Adw.Toast(title="Nu am putut schimba limita de încărcare a bateriei."))
+
+                proc.communicate_utf8_async(None, None, done)
+
+            bat_row.connect("notify::active", on_battery_toggled)
+            group.add(bat_row)
+
+        return group
 
     def _launch_app(self, desktop_id, fallback_cmd, label):
         if not look.launch_desktop(desktop_id, fallback_cmd):

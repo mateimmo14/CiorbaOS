@@ -172,14 +172,41 @@ def follow_look(dark, accent_id=None):
         return None
 
 
-# --- wallpapers --------------------------------------------------------------------------------------------
+# --- user hook directories & wallpapers --------------------------------------------------------------------
+USER_WALLPAPER_EXTS = (".jpg", ".jpeg", ".png", ".webp")
+MAX_USER_RECIPE_BYTES = 256 * 1024
+USER_RECIPE_LAYOUTS = ("clasic", "traditional", "compact")
+
+
+def user_dir(sub):
+    """Return ~/.local/share/ciorba/<sub> (respecting XDG_DATA_HOME)."""
+    xdg = os.environ.get("XDG_DATA_HOME")
+    data_home = xdg if xdg and os.path.isabs(xdg) else os.path.expanduser("~/.local/share")
+    base = os.path.join(data_home, "ciorba")
+    if sub is None:
+        return base
+    cleaned = str(sub).strip().strip("/\\")
+    if not cleaned or ".." in cleaned.replace("\\", "/").split("/"):
+        return base
+    return os.path.join(base, cleaned)
+
+
+def _readable_stem_title(stem):
+    cleaned = " ".join(stem.replace("_", " ").replace("-", " ").split())
+    if not cleaned:
+        return stem
+    return cleaned[0].upper() + cleaned[1:]
+
+
 def wallpaper_dir():
     return os.environ.get("CIORBA_WALLPAPER_DIR") or "/usr/share/backgrounds/ciorba"
 
 
 def wallpapers():
-    """[(title, absolute path, preview file name)] of the shipped wallpapers (those that exist)."""
+    """[(title, absolute path, preview file name)] of the shipped and custom user wallpapers."""
     out = []
+    seen = set()
+    wdir = wallpaper_dir()
     for title, name in (
         ("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
         ("Pătrunjel de Seară", "patrunjel-de-seara.jpg"), ("Pătrunjel de Zi", "patrunjel-de-zi.jpg"),
@@ -188,9 +215,140 @@ def wallpapers():
         ("Primăvară", "primavara.jpg"), ("Vară", "vara.jpg"),
         ("Toamnă", "toamna.jpg"), ("Iarnă", "iarna.jpg"),
     ):
-        path = os.path.join(wallpaper_dir(), name)
+        path = os.path.join(wdir, name)
         if os.path.exists(path):
             out.append((title, path, name))
+            seen.add(os.path.realpath(path))
+    custom_dir = user_dir("wallpapers")
+    if os.path.isdir(custom_dir):
+        try:
+            names = sorted(os.listdir(custom_dir), key=str.lower)
+        except OSError:
+            names = []
+        for name in names:
+            if name.startswith("."):
+                continue
+            stem, ext = os.path.splitext(name)
+            if ext.lower() not in USER_WALLPAPER_EXTS or not stem:
+                continue
+            path = os.path.join(custom_dir, name)
+            try:
+                if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                    continue
+                real = os.path.realpath(path)
+            except OSError:
+                continue
+            if real in seen:
+                continue
+            seen.add(real)
+            out.append((_readable_stem_title(stem), path, name))
+    return out
+
+
+def load_user_recipes(recipes_dir=None):
+    """Read valid *.json desktop recipes from ~/.local/share/ciorba/recipes/ (or `recipes_dir`)."""
+    directory = os.fspath(recipes_dir) if recipes_dir is not None else user_dir("recipes")
+    if not directory or not os.path.isdir(directory):
+        return []
+    try:
+        names = sorted(os.listdir(directory), key=str.lower)
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        if name.startswith(".") or not name.lower().endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if not os.path.isfile(path):
+                continue
+            size = os.path.getsize(path)
+            if size <= 0 or size > MAX_USER_RECIPE_BYTES:
+                continue
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        raw_name = data.get("name")
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            continue
+        recipe_name = " ".join(raw_name.split())
+        raw_desc = data.get("description")
+        if raw_desc is None:
+            desc = ""
+        elif isinstance(raw_desc, str):
+            desc = " ".join(raw_desc.split())
+        else:
+            continue
+        raw_look = data.get("look")
+        if raw_look is None:
+            look_val = None
+        elif isinstance(raw_look, str):
+            lk = {"prefer-dark": "dark", "prefer-light": "light"}.get(raw_look.strip().lower(), raw_look.strip().lower())
+            if lk not in ("dark", "light", "auto"):
+                continue
+            look_val = lk
+        else:
+            continue
+        raw_accent = data.get("accent")
+        if raw_accent is None:
+            accent_val = None
+        elif isinstance(raw_accent, str):
+            ac = raw_accent.strip()
+            if accent_by_id(ac) is not None:
+                accent_val = ac
+            else:
+                hex_val = normalize_custom_hex(ac)
+                if hex_val is None:
+                    continue
+                accent_val = hex_val
+        else:
+            continue
+        raw_layout = data.get("layout")
+        if raw_layout is None:
+            layout_val = None
+        elif isinstance(raw_layout, str):
+            ly = raw_layout.strip().lower()
+            if ly not in USER_RECIPE_LAYOUTS:
+                continue
+            layout_val = ly
+        else:
+            continue
+        out.append({
+            "name": recipe_name,
+            "description": desc,
+            "look": look_val,
+            "accent": accent_val,
+            "layout": layout_val,
+        })
+    return out
+
+
+def list_user_screensavers(screensavers_dir=None):
+    """Return [(stem, path), ...] for valid non-empty .mp4 files in ~/.local/share/ciorba/screensavers/."""
+    directory = os.fspath(screensavers_dir) if screensavers_dir is not None else user_dir("screensavers")
+    if not directory or not os.path.isdir(directory):
+        return []
+    try:
+        names = sorted(os.listdir(directory), key=str.lower)
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        if name.startswith("."):
+            continue
+        stem, ext = os.path.splitext(name)
+        if ext.lower() != ".mp4" or not stem:
+            continue
+        path = os.path.join(directory, name)
+        try:
+            if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                continue
+        except OSError:
+            continue
+        out.append((stem, path))
     return out
 
 
@@ -755,9 +913,11 @@ class WallpaperPicker(Gtk.FlowBox):
         self.buttons = {}
         preview_dir = preview_dir or PREVIEW_DIR
         group = None
+        shipped_dir = os.path.realpath(wallpaper_dir())
         for title, path, name in items:
-            thumb = os.path.join(preview_dir, name)
-            btn = _picture_card(_preview_picture(thumb if os.path.exists(thumb) else path, 110), title, None)
+            thumb = os.path.join(preview_dir, name) if name else ""
+            use_thumb = bool(thumb and os.path.isfile(thumb) and os.path.realpath(os.path.dirname(path)) == shipped_dir)
+            btn = _picture_card(_preview_picture(thumb if use_thumb else path, 110), title, None)
             if group is not None:
                 btn.set_group(group)
             group = group or btn

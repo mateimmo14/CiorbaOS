@@ -1,0 +1,144 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Pre-upgrade Btrfs root snapshot helper for CiorbaOS (silent no-op on non-Btrfs)."""
+
+import argparse
+from datetime import datetime
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+SNAPSHOT_DIR = Path("/.snapshots")
+SNAPSHOT_PATTERN = re.compile(r"^ciorba-\d{8}-\d{6}$")
+DEFAULT_KEEP = 5
+
+
+def is_btrfs(fstype):
+    """Return True iff fstype identifies a Btrfs filesystem."""
+    if not isinstance(fstype, str):
+        return False
+    return fstype.strip().lower() == "btrfs"
+
+
+def snapshot_name(dt=None):
+    """Format a snapshot directory name as ciorba-YYYYMMDD-HHMMSS."""
+    if dt is None:
+        dt = datetime.now()
+    return dt.strftime("ciorba-%Y%m%d-%H%M%S")
+
+
+def snapshots_to_prune(names, keep=DEFAULT_KEEP):
+    """Return sorted oldest valid snapshot names exceeding keep."""
+    valid = sorted(
+        {
+            name
+            for name in names
+            if isinstance(name, str) and SNAPSHOT_PATTERN.fullmatch(name)
+        }
+    )
+    if keep <= 0:
+        return valid
+    if len(valid) <= keep:
+        return []
+    return valid[:-keep]
+
+
+def detect_root_fstype(mounts_text=None):
+    """Read /proc/mounts (or provided text) and return the filesystem type for /."""
+    if mounts_text is None:
+        try:
+            mounts_text = Path("/proc/mounts").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+    fstype = ""
+    for raw_line in mounts_text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] == "/":
+            candidate = parts[2]
+            if candidate != "rootfs" or not fstype:
+                fstype = candidate
+    return fstype
+
+
+def list_snapshots(snapshots_dir=SNAPSHOT_DIR):
+    """Return sorted valid snapshot names currently under snapshots_dir."""
+    if not snapshots_dir.is_dir():
+        return []
+    names = []
+    try:
+        for entry in snapshots_dir.iterdir():
+            if entry.is_dir() and SNAPSHOT_PATTERN.fullmatch(entry.name):
+                names.append(entry.name)
+    except OSError:
+        return []
+    return sorted(names)
+
+
+def prune_snapshots(snapshots_dir=SNAPSHOT_DIR, keep=DEFAULT_KEEP, runner=subprocess.run):
+    """Delete oldest snapshots exceeding keep via `btrfs subvolume delete`."""
+    stale = snapshots_to_prune(list_snapshots(snapshots_dir), keep=keep)
+    for name in stale:
+        target = snapshots_dir / name
+        try:
+            runner(["btrfs", "subvolume", "delete", str(target)], check=False)
+        except OSError:
+            pass
+    return stale
+
+
+def create_pre_upgrade_snapshot(
+    snapshots_dir=SNAPSHOT_DIR,
+    keep=DEFAULT_KEEP,
+    now=None,
+    runner=subprocess.run,
+):
+    """Ensure snapshots_dir exists, create read-only root snapshot, and prune old ones."""
+    snapshots_dir.mkdir(parents=True, exist_ok=True)
+    name = snapshot_name(now)
+    target = snapshots_dir / name
+    if not target.exists():
+        try:
+            runner(["btrfs", "subvolume", "snapshot", "-r", "/", str(target)], check=False)
+        except OSError:
+            pass
+    prune_snapshots(snapshots_dir=snapshots_dir, keep=keep, runner=runner)
+    return name
+
+
+def main(argv=None, mounts_text=None, snapshots_dir=SNAPSHOT_DIR):
+    parser = argparse.ArgumentParser(
+        prog="ciorba-snapshot",
+        description="Manage pre-upgrade Btrfs root snapshots for CiorbaOS.",
+    )
+    parser.add_argument(
+        "action",
+        nargs="?",
+        default="pre-upgrade",
+        choices=["pre-upgrade", "list", "prune"],
+        help="Snapshot action to perform (default: pre-upgrade).",
+    )
+    args = parser.parse_args(argv)
+
+    if not is_btrfs(detect_root_fstype(mounts_text)):
+        return 0
+
+    if args.action == "list":
+        for name in list_snapshots(snapshots_dir):
+            print(name)
+        return 0
+
+    if args.action == "prune":
+        prune_snapshots(snapshots_dir=snapshots_dir)
+        return 0
+
+    create_pre_upgrade_snapshot(snapshots_dir=snapshots_dir)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

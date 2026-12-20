@@ -1,0 +1,426 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+"""Actualizator CiorbaOS — actualizare grafică de sistem fără reinstalare."""
+import os
+import subprocess
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_upgrade as upg  # noqa: E402
+
+APP_ID = "os.ciorba.Upgrade"
+WINDOW_TITLE = "Actualizator CiorbaOS"
+BACKUP_DESKTOP = "org.gnome.DejaDup.desktop"
+STORE_HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
+UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
+RELEASE_ENV = os.environ.get("CIORBA_RELEASE_ENV", upg.RELEASE_ENV_PATH)
+NO_PKEXEC = bool(os.environ.get("CIORBA_STORE_NO_PKEXEC"))
+
+
+def load_css():
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+    ui_css = os.environ.get("CIORBA_UI_CSS", UI_CSS)
+    if os.path.isfile(ui_css):
+        prov = Gtk.CssProvider()
+        try:
+            prov.load_from_path(ui_css)
+            Gtk.StyleContext.add_provider_for_display(
+                display, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        except GLib.Error:
+            pass
+
+
+def find_backup_app():
+    try:
+        return Gio.DesktopAppInfo.new(BACKUP_DESKTOP)
+    except (GLib.Error, TypeError):
+        return None
+
+
+class UpgradeWindow(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(
+            application=app,
+            title=WINDOW_TITLE,
+            default_width=640,
+            default_height=700,
+        )
+        self._busy = False
+        self._finished_ok = False
+        self._checks = []
+        self._check_rows = []
+        self._backup_app = find_backup_app()
+
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+
+        toolbar = Adw.ToolbarView()
+        self.toasts.set_child(toolbar)
+
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.WindowTitle(title=WINDOW_TITLE, subtitle=""))
+
+        self.refresh_btn = Gtk.Button(
+            icon_name="view-refresh-symbolic",
+            tooltip_text="Reverifică condițiile sistemului",
+        )
+        self.refresh_btn.connect("clicked", lambda *_: self.refresh_checks())
+        header.pack_end(self.refresh_btn)
+        toolbar.add_top_bar(header)
+
+        scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(
+            maximum_size=640,
+            margin_top=20,
+            margin_bottom=24,
+            margin_start=18,
+            margin_end=18,
+        )
+        self.content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        clamp.set_child(self.content_box)
+        scroll.set_child(clamp)
+        toolbar.set_content(scroll)
+
+        # Header / Current version card
+        rel = upg.read_release_info(RELEASE_ENV)
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        hero.add_css_class("hero")
+
+        hero_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        hero_icon = Gtk.Image.new_from_icon_name("system-software-update-symbolic")
+        hero_icon.set_pixel_size(36)
+        hero_top.append(hero_icon)
+
+        hero_titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        title_lbl = Gtk.Label(label=WINDOW_TITLE, xalign=0.0)
+        title_lbl.add_css_class("title-2")
+        hero_titles.append(title_lbl)
+
+        self.version_lbl = Gtk.Label(
+            label=f"Versiune instalată: {rel['label']}",
+            xalign=0.0,
+            wrap=True,
+        )
+        self.version_lbl.add_css_class("hero-sub")
+        hero_titles.append(self.version_lbl)
+        hero_top.append(hero_titles)
+        hero.append(hero_top)
+
+        hero_desc = Gtk.Label(
+            label=(
+                "Actualizează pachetele de sistem și componentele CiorbaOS la cea mai "
+                "nouă ediție fără reinstalare."
+            ),
+            xalign=0.0,
+            wrap=True,
+        )
+        hero_desc.add_css_class("dim-label")
+        hero.append(hero_desc)
+        self.content_box.append(hero)
+
+        # Pre-flight checks group
+        self.checks_group = Adw.PreferencesGroup(
+            title="Verificări înainte de actualizare",
+            description="Toate condițiile obligatorii trebuie îndeplinite pentru a continua.",
+        )
+        self.content_box.append(self.checks_group)
+
+        # Backup reminder group
+        backup_group = Adw.PreferencesGroup(title="Copie de rezervă")
+        backup_row = Adw.ActionRow(
+            title="Salvează fișierele importante înainte de actualizare",
+            subtitle=(
+                "Este recomandat să ai o copie de rezervă a documentelor personale "
+                "înainte de o actualizare de sistem."
+            ),
+        )
+        backup_row.set_subtitle_lines(3)
+        backup_icon = Gtk.Image.new_from_icon_name("drive-harddisk-symbolic")
+        backup_row.add_prefix(backup_icon)
+
+        if self._backup_app is not None:
+            self.backup_btn = Gtk.Button(
+                label="Murături",
+                valign=Gtk.Align.CENTER,
+                tooltip_text="Deschide aplicația Murături pentru copii de rezervă",
+            )
+            self.backup_btn.connect("clicked", self._open_muraturi)
+            backup_row.add_suffix(self.backup_btn)
+        else:
+            self.backup_btn = None
+
+        backup_group.add(backup_row)
+        self.content_box.append(backup_group)
+
+        # Action buttons row
+        actions_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        actions_box.set_halign(Gtk.Align.CENTER)
+
+        self.upgrade_btn = Gtk.Button(label="Actualizează sistemul")
+        self.upgrade_btn.add_css_class("suggested-action")
+        self.upgrade_btn.add_css_class("pill")
+        self.upgrade_btn.connect("clicked", self._confirm_upgrade)
+        actions_box.append(self.upgrade_btn)
+
+        self.reboot_btn = Gtk.Button(label="Repornește acum")
+        self.reboot_btn.add_css_class("suggested-action")
+        self.reboot_btn.add_css_class("pill")
+        self.reboot_btn.set_visible(False)
+        self.reboot_btn.connect("clicked", self._reboot_now)
+        actions_box.append(self.reboot_btn)
+
+        self.content_box.append(actions_box)
+
+        # Status line (spinner / icon + message)
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        status_row.set_halign(Gtk.Align.CENTER)
+
+        self._spinner = Gtk.Spinner()
+        self._spinner.set_visible(False)
+        status_row.append(self._spinner)
+
+        self._status_icon = Gtk.Image()
+        self._status_icon.set_visible(False)
+        status_row.append(self._status_icon)
+
+        self._status_label = Gtk.Label(label="", wrap=True, xalign=0.5)
+        self._status_label.set_max_width_chars(60)
+        status_row.append(self._status_label)
+        self.content_box.append(status_row)
+
+        # Live log view
+        self._log_expander = Gtk.Expander(label="Jurnal actualizare")
+        self._log_expander.set_visible(False)
+        log_scroll = Gtk.ScrolledWindow(min_content_height=220, vexpand=True)
+        log_scroll.add_css_class("card")
+        self._log_view = Gtk.TextView(
+            editable=False,
+            cursor_visible=False,
+            monospace=True,
+            wrap_mode=Gtk.WrapMode.WORD_CHAR,
+            top_margin=10,
+            bottom_margin=10,
+            left_margin=12,
+            right_margin=12,
+        )
+        self._log_buf = self._log_view.get_buffer()
+        log_scroll.set_child(self._log_view)
+        self._log_expander.set_child(log_scroll)
+        self.content_box.append(self._log_expander)
+
+        self.refresh_checks()
+
+    def _clear_check_rows(self):
+        for row in self._check_rows:
+            self.checks_group.remove(row)
+        self._check_rows.clear()
+
+    def refresh_checks(self):
+        if self._busy:
+            return
+        self._checks = upg.preflight_checks()
+        self._clear_check_rows()
+
+        icon_map = {
+            "ok": ("emblem-ok-symbolic", "success"),
+            "warn": ("dialog-warning-symbolic", "warning"),
+            "fail": ("dialog-error-symbolic", "error"),
+        }
+
+        for chk in self._checks:
+            row = Adw.ActionRow(title=chk["label"], subtitle=chk["detail"])
+            row.set_subtitle_lines(3)
+            icon_name, css_cls = icon_map.get(chk["status"], ("dialog-information-symbolic", "dim-label"))
+            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon.add_css_class(css_cls)
+            row.add_prefix(icon)
+            self.checks_group.add(row)
+            self._check_rows.append(row)
+
+        proceed = upg.can_proceed(self._checks)
+        self.upgrade_btn.set_sensitive(proceed and not self._finished_ok)
+        if not proceed and not self._finished_ok:
+            self._set_status("dialog-error-symbolic", "error", "Actualizarea nu poate porni până când verificările eșuate nu sunt rezolvate.")
+        elif not self._finished_ok:
+            self._clear_status()
+
+    def _clear_status(self):
+        self._status_icon.set_visible(False)
+        self._status_label.set_text("")
+        self._status_label.remove_css_class("success")
+        self._status_label.remove_css_class("error")
+
+    def _set_status(self, icon_name, css_class, message):
+        self._status_label.remove_css_class("success")
+        self._status_label.remove_css_class("error")
+        if css_class:
+            self._status_label.add_css_class(css_class)
+        self._status_label.set_text(message)
+        if icon_name:
+            self._status_icon.set_from_icon_name(icon_name)
+            self._status_icon.set_visible(True)
+        else:
+            self._status_icon.set_visible(False)
+
+    def _open_muraturi(self, _btn):
+        if self._backup_app is None:
+            return
+        try:
+            self._backup_app.launch([], None)
+        except GLib.Error as exc:
+            self.toasts.add_toast(Adw.Toast(title=f"Nu s-a putut deschide Murături: {exc.message}"))
+
+    def _confirm_upgrade(self, _btn):
+        if self._busy or not upg.can_proceed(self._checks):
+            return
+        dlg = Adw.AlertDialog(
+            heading="Actualizezi sistemul?",
+            body=(
+                "Se vor descărca și instala actualizările de sistem pentru CiorbaOS. "
+                "Nu opri calculatorul și nu închide această fereastră în timpul procesului."
+            ),
+        )
+        dlg.add_response("cancel", "Anulează")
+        dlg.add_response("confirm", "Actualizează sistemul")
+        dlg.set_response_appearance("confirm", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("cancel")
+        dlg.set_close_response("cancel")
+
+        def on_chosen(dialog, result):
+            if dialog.choose_finish(result) == "confirm":
+                self._start_upgrade()
+
+        dlg.choose(self, None, on_chosen)
+
+    def _append_log(self, line):
+        end_iter = self._log_buf.get_end_iter()
+        self._log_buf.insert(end_iter, line)
+        mark = self._log_buf.get_insert()
+        self._log_buf.move_mark(mark, self._log_buf.get_end_iter())
+        self._log_view.scroll_to_mark(mark, 0.0, False, 0.0, 1.0)
+        return False
+
+    def _set_busy(self, busy, status_text=""):
+        self._busy = busy
+        self.refresh_btn.set_sensitive(not busy)
+        self.upgrade_btn.set_sensitive(not busy and not self._finished_ok and upg.can_proceed(self._checks))
+        self._spinner.set_visible(busy)
+        if busy:
+            self._spinner.start()
+            self._status_icon.set_visible(False)
+            self._status_label.remove_css_class("success")
+            self._status_label.remove_css_class("error")
+            self._status_label.set_text(status_text)
+        else:
+            self._spinner.stop()
+
+    def _start_upgrade(self):
+        if self._busy:
+            return
+        self._log_buf.set_text("")
+        self._log_expander.set_visible(True)
+        self._log_expander.set_expanded(True)
+        self.reboot_btn.set_visible(False)
+        self._set_busy(True, "Se actualizează sistemul…")
+
+        cmd = ([] if NO_PKEXEC else ["pkexec"]) + [STORE_HELPER, "system-upgrade"]
+
+        def worker():
+            rc = 1
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    text=True,
+                    bufsize=1,
+                )
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    GLib.idle_add(self._append_log, line)
+                rc = proc.wait()
+            except OSError as exc:
+                GLib.idle_add(self._append_log, f"{exc}\n")
+                rc = 1
+
+            def finish():
+                if rc == 0:
+                    self._finished_ok = True
+                    self._set_busy(False)
+                    self.upgrade_btn.set_visible(False)
+                    self.reboot_btn.set_visible(True)
+                    self._set_status(
+                        "emblem-ok-symbolic",
+                        "success",
+                        "Actualizarea sistemului s-a încheiat cu succes. Repornește calculatorul pentru a aplica schimbările.",
+                    )
+                    self.toasts.add_toast(Adw.Toast(title="Actualizarea s-a încheiat cu succes."))
+                elif rc in (126, 127):
+                    self._set_busy(False)
+                    self._set_status(
+                        "dialog-error-symbolic",
+                        "error",
+                        "Autentificarea a fost anulată sau refuzată.",
+                    )
+                else:
+                    self._set_busy(False)
+                    self._set_status(
+                        "dialog-error-symbolic",
+                        "error",
+                        f"Actualizarea sistemului a eșuat (cod {rc}). Verifică jurnalul de mai jos.",
+                    )
+                return False
+
+            GLib.idle_add(finish)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _reboot_now(self, _btn):
+        try:
+            subprocess.Popen(
+                ["systemctl", "reboot"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            self.toasts.add_toast(Adw.Toast(title=f"Nu s-a putut reporni sistemul: {exc}"))
+
+
+class UpgradeApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        load_css()
+
+    def do_activate(self):
+        win = self.props.active_window
+        if win is None:
+            win = UpgradeWindow(self)
+        win.present()
+
+
+def main(argv=None):
+    args = sys.argv if argv is None else list(argv)
+    return UpgradeApp().run(args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (KeyboardInterrupt, EOFError):
+        pass

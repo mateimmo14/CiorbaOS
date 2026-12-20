@@ -13,6 +13,17 @@ status_sprite = Sprite();
 message_sprite = Sprite();
 prompt_sprite = Sprite();
 answer_sprite = Sprite();
+prompt_bar_sprite = Sprite();
+prompt_hint_sprite = Sprite();
+
+lower_map = [];
+lower_map["A"] = "a"; lower_map["B"] = "b"; lower_map["C"] = "c"; lower_map["D"] = "d";
+lower_map["E"] = "e"; lower_map["F"] = "f"; lower_map["G"] = "g"; lower_map["H"] = "h";
+lower_map["I"] = "i"; lower_map["J"] = "j"; lower_map["K"] = "k"; lower_map["L"] = "l";
+lower_map["M"] = "m"; lower_map["N"] = "n"; lower_map["O"] = "o"; lower_map["P"] = "p";
+lower_map["Q"] = "q"; lower_map["R"] = "r"; lower_map["S"] = "s"; lower_map["T"] = "t";
+lower_map["U"] = "u"; lower_map["V"] = "v"; lower_map["W"] = "w"; lower_map["X"] = "x";
+lower_map["Y"] = "y"; lower_map["Z"] = "z";
 
 booting = Plymouth.GetMode() == "boot";
 layout_key = "";
@@ -48,7 +59,11 @@ fun layout() {
     if (prompt_image)
         prompt_sprite.SetPosition(center_x - prompt_image.GetWidth() / 2, info_y, 30);
     if (answer_image)
-        answer_sprite.SetPosition(center_x - answer_image.GetWidth() / 2, info_y + 34, 30);
+        answer_sprite.SetPosition(center_x - answer_image.GetWidth() / 2, info_y + 30, 30);
+    if (prompt_bar_image)
+        prompt_bar_sprite.SetPosition(center_x - prompt_bar_image.GetWidth() / 2, info_y + 56, 30);
+    if (prompt_hint_image)
+        prompt_hint_sprite.SetPosition(center_x - prompt_hint_image.GetWidth() / 2, info_y + 72, 30);
     if (message_image)
         message_sprite.SetPosition(center_x - message_image.GetWidth() / 2,
                                    area_y + area_h - message_image.GetHeight() - 12, 20);
@@ -77,14 +92,84 @@ fun refresh_callback() {
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
+fun to_lower_ascii(str) {
+    if (!str)
+        return "";
+    local.s = "" + str;
+    local.out = "";
+    local.i = 0;
+    while (local.s.CharAt(local.i) != "") {
+        local.ch = local.s.CharAt(local.i);
+        local.mapped = lower_map[local.ch];
+        if (local.mapped)
+            local.out += local.mapped;
+        else
+            local.out += local.ch;
+        local.i++;
+    }
+    return local.out;
+}
+
+fun contains_ci(haystack, needle) {
+    if (!haystack || !needle)
+        return 0;
+    local.h = to_lower_ascii(haystack);
+    local.n = "" + needle;
+    local.start = 0;
+    while (local.h.CharAt(local.start) != "") {
+        local.walk = 0;
+        while (local.n.CharAt(local.walk) != "" &&
+               local.h.CharAt(local.start + local.walk) == local.n.CharAt(local.walk)) {
+            local.walk++;
+        }
+        if (local.n.CharAt(local.walk) == "")
+            return 1;
+        local.start++;
+    }
+    return 0;
+}
+
+fun translate_prompt(prompt) {
+    if (!prompt)
+        return "Deblochează discul criptat CiorbaOS";
+    if (contains_ci(prompt, "please unlock disk") ||
+        contains_ci(prompt, "unlock disk") ||
+        contains_ci(prompt, "enter passphrase") ||
+        contains_ci(prompt, "passphrase") ||
+        contains_ci(prompt, "password") ||
+        contains_ci(prompt, "cryptsetup") ||
+        contains_ci(prompt, "luks"))
+        return "Deblochează discul criptat CiorbaOS";
+    return prompt;
+}
+
 fun show_prompt(prompt, answer) {
     global.prompting = 1;
-    global.prompt_image = Image.Text(prompt, 1, 0.96, 0.87);
-    global.answer_image = Image.Text(" " + answer + " ", 0.89, 0.33, 0.17);
+    local.label = translate_prompt(prompt);
+    global.prompt_image = Image.Text(local.label, 1, 0.96, 0.87, 1, "Sans Bold 12", "center");
     prompt_sprite.SetImage(prompt_image);
-    answer_sprite.SetImage(answer_image);
     prompt_sprite.SetOpacity(1);
-    answer_sprite.SetOpacity(1);
+
+    if (answer && answer != "") {
+        global.answer_image = Image.Text(answer, 1, 0.96, 0.87, 1, "Sans 13", "center");
+        answer_sprite.SetImage(answer_image);
+        answer_sprite.SetOpacity(1);
+    } else {
+        global.answer_image = NULL;
+        answer_sprite.SetOpacity(0);
+    }
+
+    if (!global.prompt_bar_image) {
+        global.prompt_bar_image = Image.Text("━━━━━━━━━━━━━━━━━━━━━━", 0.89, 0.33, 0.17, 1, "Sans 10", "center");
+        prompt_bar_sprite.SetImage(prompt_bar_image);
+    }
+    if (!global.prompt_hint_image) {
+        global.prompt_hint_image = Image.Text("Tastează parola și apasă Enter", 1, 0.96, 0.87, 0.85, "Sans 10", "center");
+        prompt_hint_sprite.SetImage(prompt_hint_image);
+    }
+    prompt_bar_sprite.SetOpacity(1);
+    prompt_hint_sprite.SetOpacity(1);
+
     status_sprite.SetOpacity(0);
     message_sprite.SetOpacity(0);
     global.layout_key = "";
@@ -92,16 +177,24 @@ fun show_prompt(prompt, answer) {
 }
 
 fun display_password_callback(prompt, bullets) {
-    answer = "";
-    for (i = 0; i < bullets; i++)
-        answer = answer + "*";
-    show_prompt(prompt, answer);
+    local.shown = bullets;
+    if (local.shown > 32)
+        local.shown = 32;
+    local.answer = "";
+    for (local.i = 0; local.i < local.shown; local.i++) {
+        if (local.i > 0)
+            local.answer = local.answer + " ";
+        local.answer = local.answer + "●";
+    }
+    show_prompt(prompt, local.answer);
 }
 
 fun display_normal_callback() {
     global.prompting = 0;
     prompt_sprite.SetOpacity(0);
     answer_sprite.SetOpacity(0);
+    prompt_bar_sprite.SetOpacity(0);
+    prompt_hint_sprite.SetOpacity(0);
     status_sprite.SetOpacity(1);
     if (message_image)
         message_sprite.SetOpacity(1);

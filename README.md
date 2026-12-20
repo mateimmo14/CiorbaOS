@@ -17,10 +17,32 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 0.8 „Tarhon” in development**. Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and
-> Secure Boot; arm64: UEFI), and the screenshots below come from those runs or from the apps themselves. A full
-> install to disk and real hardware have **not** been tested yet: read
-> [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+> **Status: 1.0 „Burtă” in development** (not yet deployed to `deploy`; live downloads serve the latest published release).
+> Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot; arm64: UEFI).
+> Read [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## What's new in 1.0 „Burtă”
+
+- **Bors Shell productivity:** **Tava** clipboard history (`Super+V`), **Foc continuu** (keep awake, timed or indefinite),
+  **Nu mă deranja, mănânc** (Focus mode), upgraded **La foc mic** (custom minutes, pause/resume, Pomodoro 25/5),
+  **Poză la oală** (quick screenshot & screencast menu), **Împarte la masă** (window tiling presets with accent preview),
+  **Volum pe oale** (per-app volume mixer), power profiles, lock-screen weather + Radio pill, 4-stage automatic theme schedule,
+  and customizable top-bar/menu visibility toggles.
+- **3-mode Layout Switcher & Mod ușor:** switch between **Bors Clasic**, **Masă tradițională**, and **Compact** in **Gusturi**
+  (single ISO — no extra flavours; **v2** is planned to add a secondary desktop environment), plus **Mod ușor** to turn off
+  animations, video screensavers, and widgets in one click.
+- **New first-party apps & tools:** custom hex accent picker (WCAG contrast palette), **Pachet la pachet** (`.ciorba` settings
+  export/import), **Cartea de bucate** (`Super+/` shortcuts & dictionary), **Pipeta** color picker + `Super+K` unit/currency
+  converter, **Radio Ciorba** categories/favorites/custom streams/sleep timer, **DEX rapid** & diacritics helper, GTK4 **Curățenie**
+  disk visualizer (`--cli` kept), **Ce fierbe la pornire** startup manager, and **Bun venit v2** 4-step setup wizard.
+- **Ciorba Store & packaging:** 6 curated collections, 5 one-click **Pachete** bundles (matching Calamares presets), Flathub
+  screenshot carousels, sizes & Romanian permission summaries, APT update history, weekly Flatpak auto-update timer, and
+  graphical **`.deb` / `.AppImage`** installer (`ciorba-pkg-install`).
+- **System, installer & docs:** **Control la bucătărie** anonymized diagnostics in **Despre CiorbaOS**, optional Btrfs pre-upgrade
+  snapshots (**Înapoi la ultima ciorbă bună**), Romanian LUKS Plymouth styling with automated encryption option in Calamares,
+  VM screensaver auto-tuning, `fprintd` + 80% battery limit helper, **Actualizator CiorbaOS** (`ciorba-upgrade`), user
+  customization hooks ([docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)), manual install-test CI workflow, and interactive browser
+  preview + RO/EN user docs on `os.ciorba.me` (`.github/pages/{preview,docs}.html`).
 
 ## Tarhon screensavers
 

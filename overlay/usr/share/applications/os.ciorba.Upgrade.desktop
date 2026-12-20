@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# SPDX-FileCopyrightText: 2026 mateimmo14
+[Desktop Entry]
+Type=Application
+Name=Actualizator CiorbaOS
+GenericName=Actualizare sistem
+Comment=Actualizare la o versiune nouă CiorbaOS fără reinstalare
+Keywords=upgrade;update;release;system;
+Exec=ciorba-upgrade
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
+StartupWMClass=os.ciorba.Upgrade
