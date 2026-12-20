@@ -1,3 +1,6 @@
+Now: Replacing drawn scenes with silent Maramureș and Carpathians videos on ciorba-screensavers.
+Next: Check package, installer and Gusturi, push main only.
+
 ## v0.8 Tarhon
 Now: Five Tarhon screensavers pushed to main from feature/tarhon-screensavers. Local Cairo render, Node and 24 GTK checks passed.
 Next: Verify idle and unlock on real hardware. Deploy only on release request.
