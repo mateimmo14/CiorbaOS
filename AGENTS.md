@@ -37,6 +37,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**2026-12-21 (feature branch `feature/bors-awake-and-mute`).** Foc continuu shows the
+GNOME session inhibitors that block idle or suspend under **Cine a lăsat focul aprins?**.
+**Fără ceapă** adds a button to app notifications that hides their banners and silences their
+sounds for an hour. Notifications stay in history with a button to resume alerts early. Deadlines
+are stored in the Bors GSettings schema. Node tests, mocked Shell and D-Bus flows, and strict
+schema and JavaScript syntax checks passed. Verify the controls and notifications in live GNOME 46.
+
 **2026-12-21 (feature branch `feature/romanian-gnome-search`).** GNOME overview and Super+K use
 native Romanian search keywords for app names and Settings panels. Bors adds accented and
 unaccented screenshot and recording keywords to Shell's built-in action. The Pages homepage

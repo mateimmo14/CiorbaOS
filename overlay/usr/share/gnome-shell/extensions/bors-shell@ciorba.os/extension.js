@@ -49,7 +49,8 @@ import * as ShellLook from './shell-look.js';
 import {Screensaver} from './screensaver.js';
 import {TarhonDesktop} from './tarhon-desktop.js';
 import {ClipboardManager} from './clipboard.js';
-import {CaffeineController} from './caffeine.js';
+import {CaffeineController, listAwakeInhibitors} from './caffeine.js';
+import {NotificationMute} from './notification-mute.js';
 import {FocusModeController} from './focus-mode.js';
 import {AppVolumeMixer} from './app-volume.js';
 import {PowerProfileHelper, PROFILE_LABELS} from './power-profile.js';
@@ -232,6 +233,8 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(lock);
         this.connect('destroy', () => {
+            this._inhibitorQuery?.cancel();
+            this._inhibitorQuery = null;
             if (this._timerSource) {
                 GLib.source_remove(this._timerSource);
                 this._timerSource = 0;
@@ -422,7 +425,39 @@ class BorsButton extends PanelMenu.Button {
         this._caffeineStopItem = submenu.menu.addAction('Oprește focul continuu', () => {
             this._stopCaffeine();
         });
+        submenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Cine a lăsat focul aprins?'));
+        const inhibitors = new PopupMenu.PopupMenuSection();
+        submenu.menu.addMenuItem(inhibitors);
+        submenu.menu.connect('open-state-changed', (_menu, open) => {
+            this._inhibitorQuery?.cancel();
+            if (open)
+                this._showAwakeInhibitors(inhibitors);
+        });
         this.refreshCaffeine();
+    }
+
+    async _showAwakeInhibitors(section) {
+        const cancellable = new Gio.Cancellable();
+        this._inhibitorQuery = cancellable;
+        const show = labels => {
+            section.removeAll();
+            for (const label of labels) {
+                const item = new PopupMenu.PopupMenuItem(label, {reactive: false});
+                item.label.set_style('max-width: 22em;');
+                item.label.clutter_text.line_wrap = true;
+                item.label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+                section.addMenuItem(item);
+            }
+        };
+        show(['Se verifică aplicațiile…']);
+        try {
+            const labels = await listAwakeInhibitors(cancellable);
+            if (!cancellable.is_cancelled())
+                show(labels.length ? labels : ['Nicio aplicație nu împiedică repausul sau blocarea automată.']);
+        } catch (_e) {
+            if (!cancellable.is_cancelled())
+                show(['Lista aplicațiilor nu este disponibilă.']);
+        }
     }
 
     _stopCaffeine() {
@@ -1365,6 +1400,12 @@ export default class BorsShellExtension extends Extension {
             logError(e, 'bors-shell: settings schema not available');
             this._settings = null;
         }
+        try {
+            this._notificationMute = new NotificationMute(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: per-app notification mute failed to start');
+            this._notificationMute = null;
+        }
         // Shell animation speed (0.8 / animation-speed); the previous factor is handed back on disable.
         try {
             this._speed = new ShellLook.AnimationSpeed(this._settings);
@@ -1522,7 +1563,7 @@ export default class BorsShellExtension extends Extension {
             this._gaugeVisibleId = 0;
         }
         for (const key of [
-            '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine',
+            '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine', '_notificationMute',
             '_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed',
         ]) {
             try {

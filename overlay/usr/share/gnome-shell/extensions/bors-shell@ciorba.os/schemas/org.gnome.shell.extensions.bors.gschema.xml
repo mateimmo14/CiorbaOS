@@ -105,6 +105,10 @@
       <default>false</default>
       <summary>Silence notifications and hide desktop widgets (Focus mode)</summary>
     </key>
+    <key name="notification-muted-apps" type="a{sx}">
+      <default>{}</default>
+      <summary>Per-application notification mute deadlines in epoch seconds</summary>
+    </key>
     <key name="focus-start-timer" type="b">
       <default>false</default>
       <summary>Automatically start a 25-minute timer when enabling focus mode</summary>
