@@ -37,6 +37,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import * as Gauge from './gauge-logic.js';
 import * as Updates from './update-logic.js';
@@ -65,6 +66,7 @@ import {
     resumeTimer,
 } from './timer-logic.js';
 import {PRESETS, openPreset} from './workspace-presets.js';
+import {addScreenshotSearchKeywords} from './search-logic.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -1353,6 +1355,9 @@ class AutoTheme {
 
 export default class BorsShellExtension extends Extension {
     enable() {
+        const screenshotAction = SystemActions.getDefault()._actions?.get('open-screenshot-ui');
+        this._removeScreenshotSearchKeywords = addScreenshotSearchKeywords(screenshotAction);
+
         // Without the compiled schema (build step missing) the three habit features just stay off.
         try {
             this._settings = this.getSettings();
@@ -1498,6 +1503,8 @@ export default class BorsShellExtension extends Extension {
     }
 
     disable() {
+        this._removeScreenshotSearchKeywords?.();
+        this._removeScreenshotSearchKeywords = null;
         if (this._cheatsheetKeybinding) {
             try {
                 Main.wm.removeKeybinding('bors-cheatsheet');

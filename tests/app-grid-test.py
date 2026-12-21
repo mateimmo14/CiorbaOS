@@ -88,6 +88,27 @@ check("Keywords=language;limbă;" in out, "keywords added when the stock file ha
 out = ra.convert(SAMPLE_HTOP, "Termometrul", "Procese în terminal (htop)", "htop;procese")
 check("Icon=htop\n" in out, "icon untouched when no override is given")
 check("Keywords=system;process;task;htop;procese;" in out, "stock keywords kept, ours appended")
+panel = """[Desktop Entry]
+Name=Sound
+Name[ro]=Sunet
+Exec=gnome-control-center sound
+NoDisplay=true
+Keywords=Audio;
+Keywords[ro]=Volum;Căști;
+Keywords[ro_RO]=Audio;
+Keywords[de]=Lautstärke;
+
+[Desktop Action Test]
+Keywords=Test;
+"""
+out = dict(ra.jobs())["gnome-sound-panel.desktop"](panel)
+check("Name[ro]=Sunet\n" in out and "NoDisplay=true\n" in out, "the panel keeps its name and stays hidden in the grid")
+check("Exec=gnome-control-center sound\n" in out, "the panel opens directly")
+check("Keywords=Audio;căști;" in out, "panel aliases appear in the default index")
+check("Keywords[ro]=Volum;Căști;boxă;" in out, "Romanian locale keeps upstream keywords and gets aliases")
+check("Keywords[ro_RO]=Audio;căști;" in out, "region-specific Romanian keywords also get aliases")
+check("Keywords[de]=Lautstärke;\n" in out and out.endswith("Keywords=Test;\n"), "other languages and desktop actions are untouched")
+check(ra.add_keywords(out, ra.PANEL_KEYWORDS["gnome-sound-panel.desktop"]) == out, "adding aliases twice does not duplicate entries")
 hid = ra.hide(SAMPLE_CALA)
 mg = main_group(hid)
 check(mg.count("NoDisplay=") == 1 and "NoDisplay=true" in mg, "calamares hidden exactly once in the main group")
@@ -105,7 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if f.endswith(".desktop"):
                 shutil.copy(os.path.join(real, f), src)
     for name, text in (("gnome-language-selector.desktop", SAMPLE_LANG), ("htop.desktop", SAMPLE_HTOP),
-                       ("calamares.desktop", SAMPLE_CALA)):
+                       ("calamares.desktop", SAMPLE_CALA), ("gnome-sound-panel.desktop", panel)):
         if not os.path.exists(os.path.join(src, name)):
             open(os.path.join(src, name), "w", encoding="utf-8").write(text)
     ra.SRC, ra.DST = src, dst
@@ -125,8 +146,10 @@ with tempfile.TemporaryDirectory() as tmp:
             check(not errors, f"desktop-file-validate {f}: {errors}")
         print(f"validated {len(first)} renamed launchers from {real}")
     os.remove(os.path.join(src, "calamares.desktop"))   # installer purged after install
+    os.remove(os.path.join(src, "gnome-sound-panel.desktop"))
     ra.main()
     check(not os.path.exists(os.path.join(dst, "calamares.desktop")), "hidden copy removed with its app")
+    check(not os.path.exists(os.path.join(dst, "gnome-sound-panel.desktop")), "search panel copy removed with its app")
 
 # --- names: Romanian, no cedilla, no duplicates ------------------------------------------------
 names = [v[0] for v in ra.RENAMES.values()]

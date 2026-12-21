@@ -54,6 +54,12 @@ ICONS = {
     "nm-connection-editor.desktop":    "ciorba-robinet",      # stock: preferences-system-network
 }
 
+# These stock Settings panels stay out of the grid and open directly from search.
+PANEL_KEYWORDS = {
+    "gnome-bluetooth-panel.desktop": "căști;boxă;asociere;împerechere",
+    "gnome-sound-panel.desktop": "căști;boxă;difuzoare;microfon;ieșire audio;intrare audio",
+}
+
 # launchers hidden from the grid (copy with NoDisplay=true; the app itself keeps working)
 HIDE = {
     # live session only: Calamares' own "Instalează sistemul" next to our "Instalează CiorbaOS",
@@ -65,11 +71,32 @@ GROUP = re.compile(r"^\[(.+)\]\s*$")
 DROP = re.compile(r"^(Name|GenericName)(\[[^\]]*\])?=")
 ICON = re.compile(r"^Icon=")
 NODISPLAY = re.compile(r"^NoDisplay=")
-KEYWORDS = re.compile(r"^Keywords=(.*)$")
+KEYWORDS = re.compile(r"^(Keywords(?:\[ro(?:_RO)?\])?)=(.*)$")
+
+
+def add_keywords(text, extra):
+    """Append aliases to the default and Romanian keyword lists used by GNOME."""
+    lines = text.splitlines()
+    start = lines.index("[Desktop Entry]") + 1
+    has_default = False
+    for i in range(start, len(lines)):
+        if GROUP.match(lines[i]):
+            break
+        match = KEYWORDS.match(lines[i])
+        if match:
+            key, existing = match.groups()
+            has_default |= key == "Keywords"
+            keywords = {}
+            for keyword in filter(None, (existing + ";" + extra).split(";")):
+                keywords.setdefault(keyword.casefold(), keyword)
+            lines[i] = f"{key}=" + ";".join(keywords.values()) + ";"
+    if not has_default:
+        lines.insert(start, f"Keywords={extra};")
+    return "\n".join(lines) + "\n"
 
 
 def convert(text, name, generic, extra, icon=None):
-    out, group, seen_kw = [], None, False
+    out, group = [], None
     for line in text.splitlines():
         m = GROUP.match(line)
         if m:
@@ -89,20 +116,14 @@ def convert(text, name, generic, extra, icon=None):
             if icon and ICON.match(line):
                 out.append(f"Icon={icon}")
                 continue
-            k = KEYWORDS.match(line)
-            if k:
-                seen_kw = True
-                existing = k.group(1).rstrip(";")
-                out.append("Keywords=" + (existing + ";" if existing else "") + extra + ";")
-                continue
         out.append(line)
-    if not seen_kw:
-        # add Keywords inside the main group (right after the header block we created)
-        for i, l in enumerate(out):
-            if l.startswith("GenericName="):
-                out.insert(i + 1, f"Keywords={extra};")
-                break
-    return "\n".join(out) + "\n"
+    return add_keywords("\n".join(out), extra)
+
+
+def add_panel_keywords(text, extra):
+    # Use the same ownership marker as renamed launchers so uninstalls clean up the copy.
+    text = add_keywords(text, extra)
+    return re.sub(r"(?m)^Name=(.*)$", r"Name=\1\nX-Ciorba-Original-Name=\1", text, count=1)
 
 
 def hide(text):
@@ -129,6 +150,8 @@ def jobs():
     """(desktop file, function that turns the stock text into ours)"""
     for fname, (name, generic, extra) in RENAMES.items():
         yield fname, (lambda t, n=name, g=generic, e=extra, i=ICONS.get(fname): convert(t, n, g, e, i))
+    for fname, extra in PANEL_KEYWORDS.items():
+        yield fname, (lambda t, e=extra: add_panel_keywords(t, e))
     for fname in sorted(HIDE):
         yield fname, hide
 

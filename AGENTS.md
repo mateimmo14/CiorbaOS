@@ -37,6 +37,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**2026-12-21 (feature branch `feature/romanian-gnome-search`).** GNOME overview and Super+K use
+native Romanian search keywords for app names and Settings panels. Bors adds accented and
+unaccented screenshot and recording keywords to Shell's built-in action. The Pages homepage
+no longer has the Tarhon news section, and the homepage and guide no longer link to the browser demo.
+Node tests, launcher and translation fixtures, GLib lookup in `ro_RO.UTF-8`, and Pages fragment
+checks passed. Verify the results and activation from a running Bors GNOME 46 session.
+
 **v1.0 „Burtă” (2026-12-20, initial deploy `d3b7e4a`).** Both initial ISO builds failed because
 `ciorba-desktop` and `ciorba-tools` both owned `os.ciorba.Converter.ini`. The desktop package now owns the
 GNOME search-provider registration and tools retains its D-Bus service and implementation. The APT smoke
