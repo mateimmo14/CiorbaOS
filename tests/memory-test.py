@@ -46,14 +46,15 @@ heavy = """firefox firefox-bin Isolated_Web_Co Web_Content chrome chromium-brows
     epiphany-browser WebKitWebProcess soffice.bin steamwebhelper code blender""".split()
 protected = """gnome-shell gnome-session-binary gnome-session-ctl Xwayland Xorg gdm3 gdm-session-worker
     gdm-wayland-session systemd systemd-journald systemd-logind dbus-daemon sshd calamares apt apt-get
-    dpkg dpkg-deb unsquashfs rsync xfce4-session xfwm4 sddm sddm-helper lightdm""".split()
+    dpkg dpkg-deb unsquashfs rsync xfce4-session xfwm4 sddm sddm-helper lightdm xfce4-panel xfsettingsd
+    xfdesktop polkit-gnome-authentication-agent-1""".split()
 for name in heavy:
     comm = name.replace("_", " ")[:15]
     assert prefer.search(comm) and not avoid.search(comm), comm
 for name in protected:
     comm = name[:15]
     assert avoid.search(comm) and not prefer.search(comm), comm
-for comm in ("nautilus", "kitty", "bash", "python3", "aptd", "codium-helper", "xfce4-panel"):
+for comm in ("nautilus", "kitty", "bash", "python3", "aptd", "codium-helper", "xfce4-terminal"):
     assert not avoid.search(comm) and not prefer.search(comm), comm
 
 # Every file reaches upgraded systems, and the packages reach both the ISO and upgrades.

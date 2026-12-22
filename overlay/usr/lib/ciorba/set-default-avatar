@@ -15,7 +15,12 @@ awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ {print $1}' "$ROOT
   cp "$FACE" "$ROOT/var/lib/AccountsService/icons/$u"
   chmod 644 "$ROOT/var/lib/AccountsService/icons/$u"
   if [ -f "$cfg" ]; then
-    printf 'Icon=/var/lib/AccountsService/icons/%s\n' "$u" >> "$cfg"
+    # The key belongs to [User]; other groups (input sources) may follow it.
+    awk -v icon="Icon=/var/lib/AccountsService/icons/$u" '
+      { print }
+      $0 == "[User]" && !done { print icon; done = 1 }
+      END { if (!done) { print "[User]"; print icon } }' "$cfg" > "$cfg.ciorba-new" &&
+      mv "$cfg.ciorba-new" "$cfg"
   else
     printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$u" > "$cfg"
   fi

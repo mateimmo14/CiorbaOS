@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Choose the login manager (gdm3 > sddm > lightdm) and, on request, the session and autologin.
+
+Runs as root inside the Calamares target chroot, where systemd is not running: files, symlinks
+and debconf-set-selections only. Safe to run again. CIORBA_ROOT prefixes every path (tests).
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.environ.get("CIORBA_ROOT", "")
+# name, daemon, in priority order. lightdm.service and sddm.service refuse to start unless
+# /etc/X11/default-display-manager names exactly their daemon.
+MANAGERS = (("gdm3", "/usr/sbin/gdm3"), ("sddm", "/usr/bin/sddm"), ("lightdm", "/usr/sbin/lightdm"))
+SESSIONS = ("bors", "polonic")
+DEFAULT_FILE = "/etc/X11/default-display-manager"
+LINK = "/etc/systemd/system/display-manager.service"
+USERS = "/var/lib/AccountsService/users"
+
+
+class Failure(Exception):
+    pass
+
+
+def path(name):
+    return ROOT + name
+
+
+def read(name):
+    try:
+        with open(path(name), encoding="utf-8", errors="surrogateescape") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return None
+
+
+def write(name, text, mode=0o644):
+    """Replace the file atomically, keeping the mode it already had."""
+    target = path(name)
+    if read(name) == text:
+        return
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    try:
+        mode = os.stat(target).st_mode & 0o7777
+    except FileNotFoundError:
+        pass
+    temp = target + ".ciorba-new"
+    with open(temp, "w", encoding="utf-8", errors="surrogateescape") as handle:
+        handle.write(text)
+    os.chmod(temp, mode)
+    os.replace(temp, target)
+
+
+def set_keys(text, group, keys, drop=()):
+    """Set keys in one group of an ini/keyfile, leaving every other line as it was."""
+    lines = text.splitlines()
+    header = "[%s]" % group
+    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
+    if start is None:
+        lines += ([""] if lines and lines[-1].strip() else []) + [header]
+        start = len(lines) - 1
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+    names = set(keys) | set(drop)
+    body = [line for line in lines[start + 1:end]
+            if "=" not in line or line.split("=", 1)[0].strip() not in names]
+    body = ["%s=%s" % item for item in keys.items()] + body
+    return "\n".join(lines[:start + 1] + body + lines[end:]) + "\n"
+
+
+def installed():
+    return [(name, daemon) for name, daemon in MANAGERS
+            if os.path.isfile(path(daemon))
+            and any(os.path.isfile(path("%s/systemd/system/%s.service" % (lib, name)))
+                    for lib in ("/usr/lib", "/lib"))]
+
+
+def select(found):
+    """Returns (chosen manager, warnings)."""
+    name, daemon = found[0]
+    unit = "/lib/systemd/system/%s.service" % name  # the same target the postinst scripts use
+    link = path(LINK)
+    current = os.readlink(link) if os.path.islink(link) else None
+    if current == "/dev/null":
+        raise Failure("display-manager.service is masked; login manager left unchanged")
+    if current is None and os.path.exists(link):
+        raise Failure("%s is not a symlink; login manager left unchanged" % LINK)
+    before = read(DEFAULT_FILE)
+    link_ok = current in (unit, "/usr" + unit)
+    if len(found) == 1 and link_ok and before == daemon + "\n":
+        return name, []
+
+    warnings = []
+    try:
+        subprocess.run([path("/usr/bin/debconf-set-selections")], check=True, text=True,
+                       input="%s shared/default-x-display-manager select %s\n" % (name, name))
+    except (OSError, subprocess.CalledProcessError) as error:
+        warnings.append("debconf preseed failed: %s" % error)
+
+    write(DEFAULT_FILE, daemon + "\n")
+    if not link_ok:
+        try:
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            temp = link + ".ciorba-new"
+            if os.path.lexists(temp):
+                os.unlink(temp)
+            os.symlink(unit, temp)
+            os.replace(temp, link)
+        except OSError:
+            # The old link still stands, so the file has to keep naming the old manager.
+            if before is not None:
+                write(DEFAULT_FILE, before)
+            raise
+    return name, warnings
+
+
+def humans():
+    users = []
+    for line in (read("/etc/passwd") or "").splitlines():
+        fields = line.split(":")
+        if (len(fields) == 7 and fields[2].isdigit() and 1000 <= int(fields[2]) < 60000
+                and not fields[6].endswith(("nologin", "false"))
+                and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\$?", fields[0])):
+            users.append(fields[0])
+    return users
+
+
+def set_session(session):
+    if not any(os.path.isfile(path("/usr/share/%s/%s.desktop" % (kind, session)))
+               for kind in ("xsessions", "wayland-sessions")):
+        raise Failure("session '%s' is not installed" % session)
+    for user in humans():
+        name = "%s/%s" % (USERS, user)
+        text = read(name)
+        if text is None:
+            text = "[User]\nSystemAccount=false\n"
+        # GDM reads Session=, LightDM reads XSession=, both without ".desktop". A saved
+        # SessionType=wayland would make GDM ignore an Xorg-only session, so drop it.
+        write(name, set_keys(text, "User", {"Session": session, "XSession": session},
+                             drop=("SessionType",)), 0o600)
+
+
+def saved_session(user):
+    match = re.search(r"^(?:XSession|Session)=([A-Za-z0-9_-]+)$", read("%s/%s" % (USERS, user)) or "", re.M)
+    return match.group(1) if match else None
+
+
+def set_autologin(manager, user, session):
+    if manager == "gdm3":
+        name = "/etc/gdm3/custom.conf"
+        write(name, set_keys(read(name) or "", "daemon",
+                             {"AutomaticLoginEnable": "true", "AutomaticLogin": user}))
+    elif manager == "lightdm":
+        write("/etc/lightdm/lightdm.conf.d/70-ciorba-autologin.conf",
+              "[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n" % user)
+    else:  # SDDM does not log in automatically without a session name.
+        session = session or saved_session(user)
+        if not session:
+            raise Failure("SDDM autologin needs --session")
+        write("/etc/sddm.conf.d/70-ciorba-autologin.conf",
+              "[Autologin]\nUser=%s\nSession=%s\n" % (user, session))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--session", choices=SESSIONS, help="default session for existing users")
+    parser.add_argument("--autologin", metavar="USER", help="log this user in automatically")
+    args = parser.parse_args()
+    try:
+        user = args.autologin
+        if user is not None and (not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user) or user not in humans()):
+            raise Failure("invalid or unknown user: %r" % user)
+        found = installed()
+        if not found:
+            raise Failure("no login manager (gdm3, sddm, lightdm) is installed")
+        errors = []
+        manager = found[0][0]
+        steps = [lambda: errors.extend(select(found)[1])]
+        if args.session:
+            steps.append(lambda: set_session(args.session))
+        if user is not None:
+            steps.append(lambda: set_autologin(manager, user, args.session))
+        for step in steps:
+            try:
+                step()
+            except (Failure, OSError) as error:
+                errors.append(str(error))
+    except (Failure, OSError) as error:
+        errors = [str(error)]
+    for error in errors:
+        print("set-display-manager: %s" % error, file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
