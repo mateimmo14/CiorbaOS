@@ -175,7 +175,7 @@ def test_ciorba_info_structure() -> None:
         "Adw.ViewStack",
         '"Despre"',
         '"Control la bucătărie"',
-        "CiorbaOS 1.1.0",
+        "CiorbaOS 2.0.0 „Perișoare”",
         "Ministerul Ciorbei · Direcția Generală de Burtă",
         '"--connect"',
         "Copiază raportul anonimizat",

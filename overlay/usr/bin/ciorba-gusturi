@@ -26,7 +26,7 @@ import ciorba_look as look  # noqa: E402
 import ciorba_profile as profile  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
-VERSION = "1.1.0"
+VERSION = "2.0.0"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 SETTINGS_DESKTOP = "org.gnome.Settings.desktop"
 SETTINGS_FALLBACK = ["gnome-control-center"]
