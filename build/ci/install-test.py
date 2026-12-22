@@ -200,10 +200,11 @@ class Serial:
             self.send("\n")
             time.sleep(3)
             tail = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07", "", self.text[start:]).rstrip()
-            if tail.endswith("login:"):
+            if re.search(r"(login|autentificare \S+):$", tail):   # the second is the Romanian repeat after a mistake
                 start = len(self.text)
                 self.send(user + "\n")
-                if self.wait(r"assword: ?$|[$#] $", start, 20) and "assword" in self.text[start:]:
+                asked = self.wait(r"(Password|Parola): ?$|[$#] $", start, 20)
+                if asked and asked[1]:
                     self.send(password + "\n")
                 time.sleep(4)
             elif tail.endswith("#"):
