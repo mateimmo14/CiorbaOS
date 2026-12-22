@@ -13,15 +13,15 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-**Now (2026-12-22, 19:45 local):** final candidate = `feature/polonic` 2b573c3, builds 51119807345 (amd64) and 51119807136 (arm64):
-every check and boot test is green. Website with the v2 screenshots is live (`main` c99378c).
-Running: all five install scenarios on that build, 51125222797 (two with 5 extra restarts), and an early Polonic one, 51120167502.
-**If they pass, release:** merge `feature/polonic` (now fb14932, includes origin/main) into `main` and push; then merge `main` into
-`deploy` with the release notes as the commit message (first line = release title) and push `deploy`. The owner asked for this.
-The notes are written; the text is at the end of this file. After the release: check the four ISOs, the APT feed, the website
-buttons and the mailing run; replace the website's fallback 1.0.0 text; delete `ci/ui-shots` and `ci/install-test`.
-Known and left for later: the pale notification bell in Polonic's light panel until the next login (upstream bug), the plain grey
-Bors login screen, raw ids on the installer's summary page.
+**Now (2026-12-22, 21:03 local): v2.0.0 IS BEING RELEASED.** All five install scenarios passed on the candidate (51125222797), so
+`main` = fb14932 and `deploy` = 8a45632 were pushed. The two deploy runs (`gh run list --branch deploy`) build, test and publish
+v2.0.0, update the APT feed and start the mailing workflow. If one job fails for an outside reason, re-run only the failed jobs;
+never push `deploy` again for the same content, because that makes a second release.
+After the release: check four ISOs + .sha256 + .manifest, the APT feed (`os.ciorba.me/apt`), the website buttons and the mailing run;
+then replace "not released yet" in README and AGENTS section 1 and the website's fallback 1.0.0 text; delete `ci/ui-shots` and
+`ci/install-test`.
+Left for later: on BIOS the boot background is black for about the first second; pale bell in Polonic's light panel until the next
+login; plain grey Bors login screen; raw ids on the installer's summary page; Bun venit opens top left on Bors.
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
