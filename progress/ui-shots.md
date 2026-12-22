@@ -12,3 +12,5 @@ Owner of ci/ui-shots again. Rewrote control: apps started/closed from the serial
 Bors run 51087431281: 8 of 9 scenes ok with serial-console control; installer failed only because apps ran in English (fixed: whole session environment). Next: final pictures from ISO run 51090105559 (both editions) into shots/final/.
 
 Both editions photographed from ISO run 51090105559. Last fixes (disk-choice click, Polonic light look, screensaver) pushed; 2 Bors + 2 Polonic confirmation runs started. Then copy ui-shots.py, its test and ui-shots.yml into the main tree, pictures into shots/final/.
+
+Finished. Final code passed twice per edition (runs 51108625789, 51108645482 Bors; 51108667365, 51108692985 Polonic; ISO run 51090105559). ui-shots.py, its test and ui-shots.yml copied into the main tree, uncommitted. Untested: arm64, and ui-shots.yml itself (not dispatchable until it is on main).
