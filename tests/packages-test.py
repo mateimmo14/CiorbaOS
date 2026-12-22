@@ -36,7 +36,7 @@ ISO_ONLY = """
     usr/lib/ciorba/set-default-avatar
     usr/lib/systemd/system/apt-daily*.d/* usr/lib/systemd/system/unattended-upgrades.service.d/*
     usr/lib/systemd/system/ciorba-boot-status.service usr/lib/systemd/system/*/20-ciorba-boot-status.conf
-    usr/lib/systemd/system/ciorba-update-check.* usr/lib/systemd/system/mnt-hgfs.mount
+    usr/lib/systemd/system/ciorba-update-check.*
     usr/share/calamares/*
     usr/share/pixmaps/faces/ciorba-bowl.png usr/share/plymouth/themes/ciorba/*""".split()
 
@@ -88,7 +88,8 @@ V1 = {
         etc/apt/apt.conf.d/99ciorba etc/apt/apt.conf.d/80ciorba-snapshot
         etc/grub.d/42_ciorba_snapshots
         usr/lib/systemd/zram-generator.conf.d/50-ciorba.conf usr/lib/sysctl.d/60-ciorba-zram.conf
-        usr/lib/systemd/system/earlyoom.service.d/50-ciorba.conf""",
+        usr/lib/systemd/system/earlyoom.service.d/50-ciorba.conf
+        usr/lib/systemd/system/mnt-hgfs.mount""",
 }
 MOVED = {  # path: (v1 owner, v2 owner)
     "usr/lib/ciorba/rename-apps.py": ("desktop", "release"),

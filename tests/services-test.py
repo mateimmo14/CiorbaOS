@@ -10,6 +10,7 @@ as upstream CUPS ships it. Then it checks the end state:
   - cups.service is not enabled (it does not start at every boot),
   - avahi-daemon.service is enabled (network printer discovery, .local names),
   - earlyoom.service is enabled, and its line ends with `|| true` (the package may be missing).
+It also checks that no mount unit we ship can make a boot ordering cycle.
 Run:  python3 -I tests/services-test.py
 """
 from pathlib import Path
@@ -96,6 +97,17 @@ def main():
         names |= {l.split()[0] for l in lst.read_text(encoding="utf-8").splitlines()
                   if l.strip() and not l.lstrip().startswith("#")}
     check("cups-browsed" not in names, "cups-browsed is in no build/packages*.list (it would pull cups.service at boot)")
+
+    # A mount with default dependencies is Before=local-fs.target. Ordering it after a service (all of
+    # which start after local-fs.target) makes a cycle, and systemd then drops a boot job at random.
+    for unit in sorted((SETUP.parents[2] / "overlay/usr/lib/systemd/system").glob("*.mount")):
+        body = unit.read_text(encoding="utf-8")
+        if re.search(r"^(After|Requires|BindsTo)=.*\.service", body, re.M):
+            check(re.search(r"^DefaultDependencies=no$", body, re.M) is not None,
+                  f"{unit.name} orders after a service, so it has DefaultDependencies=no")
+            check(re.search(r"^Conflicts=umount\.target$", body, re.M) is not None
+                  and re.search(r"^Before=umount\.target$", body, re.M) is not None,
+                  f"{unit.name} is still unmounted at shutdown")
 
     print()
     if failures:

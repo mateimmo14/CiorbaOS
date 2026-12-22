@@ -181,43 +181,51 @@ def bowl(cx, cy, scale=1.0, steam=True, rim="#FFF4DE", body="#FFF4DE", shade="#E
     return "\n".join(g)
 
 
-# ------------------------------------------------------------ wallpapers --
-def wallpaper(kind, W=3840, H=2160):
+# ------------------------------------------------------ installer slides --
+# 3:2 like the slide area of Calamares' slideshow; its caption bar covers the lowest fifth.
+SLIDE_W, SLIDE_H = 1500, 1000
+
+
+def place(svg, x, y, size):
+    """Nest one of the 512 px app tiles (appicons.py) in a bigger drawing."""
+    return svg.replace('width="512" height="512"', f'x="{x}" y="{y}" width="{size}" height="{size}"', 1)
+
+
+def slide(kind):
+    """One picture per caption: "seara" the desktop (a bowl of ciorba), "smantana" Ciorba Store (the store
+    among apps), "bors" almost done (the pot is still on the flame). Everything sits above the caption bar."""
+    W, H = SLIDE_W, SLIDE_H
     if kind == "seara":      # dark, dusk-red
         stops = [(0, "#1A0C09"), (0.55, "#3C1A12"), (1, "#6B2A1A")]
         glow = TOMATO
         band_fg, band_bg, band_ac = TOMATO, "#2B1810", LEMON
-        ground = "#25120C"
     elif kind == "smantana":  # light, creamy
         stops = [(0, "#FFF9EC"), (0.6, "#FBE8C4"), (1, "#F2CE98")]
         glow = "#FFD08A"
         band_fg, band_bg, band_ac = PAPRIKA, SMANTANA, PARSLEY
-        ground = "#EBC48A"
     else:                     # "bors": green/lemon, herby
         stops = [(0, "#10230F"), (0.55, "#27501E"), (1, "#4B7F2B")]
         glow = LEMON
         band_fg, band_bg, band_ac = LEMON, "#16300F", TOMATO
-        ground = "#12290D"
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">']
     svg.append('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
                + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + '</linearGradient>'
-               f'<radialGradient id="glow" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/>'
+               f'<radialGradient id="glow" cx="0.5" cy="0.45" r="0.55"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/>'
                f'<stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient></defs>')
     svg.append(f'<rect width="{W}" height="{H}" fill="url(#bg)"/>')
     svg.append(f'<rect width="{W}" height="{H}" fill="url(#glow)"/>')
-    # big soft sun-like circles for depth
-    for (x, y, r, o) in [(520, 520, 380, .06), (3300, 420, 260, .07), (3000, 1500, 520, .05), (700, 1500, 420, .05)]:
-        svg.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" opacity="{o}"/>')
-    # table
-    svg.append(f'<rect x="0" y="1820" width="{W}" height="{H-1820}" fill="{ground}" opacity="0.85"/>')
-    # folk bands top and bottom
-    svg.append(folk_band(0, 0, W, 90, band_fg, band_bg, band_ac))
-    svg.append(folk_band(0, H - 135, W, 90, band_fg, band_bg, band_ac))
-    light = kind == "smantana"
-    svg.append(bowl(W / 2, 1180, 1.25, uid="w",
-                    rim="#FFFFFF" if light else SMANTANA,
-                    body=SMANTANA if light else "#FBEBCB",
-                    shade="#E9D3A8" if light else "#D9BE8E"))
+    svg.append(folk_band(0, 0, W, 60, band_fg, band_bg, band_ac))
+    if kind == "seara":
+        svg.append(bowl(W / 2, 450, 0.55, uid="w", body="#FBEBCB", shade="#D9BE8E"))
+    elif kind == "smantana":
+        svg.append(place(badge_icon("store"), 560, 260, 380))
+        apps = ("org.gnome.Nautilus", "org.gnome.Epiphany", "org.gnome.Totem",
+                "org.gnome.Calculator", "org.gnome.eog", "org.gnome.TextEditor")
+        spots = ((150, 180), (320, 380), (150, 570), (1150, 180), (980, 380), (1150, 570))
+        for name, (x, y) in zip(apps, spots):
+            svg.append(place(appicons.APP_ICONS[name](), x, y, 200))
+    else:
+        svg.append(place(appicons.startup(), 450, 160, 600))
     svg.append('</svg>')
     return "\n".join(svg)
 
@@ -452,8 +460,8 @@ def main(out):
     render(wel, os.path.join(cal, "welcome.png"))
     for n, (kind, cap) in enumerate((("seara", "slide1"), ("smantana", "slide2"), ("bors", "slide3")), 1):
         sl = os.path.join(tmp, f"{cap}.svg")
-        write(sl, wallpaper(kind, 1280, 720))
-        render(sl, os.path.join(cal, f"{cap}.png"), w=1280, h=720)
+        write(sl, slide(kind))
+        render(sl, os.path.join(cal, f"{cap}.png"), w=SLIDE_W, h=SLIDE_H)
 
     shutil.rmtree(tmp)
     print("artwork rendered into", out)

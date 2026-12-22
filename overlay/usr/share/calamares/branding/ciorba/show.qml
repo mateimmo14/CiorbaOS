@@ -21,6 +21,9 @@ Presentation {
         return "<b>" + title + "</b><br/>" + text
     }
 
+    // the slideshow widget is white behind the slides, which only cover its middle
+    Rectangle { anchors.fill: parent; color: "#FFF4DE" }
+
     Slide {
         Image { anchors.fill: parent; source: "slide1.png"; fillMode: Image.PreserveAspectCrop }
         Rectangle {

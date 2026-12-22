@@ -73,7 +73,8 @@ FILES = {
         etc/apt/apt.conf.d/99ciorba etc/apt/apt.conf.d/80ciorba-snapshot
         etc/grub.d/42_ciorba_snapshots
         usr/lib/systemd/zram-generator.conf.d/50-ciorba.conf usr/lib/sysctl.d/60-ciorba-zram.conf
-        usr/lib/systemd/system/earlyoom.service.d/50-ciorba.conf""",
+        usr/lib/systemd/system/earlyoom.service.d/50-ciorba.conf
+        usr/lib/systemd/system/mnt-hgfs.mount""",
 }
 ART = {
     "desktop": "gnome-shell",

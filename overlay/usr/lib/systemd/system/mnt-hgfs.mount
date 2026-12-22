@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
 [Unit]
 Description=VMware shared folders (/mnt/hgfs)
 # Only inside VMware, only when the FUSE client from open-vm-tools exists. Outside VMware this unit
@@ -7,6 +8,13 @@ ConditionVirtualization=vmware
 ConditionPathExists=/usr/bin/vmhgfs-fuse
 ConditionPathExists=/dev/fuse
 After=open-vm-tools.service
+# A mount is normally Before=local-fs.target. open-vm-tools starts after systemd-tmpfiles-setup, which
+# starts after local-fs.target, so that default made an ordering cycle (on every machine: ordering ignores
+# the conditions above). systemd broke it by dropping one job; when it dropped tmpfiles, /run/systemd/seats
+# was missing and accounts-daemon failed.
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
 
 [Mount]
 What=.host:/
