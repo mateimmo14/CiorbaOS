@@ -1,7 +1,5 @@
 # polonic-17-website
-status: finished, reviewed; „Condimente” restored in docs.html; waiting for real v2 screenshots from the main session
-done: site edits in a worktree on local branch site/v2 (from origin/main), not committed or pushed; headless Chrome checks with today and made-up v2 release answers
-half-done: none
-next: review, commit, publish to main BEFORE the v2 release; add real screenshots (img/bors-desktop.webp, img/polonic-desktop.webp) per HTML comments
-files: .github/pages/{index.html,docs.html,site.webmanifest,sitemap.xml,img/wallpaper-perisoare-*.webp}
-untested: live site, real v2 release, join/checksum commands on Windows, login session menu wording on a booted system
+status: PUBLISHED at the owner's request on 2026-12-22 (main 4e57eaf, Pages deploy succeeded, checked on https://os.ciorba.me)
+done: home page (editions, what is new in 2.0, separate Bors and Polonic downloads), docs page, new wallpapers; the site says 2.0.0 is not published yet
+next: add real screenshots (img/bors-desktop.webp, img/polonic-desktop.webp) where the HTML comments say; merge main into the feature branch before the release
+untested: download buttons with a real v2 release, join/checksum commands on Windows, session menu wording on a booted system
