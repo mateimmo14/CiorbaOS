@@ -14,5 +14,8 @@ Follow-ups DONE (run 51088167900): keyboard "ro" moved to build/chroot/setup.sh 
 gsd-keyboard copies /etc/default/keyboard at the first login when the user has none; Bors live shows [('xkb','ro')]);
 every CiorbaOS GTK app sets its window icon; AGENTS.md path; dark Bun venit also confirmed on Bors + Polonic via GDM.
 
-IN PROGRESS: light look keeps the dark wallpaper on Polonic. Code reads right, cause not found yet; probing the ISO of run
-51090105559 on throwaway branch ci/polonic-light (prints xfconf before/after each switch). Delete that branch afterwards.
+Light look kept the dark wallpaper: FIXED, uncommitted in feature/polonic. Cause (ISO of run 51090105559, probe run
+51107811177): gsettings org.gnome.desktop.background gave GNOME's adwaita-l/-d.jpg, files that are not on the ISO, because
+90_ciorba (with our pair) belongs to the Bors package. Fix: a [org.gnome.desktop.background:XFCE] section in
+91_ciorba-polonic.gschema.override + a test. Proof on the same ISO with the file replaced, run 51109563160: light and dark
+again work by look-sync and by apply_look, and a picture set by hand stays. Throwaway branch deleted.
