@@ -49,7 +49,7 @@ ORIGINAL_BORS_SET = frozenset({
     'power-profiles-daemon', 'printer-driver-brlaser', 'printer-driver-cups-pdf',
     'printer-driver-gutenprint', 'python3', 'python3-apt', 'python3-gi', 'python3-nautilus',
     'qemu-guest-agent', 'qml-module-qtquick-controls2', 'qml-module-qtquick-layouts',
-    'qml-module-qtquick2', 'qt5-style-plugins', 'rfkill', 'rsync', 'sane-airscan',
+    'qml-module-qtquick2', 'qml-module-qtquick-window2', 'qt5-style-plugins', 'rfkill', 'rsync', 'sane-airscan',
     'software-properties-gtk', 'spice-vdagent', 'squashfs-tools', 'sshfs', 'sudo',
     'system-config-printer-common', 'system-config-printer-udev', 'systemd-resolved',
     'systemd-sysv', 'systemd-timesyncd', 'systemd-zram-generator', 'tesseract-ocr',

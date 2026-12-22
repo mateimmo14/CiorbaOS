@@ -176,6 +176,7 @@ calamares
 qml-module-qtquick2
 qml-module-qtquick-controls2
 qml-module-qtquick-layouts
+qml-module-qtquick-window2
 libxcb-cursor0
 qt5-style-plugins
 

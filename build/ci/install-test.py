@@ -14,8 +14,8 @@ Finally somebody logs in (automatically, or by typing the password at the login 
 
 DIR gets a PNG of every page and login step, the serial logs, Calamares' session.log and report.txt.
 Left out: a disk that already has another system, manual partitioning, encryption, Wi-Fi, real hardware.
---patch-live copies the installer files listed in LIVE_FILES from this checkout over those of the ISO, to test a fix
-in them without a new ISO. Standard library only.
+--patch-live copies the installer files of this checkout (LIVE_FILES, the .ts files, the QML modules of packages.list)
+over those of the ISO, to test a fix in them without a new ISO. It needs lrelease. Standard library only.
 """
 import argparse
 import base64
@@ -36,8 +36,10 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OVERLAY = os.path.join(HERE, "..", "..", "overlay")
+BUILD = os.path.join(HERE, "..")
 LIVE_FILES = ["etc/calamares/modules/welcome.conf", "etc/calamares/modules/users.conf",
-              "usr/lib/ciorba/calamares-modules/ciorbaapps/main.py"]
+              "usr/lib/ciorba/calamares-modules/ciorbaapps/main.py", "usr/bin/ciorba-installer",
+              "usr/share/ciorba/translations/ro/calamares-python.json"]
 
 
 def _load_boot_test():
@@ -337,23 +339,26 @@ class Guest:
 
 
 def boot_live(g):
-    """Choose the entry with the serial console and wait for the live desktop."""
+    """Start the first entry of the boot menu, like everybody, and wait for the live desktop."""
     chosen, end = False, time.time() + 600
     while time.time() < end:
         if not chosen and bt.grub_menu_visible(*g.frame()):
-            for key in ("down", "down", "ret"):
-                g.key(key, 0.4)
+            g.key("ret")
             chosen = True
-        fatal = bt.serial_fatal(g.serial.text)
-        if fatal:
-            raise RuntimeError(fatal)
-        if bt.SUCCESS.search(g.serial.text):
             time.sleep(60)
-            g.park()
-            g.shot("00-live-desktop", g.settle(240, quiet=5))
-            return
+        if chosen:
+            # This works once the desktop is there; the console answers a moment later.
+            g.key("alt-f2", 2.5)
+            g.type("sudo systemctl start serial-getty@ttyS0")
+            g.key("ret", 5)
+            if "login:" in g.serial.text:
+                g.park()
+                g.shot("00-live-desktop", g.settle(120, quiet=5))
+                return
+            g.key("esc")
+            time.sleep(15)
         time.sleep(1)
-    raise RuntimeError("the live system did not reach its login manager" if chosen else "no GRUB menu")
+    raise RuntimeError("the live desktop did not start" if chosen else "no GRUB menu")
 
 
 def patch_live(serial):
@@ -361,8 +366,21 @@ def patch_live(serial):
     with tarfile.open(fileobj=data, mode="w:gz") as tar:
         for name in LIVE_FILES:
             tar.add(os.path.join(OVERLAY, name), name)
+        for name in ("calamares", "kb"):
+            with tempfile.NamedTemporaryFile(suffix=".qm") as qm:
+                subprocess.run(["/usr/lib/qt5/bin/lrelease", "-silent", f"{BUILD}/installer/{name}_ro.ts", "-qm", qm.name],
+                               check=True)
+                os.chmod(qm.name, 0o644)
+                tar.add(qm.name, f"usr/share/calamares/lang/{name}_ro.qm")
     serial.put(data.getvalue(), "/tmp/live.tgz")
-    code, text = serial.run("tar -xzf /tmp/live.tgz -C / --no-same-owner && rm /tmp/live.tgz")
+    with open(f"{BUILD}/packages.list", encoding="utf-8") as f:
+        qml = " ".join(re.findall(r"^qml-module-\S+", f.read(), re.M))
+    with open(f"{BUILD}/chroot/setup.sh", encoding="utf-8") as f:
+        casper = re.search(r"^sed .* /sbin/casper-stop$", f.read(), re.M)[0]
+    # apt also runs rebrand.sh, which merges the translations
+    code, text = serial.run("tar -xzf /tmp/live.tgz -C / --no-same-owner && rm /tmp/live.tgz && " + casper +
+                            f" && apt-get -q update >/tmp/apt.log 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get -q -y "
+                            f"install --no-install-recommends {qml} >>/tmp/apt.log 2>&1 || (tail -5 /tmp/apt.log; false)", 400)
     if code:
         raise RuntimeError("could not patch the live system: " + text)
 
@@ -459,7 +477,12 @@ def install(g, scenario, patch):
         time.sleep(5)
     time.sleep(15)
     print(f"    installation took {time.time() - started:.0f}s; last job: {state}")
-    frame = g.shot("12-finished", g.settle(30))
+    seen = g.shot("12-finished-untouched", g.settle(30))
+    g.move(WIDTH // 2, 4)
+    g.park()
+    frame = g.settle(30)
+    if changed(seen, frame) > 0.05:   # a screensaver had covered the installer
+        g.shot("12-finished", frame)
     for name, command in (("calamares-session.log", f"base64 {log}"),
                           ("disk-after-install.txt", "(lsblk -f; free -m; df -h / /cdrom) | base64")):
         with open(os.path.join(g.out, name), "wb") as f:
@@ -469,6 +492,11 @@ def install(g, scenario, patch):
     # "Repornește acum" is ticked: the last button restarts, and QEMU leaves instead (-no-reboot).
     left, _, bottom = page(frame)
     g.click(left + 775, bottom - 24)
+    try:
+        time.sleep(20)
+        g.shot("13-restart")
+    except RuntimeError:
+        pass
     for _ in range(40):
         try:
             g.proc.wait(5)
@@ -476,7 +504,7 @@ def install(g, scenario, patch):
         except subprocess.TimeoutExpired:
             g.key("ret")   # casper: "remove the installation medium, then press ENTER"
     else:
-        g.shot("13-no-restart")
+        g.shot("14-no-restart")
         raise RuntimeError("the computer did not restart from the last page")
 
 

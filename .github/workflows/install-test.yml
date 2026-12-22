@@ -50,7 +50,8 @@ jobs:
       - name: Install QEMU and firmware
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf curl ca-certificates
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf \
+            qttools5-dev-tools imagemagick curl ca-certificates
 
       - name: Allow KVM for this user
         run: |
@@ -90,6 +91,10 @@ jobs:
         if: always()
         run: |
           { echo "### $SCENARIO"; echo '```'; cat out/report.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Shrink the screenshots
+        if: always()
+        run: mogrify -format jpg -quality 88 out/*.png && rm out/*.png
 
       - uses: actions/upload-artifact@v4
         if: always()

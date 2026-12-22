@@ -125,6 +125,8 @@ export HOST="$LIVE_HOST"
 export BUILD_SYSTEM="Ubuntu"
 export FLAVOUR="CiorbaOS"
 EOF
+# The last thing people see after installing: casper asks in English to take out the USB stick.
+sed -i -e 's/^\( *MSG=\).*/\1"Scoate stickul sau discul de instalare, apoi apasă ENTER."/' -e 's/^\( *MSG_FALLBACK=\).*/\1"Scoate stickul sau discul de instalare, apoi repornește."/' /sbin/casper-stop
 
 # ---------------------------------------------------------------- services --
 say "systemd units"

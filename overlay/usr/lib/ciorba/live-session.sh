@@ -18,6 +18,9 @@ if [ "$polonic" = 1 ]; then
     xfconf-query -c thunar-volman -p "$prop" -n -t bool -s false || true
   done
   xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false || true
+  # The screen stays on: nothing may cover the installer.
+  xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false || true
+  xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-enabled -n -t bool -s false || true
   xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s false || true
 else
   gsettings set org.gnome.desktop.media-handling automount false || true

@@ -28,4 +28,10 @@ if findmnt -rn -o TARGET | grep -Eq '^/(run/)?media/' && command -v zenity >/dev
         exit 0
     }
 fi
-exec sudo -E env QT_QPA_PLATFORM=xcb PATH=/usr/lib/ciorba/calamares-modules/bin:/usr/sbin:/usr/bin:/sbin:/bin calamares "$@"
+# Until Calamares closes, no screensaver may cover it and no laptop may go to sleep.
+if command -v gnome-session-inhibit >/dev/null 2>&1; then
+    gnome-session-inhibit --inhibit idle:suspend --reason "Se instalează CiorbaOS" --inhibit-only >/dev/null 2>&1 &
+    trap "kill $! 2>/dev/null" EXIT
+fi   # Polonic: live-session.sh
+sudo -E env QT_QPA_PLATFORM=xcb PATH=/usr/lib/ciorba/calamares-modules/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    systemd-inhibit --what=idle:sleep:handle-lid-switch --who=CiorbaOS --why="Se instalează CiorbaOS" calamares "$@"
