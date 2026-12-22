@@ -37,12 +37,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**2026-12-22 — v2 „Perișoare” plan (IN PROGRESS on branch `feature/v2`; nothing verified on a booted system; nothing released).**
-- Owner decisions (details in §6): v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). There is no 1.2 release. v2 ships two editions as separate ISOs, each for amd64 and arm64: the GNOME edition with Bors Desktop, and a light edition for old, weak PCs with **Polonic Desktop** (XFCE-based; the word XFCE never appears in the UI). KDE is a later candidate, not part of v2. v2 also brings performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit) and an installer option to add extra desktops, which needs internet and must never fail the install. Each major version gets its own dark and light default wallpaper (§3). No deploy until the owner asks.
-- Working method: the main session plans, delegates and reviews; subagents write the code (Haiku 5.5 for most tasks, Sonnet 5.6 for moderate ones, Opus 5.6 for heavy ones); parallel agents get files that do not overlap.
-- Done: this AGENTS.md update only. The working tree already had uncommitted changes from earlier agents (at the start of this session: `build/chroot/setup.sh`, Gusturi and Bun venit, the Bors extension files, `ciorba_lowend.py`, `poll-timer.js`, `tests/lowend-test.py`, `tests/services-test.py`). They are NOT reviewed or tested yet.
-- Not started or not verified: Polonic Desktop packages and ISO (both arches), the installer desktop option, the zram/earlyoom/boot-service changes on a booted system, the 2.0.0 version bump in `build/config.env` (still 1.1.0 in the log), and the v2 wallpapers (the owner makes them; none are in `assets/` yet).
-- Verified: nothing for v2 on a booted system. Untested until CI runs.
+**2026-12-22 — v2 „Perișoare” (IN PROGRESS on branch `feature/polonic`; Polonic has never been built or booted; nothing released).**
+- Owner decisions (details in §6): v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). No 1.2 release. Two editions, each with its own ISO for amd64 and arm64: **Bors Desktop** (GNOME, `ciorbaos-2.0.0-<arch>.iso`, 4 GB of memory or more) and **Polonic Desktop** (XFCE-based, light, for old PCs, `ciorbaos-polonic-2.0.0-<arch>.iso`; the word XFCE never appears in the UI; no memory minimum until measured). No 32-bit. The installer can add the other desktop (needs internet, never fails the install). KDE is a later candidate. v2 also carries performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit). Each major version gets its own dark and light wallpaper (§3).
+- Owner's order (2026-12-22): real UI screenshots, then the website, then deploy. The owner asked for the v2 deploy on 2026-12-22; it waits for green builds and boot tests of both editions. Nothing is deployed.
+- Committed on `feature/polonic` (HEAD `c9c7f69`; `origin/feature/polonic` points there too): the package split (`packages-<desktop>.list`, the file-owner table in `build/updates/packages.py`), the Polonic session files, `ciorba_session.py`, Polonic support in Gusturi, Bun venit and the Store, names and translations, the installer's desktop page and job, the per-edition image build, and the workflows with `checks.yml` (both editions built, boot-tested and released). The v2 wallpapers are committed (`assets/wallpaper-perisoare-{dark,light}.webp`).
+- Not on `feature/polonic`: the UI screenshot tool (branch `ci/ui-shots`), the website (branch `site/v2`, own worktree, waiting for the real screenshots), and the docs (README, AGENTS, tests/README, docs/CUSTOMIZING), which were uncommitted when this was written.
+- Verified: local tests only (the `tests/` list in `tests/README.md`), nothing on a booted system. Untested until CI runs: the apt and dpkg steps in the chroot, the Polonic theme build, LightDM and its automatic login, the Polonic session and both boots, the installer's desktop option, installs from both editions, and an upgrade of a 1.1 install. The zram, earlyoom and boot-service changes are untested on a booted system. The 2.0.0 version is in `build/config.env`.
+- Next, in the owner's order: (1) real UI screenshots from CI for `feature/polonic` (`ci/ui-shots`); (2) the website on `main`, with those screenshots; (3) merge to `main`, keeping `.github/pages/` and `static.yml`; (4) `deploy` only when the owner asks and every CI build and boot test of both editions is green.
 
 **2026-12-22 (feature branch `feature/v1.1-bucatarie`, merged to `main`, v1.1.0).**
 Owner picked four features. None has run in a live GNOME 46 session yet.
@@ -291,9 +292,9 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
 | Installer | **Instalează CiorbaOS** (`ciorba-installer`) | | Logs | Caiet de Bucătărie |
 | Files | Cămara | | Calculator | Abac |
-| Terminal | **Oala** (kitty, the only terminal; shows images) | | Doc viewer | Rețetar |
+| Terminal | **Oala** (kitty on Bors, xfce4-terminal on Polonic; shows images) | | Doc viewer | Rețetar |
 | Text editor | Lingura | | Image viewer | Vitrina |
-| Settings (GNOME) | Setări de sistem | | Web browser | Gustă (Epiphany) |
+| Settings (GNOME on Bors, XFCE settings on Polonic) | **Condimente** (generic name „Setări de sistem”) | | Web browser | Gustă (Epiphany) |
 | System monitor | Cuptor | | Quick settings (our own) | **Gusturi** (`os.ciorba.Gusturi`, `ciorba-gusturi`) |
 | Help (yelp) | Bunica | | Shell extensions | Ingrediente |
 | Software & Updates | Piața | | Language Support | Limba (icon `ciorba-limba`) |
@@ -302,6 +303,12 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | Grid folder: system tools | Sertarul cu unelte | | Grid folder: settings-type tools | Raftul cu condimente |
 
 New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing system files.
+
+Polonic Desktop names (`POLONIC` in `rename-apps.py`; they show only when Polonic is installed, and the Bors names above keep
+their own launchers): Cămara (thunar), Oala (xfce4-terminal), Lingura (mousepad), Vitrina (ristretto), Cuptor (xfce4-taskmanager),
+Abac (galculator), Televizorul (mpv), Condimente (xfce-settings-manager), Poză la oală (screenshooter), Tava (clipman),
+Volum (pavucontrol), Bluetooth (blueman-manager), Protector de ecran (screensaver preferences). Settings are Condimente on both
+desktops, with the generic name „Setări de sistem”.
 
 **Language (user decision, 2026-12-18): everything a normal user sees is Romanian**: our own apps, installer slideshow, GRUB entries, polkit prompts, desktop-file texts, panel menu, notifications, store catalog descriptions of apt apps. Strings are written in Romanian directly (no gettext yet). Exceptions, on purpose: terminal output/logs/helper command echo (`ciorbafetch`, `store-helper` `$` lines), **Flathub app descriptions in the catalog stay English**, brand names (CiorbaOS, Ciorba Store, Bors Desktop), and repo docs (README/AGENTS are English). The system locale is `ro_RO.UTF-8` (build/chroot/setup.sh + `locale=` on every GRUB live entry), so stock GNOME apps follow via `language-pack-gnome-ro`. Use correct diacritics (comma-below ș ț, never cedilla ş ţ) and Romanian plural rules (see `update_count_title` in `ciorba-store`).
 
@@ -384,7 +391,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 - `ciorbafetch-source.png` (full photo) → `overlay/usr/share/ciorba/ciorbafetch.png` (600×600 centre crop, 256-colour PNG, ~160 KiB because `ciorbafetch` sends the whole file to the terminal).
 - `avatar.png`: the smiling-bowl default profile picture (supplied as a disc on a white 2000x2000 square; cut out with the same circular mask as the logo by `prepare_assets.py --avatar`). Copied to `overlay/etc/skel/.face` and `overlay/usr/share/pixmaps/faces/ciorba-bowl.png`.
 - The third generated wallpaper ("Borș Verde") was **dropped**; Piper also renders 4 seasonal Carpathian landscape SVGs (`primavara`, `vara`, `toamna`, `iarna`) from code in `artwork/generate.py`.
-- **Per major version (owner decision, 2026-12-22):** every major version gets its own default dark and light wallpaper, themed on its name (v2 „Perișoare”). The owner makes the two images with an AI image generator **without** the folk border; `artwork/prepare_assets.py` adds the border when they are imported. Earlier defaults stay selectable. Status: no v2 wallpapers are in `assets/` yet.
+- **Per major version (owner decision, 2026-12-22):** every major version gets its own default dark and light wallpaper, themed on its name (v2 „Perișoare”). The owner makes the two images with an AI image generator **without** the folk border; `artwork/prepare_assets.py` adds the border when they are imported. Earlier defaults stay selectable. Status: the v2 pair (`wallpaper-perisoare-dark.webp`, `wallpaper-perisoare-light.webp`) is in `assets/` and on `feature/polonic`.
 
 **Still hand-drawn as SVG from code (until the user says otherwise):** app badges (Store/Welcome/installer; they nest the logo in a viewBox'd `<svg>`), the Plymouth spinner, the 16×16 monochrome panel icon, Calamares welcome art and slides, letter avatars in the Store. Never commit rendered PNGs of these; they are produced by `artwork/generate.py` at build time.
 
@@ -396,7 +403,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 3. **Never claim something works if only CI can prove it.** Say "untested until CI runs".
 4. **Don't fight Ubuntu where it isn't needed.** We keep `ubuntu-session`, Ubuntu's dock/appindicator/tiling extensions and `GNOME_SHELL_SESSION_MODE=ubuntu` (those extensions only load in that mode). Bors is its own *session* (own `gnome-session` name + systemd target + look) on top.
 5. **No snaps.** `snapd` and the Firefox snap stub are pinned out (`overlay/etc/apt/preferences.d`). Extra apps come from apt or Flathub via Ciorba Store.
-6. **Package list changes:** edit `build/packages.list` (common) or `build/packages-amd64.list` / `build/packages-arm64.list` (per arch; the amd64 and arm64 builds merge common + their own), then verify with `apt-cache policy` and `apt-get -s install --no-install-recommends $(grep -vE '^\s*(#|$)' build/packages.list)` on Ubuntu 24.04.
+6. **Package list changes:** edit `build/packages.list` (common), `build/packages-<desktop>.list` (`bors` or `polonic`) or `build/packages-<arch>.list` (per arch; a build merges common + its desktop's + its arch's lists), then verify with `apt-cache policy` and `apt-get -s install --no-install-recommends $(grep -vE '^\s*(#|$)' build/packages.list)` on Ubuntu 24.04.
 7. **Branding must survive upgrades.** Package-owned files get overwritten; re-apply from `/usr/lib/ciorba/rebrand.sh` / `rename-apps.py` (run after every dpkg operation). Prefer overrides (`/usr/local/share/applications`, gsettings overrides, dconf, extension stylesheets) over editing packaged files. Don't ship overlay files that a package also owns as a conffile (dpkg conffile conflicts); append in `chroot/setup.sh` instead (see `.bashrc`).
 8. **Overlay mirrors the rootfs** and is rsynced over `/`; keep exec bits. Hand-placed overlay files must win over generated art.
 9. **Calamares runs as root in the live session** (`sudo -E`; casper gives passwordless sudo). Keep module configs minimal; cleanup steps use `|| true`. The Calamares package ships no module `.conf` defaults.
@@ -408,9 +415,11 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 ```
 assets/       supplied brand images (logo, wallpapers, photo, avatar)
 artwork/      generate.py (build-time rendering) + prepare_assets.py (one-off import)
-build/        host-side pipeline; chroot/setup.sh runs inside the image
-  config.env  name, version, codename, mirror, ISO label
-  packages.list (common), packages-amd64.list, packages-arm64.list, iso/grub.cfg, stages/10..60   (ARCH=amd64|arm64)
+build/        host-side pipeline; chroot/setup.sh runs inside the image, then chroot/desktop-<desktop>.sh
+  config.env  name, version, codename, mirror, ISO label, DESKTOP (bors|polonic), ISO name
+  packages.list (common), packages-bors.list, packages-polonic.list, packages-<arch>.list,
+  packages-polonic-<arch>.list, iso/grub.cfg, stages/10..60   (ARCH=amd64|arm64, DESKTOP=bors|polonic)
+  updates/      the APT feed: packages.py (which package owns which file, per desktop), repository.sh, refresh-component.sh
 overlay/      files copied over / in the image (mirrors the rootfs), incl. all app code:
   usr/bin/{ciorba-store,ciorba-welcome,ciorba-gusturi,ciorba-installer,ciorbafetch}
   usr/lib/ciorba/{store-helper,rebrand.sh,rename-apps.py,live-session.sh,ciorba_look.py}   (ciorba_look.py = look/accent/extension logic shared by Bun venit and Gusturi)
@@ -419,10 +428,16 @@ overlay/      files copied over / in the image (mirrors the rootfs), incl. all a
   usr/share/ciorba/ (css, themes extras, ciorbafetch.png)   usr/share/ciorba-store/catalog.json
   usr/share/gnome-shell/extensions/bors-shell@ciorba.os/    usr/share/plymouth/themes/ciorba/
   etc/ (apt, dconf, polkit, netplan, skel, xdg/kitty, default/grub.d)
-.github/workflows/build-iso.yml   build + QEMU boot tests (BIOS/UEFI/Secure Boot) + opt-in release
+  Polonic Desktop (2.0): usr/share/xsessions/polonic.desktop, etc/xdg/xdg-polonic/ (the session's XFCE defaults),
+    etc/X11/Xsession.d/56ciorba-polonic (GSK_RENDERER=cairo, Polonic only), usr/lib/ciorba/polonic/ (update-notify, touchpad-setup),
+    usr/share/glib-2.0/schemas/91_ciorba-polonic.gschema.override, usr/share/lightdm/ (LightDM and its greeter)
+  usr/lib/ciorba/ciorba_session.py (Bors or Polonic session and edition, xfconf for Polonic), set-display-manager (login manager),
+    calamares-modules/ciorbaapps/ (installer app and desktop job), usr/share/calamares/branding/ciorba/Desktops.js (the installer's desktop page)
+.github/workflows/build-iso.yml   build + QEMU boot tests (BIOS/UEFI/Secure Boot) per desktop + opt-in release
 .github/workflows/build-iso-arm64.yml   arm64 twin (native arm runner, UEFI only, best-effort QEMU boot test, shares build/ci/release.sh)
+.github/workflows/checks.yml      local tests (APT smoke test, every tests/ file); a build and a release wait for it
 build/ci/boot-test.py             QEMU smoke test used by the workflows (modes bios, uefi, uefi-secureboot, uefi-arm64)
-tests/                            local checks (gauge unit test, how to run GTK apps headless)
+tests/                            local checks; every test, what it needs and how to run it: tests/README.md
 ```
 
 Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if missing):
@@ -475,7 +490,12 @@ CiorbaOS has no database. State is plain files and settings:
 | What | Where | Written by / notes |
 |---|---|---|
 | Pending-updates count | `/var/lib/ciorba/updates-count` | `usr/lib/ciorba/update-check` (timer + after every dpkg run); read by the Bors extension |
-| Installer failures | `/var/lib/ciorba/apps-not-installed` | `ciorbaapps` Calamares job: one apt package per line, plus the line `drivere` when the driver step failed; read by Bun venit; the Store must ignore the non-package line |
+| Installer failures | `/var/lib/ciorba/apps-not-installed` | `ciorbaapps` Calamares job: one apt package per line, plus the line `drivere` when the driver step failed and `desktop:<id>` when an extra desktop failed; read by Bun venit; the Store must ignore the non-package lines |
+| Edition of this ISO | `/etc/ciorba/edition` (one line, `DESKTOP=polonic`; missing = Bors) | written by the image build (`build/stages/40-customize.sh`); read by `ciorba_session.py`, `store-helper`, the installer job; no package owns it |
+| Other desktop, for the installer | `/usr/share/ciorba/desktops/<bors\|polonic>/` (`packages.list` and that edition's session `.deb`) | written by the image build for the edition that is NOT this one; used by `store-helper desktop-install` and the installer, so it works without the APT feed |
+| Login manager | `/etc/X11/default-display-manager` and the `display-manager.service` link | `/usr/lib/ciorba/set-display-manager`, run by the image build and by `desktop-install`; LightDM on Polonic, GDM on Bors (and when Bors is added to Polonic) |
+| Polonic session settings | `/etc/xdg/xdg-polonic/` (system defaults); the user's XFCE settings in xfconf (`xfconf-query`, normally `~/.config/xfce4/`) | Polonic only. Gusturi writes the theme and wallpaper to both gsettings and xfconf, because XFCE does not read gsettings. The XDG path that makes `xdg-polonic` count is Ubuntu's `Xsession.d` (design assumption, not tested) |
+| Own wallpapers and looks | `~/.local/share/ciorba/wallpapers/`, `recipes/` (`.json` looks for Gusturi), `screensavers/` (`.mp4`, Bors only) | the user puts files here; read by `ciorba_look.py` |
 | Live-session marker | `/var/lib/ciorba/live` (removed by the post-install cleanup) | live session only |
 | Update-notification cooldown | `$XDG_STATE_HOME/ciorba/update-notified` | Bors extension (`update-logic.js`) |
 | Store caches | `~/.cache/ciorba-store/api/*.json` (1 h), `~/.cache/ciorba-store/icons/<app-id>.png` | `ciorba-store`; stale API answers are used when offline |

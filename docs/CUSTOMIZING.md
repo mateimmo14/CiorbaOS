@@ -13,75 +13,50 @@ User-level customization assets live under `$XDG_DATA_HOME/ciorba/` (defaulting 
 | Directory | Purpose | Accepted files | System counterpart |
 |---|---|---|---|
 | `~/.local/share/ciorba/wallpapers/` | Custom desktop wallpapers | `.jpg`, `.jpeg`, `.png`, `.webp` | `/usr/share/backgrounds/ciorba/` |
-| `~/.local/share/ciorba/recipes/` | Custom daily soup recipes | `.json` | Built-in list in `/usr/bin/ciorba-zilei` |
+| `~/.local/share/ciorba/recipes/` | Extra looks for **Gusturi → Aspect → Rețete** (not the daily soup) | `.json` | The built-in looks in Gusturi |
 | `~/.local/share/ciorba/screensavers/` | Custom silent looping screensaver videos | `.mp4` (H.264/H.265, no audio needed) | `/usr/share/ciorba-screensavers/` |
 
 ### Wallpapers (`~/.local/share/ciorba/wallpapers/`)
 
 Drop landscape images (`.jpg`, `.png`, `.webp`) into `~/.local/share/ciorba/wallpapers/` or select any local image directly from **Gusturi → Fundal**.
 
-- Separate day/night wallpapers are stored in GSettings under `org.gnome.desktop.background` (`picture-uri` and `picture-uri-dark`).
-- Built-in accent-matched wallpapers live in `/usr/share/backgrounds/ciorba/` (with thumbnails in `/usr/share/backgrounds/ciorba/previews/`).
+- On Bors Desktop, separate day/night wallpapers are stored in GSettings under `org.gnome.desktop.background` (`picture-uri` and `picture-uri-dark`). On Polonic Desktop, Gusturi writes the same pair to xfconf (`xfce4-desktop`) as well, because XFCE does not read GSettings for the wallpaper.
+- Built-in accent-matched wallpapers live in `/usr/share/backgrounds/ciorba/`. Their 480×270 thumbnails are in `/usr/share/ciorba-welcome/previews/`.
 
 ### Recipes (`~/.local/share/ciorba/recipes/`)
 
-Each file in `~/.local/share/ciorba/recipes/*.json` defines one soup recipe using UTF-8 JSON.
+Each `*.json` file in `~/.local/share/ciorba/recipes/` is one extra **look** that Gusturi lists under
+**Aspect → Rețete → Rețetele tale**. Choosing it applies the look at once. `ciorba-zilei` (Ciorba zilei) does not read this
+folder: its soups are built in. Files are read by `load_user_recipes()` in `overlay/usr/lib/ciorba/ciorba_look.py`.
 
-**JSON Schema:**
+- A file is skipped, without an error, when it is not valid UTF-8 JSON, larger than 256 KiB, empty, or when a value below is wrong.
+- Only `name` is required. Any other key is ignored.
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "required": ["title", "ingredients", "preparation"],
-  "additionalProperties": false,
-  "properties": {
-    "title": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Display name of the soup recipe."
-    },
-    "servings": {
-      "type": "integer",
-      "minimum": 1,
-      "default": 4,
-      "description": "Number of portions."
-    },
-    "ingredients": {
-      "type": "array",
-      "minItems": 1,
-      "items": { "type": "string", "minLength": 1 },
-      "description": "Ingredient list."
-    },
-    "preparation": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Step-by-step cooking instructions."
-    }
-  }
-}
-```
+| Key | Type | Values | Notes |
+|---|---|---|---|
+| `name` | string | any text | required; shown as the row title |
+| `description` | string | any text | optional; shown as the subtitle |
+| `look` | string | `dark`, `light`, `auto` (also `prefer-dark`, `prefer-light`) | optional; `auto` works on Bors Desktop only, Polonic ignores it |
+| `accent` | string | `tomato`, `parsley`, `lemon`, `beet`, or `#rrggbb` | optional; a hex value must be a valid colour |
+| `layout` | string | `clasic`, `traditional`, `compact` | optional; Bors Desktop only (it changes the dock) |
 
-**Example (`~/.local/share/ciorba/recipes/ciorba-de-perisoare.json`):**
+**Example (`~/.local/share/ciorba/recipes/ciorba-de-seara.json`):**
 
 ```json
 {
-  "title": "Ciorbă de perișoare",
-  "servings": 4,
-  "ingredients": [
-    "400 g minced pork/beef mix",
-    "2 tbsp rice",
-    "1 carrot, 1 onion, 1 parsnip, 1 bell pepper",
-    "300 ml borș (fermented wheat bran broth)",
-    "Fresh lovage (leuștean) and salt"
-  ],
-  "preparation": "Simmer the diced vegetables in 1.5 L of salted water for 15 minutes. Drop in the meatballs formed with rice and egg white, cook gently for 20 minutes, pour in boiled borș, simmer 5 more minutes, and finish with chopped lovage."
+  "name": "Ciorbă de seară",
+  "description": "Lumină caldă, roșu de roșii, dock discret.",
+  "look": "dark",
+  "accent": "tomato",
+  "layout": "compact"
 }
 ```
 
 ### Screensavers (`~/.local/share/ciorba/screensavers/`)
 
 Place silent looping `.mp4` clips (1080p recommended) in `~/.local/share/ciorba/screensavers/`.
+
+Bors Desktop only. Polonic Desktop has no video screensaver and does not read this folder.
 
 - Bors launches `mpv` with `--no-config --no-audio --no-osc --no-osd-bar --no-input-default-bindings --no-stop-screensaver --no-border --ontop --panscan=1.0 --fullscreen --loop-file=inf`.
 - Built-in landscapes (`maramures.mp4`, `carpati.mp4`) are installed by the `ciorba-screensavers` package into `/usr/share/ciorba-screensavers/` and selected in **Gusturi → Animații → Peisaj** (`org.gnome.shell.extensions.bors` key `screensaver-video`).
@@ -90,7 +65,7 @@ Place silent looping `.mp4` clips (1080p recommended) in `~/.local/share/ciorba/
 
 ## 2. GNOME Shell Extensions (`GPL-2.0-or-later`)
 
-Both CiorbaOS GNOME Shell extensions are licensed under **`GPL-2.0-or-later`** (see the `LICENSE` file inside each extension directory). They target GNOME Shell `46`.
+Both CiorbaOS GNOME Shell extensions are licensed under **`GPL-2.0-or-later`** (see the `LICENSE` file inside each extension directory). They target GNOME Shell `46`. They exist only on Bors Desktop: Polonic Desktop has no GNOME Shell and loads neither.
 
 ### `bors-shell@ciorba.os`
 
@@ -171,7 +146,7 @@ Installed at `/usr/share/gnome-shell/extensions/tarhon-lock@ciorba.os/` (runs in
 
 ### In the GUI
 
-Open **Gusturi → Obiceiuri → Pachet la pachet (Export / Import setări)**:
+Open **Gusturi → Obiceiuri → Pachet la pachet (Export / Import setări)** (Bors Desktop only: the Obiceiuri page is not shown on Polonic Desktop):
 
 - **Exportă setările (`.ciorba`)** — writes your current configuration (default filename `profil-ciorba.ciorba`).
 - **Importă setările (`.ciorba`)** — validates and applies a `.ciorba` file immediately.
@@ -218,3 +193,27 @@ A `.ciorba` file is validated by `/usr/lib/ciorba/ciorba_profile.py` (`format: "
 - `layout` accepts `"clasic"`, `"traditional"`, or `"compact"`.
 - `wallpaper` URIs must be empty, absolute file paths, or `file://` URIs without `..` path traversal.
 - `apps.flatpak` and `apps.apt` record installed app IDs/package names for reference and portability.
+
+---
+
+## 5. Polonic Desktop (the light edition)
+
+Polonic Desktop is XFCE-based. Its user folders are the same as on Bors: `~/.local/share/ciorba/` (wallpapers, recipes),
+`~/.config/ciorba/radio.json` (Radio Ciorba) and the **Ciorba Store**. What differs comes from the list of features that Polonic
+leaves out (design section 6.7 of the Polonic work; the code decides, see the table).
+
+| Customization | Bors Desktop | Polonic Desktop |
+|---|---|---|
+| Wallpapers in `~/.local/share/ciorba/wallpapers/`, Gusturi → Fundal | yes | yes; written to xfconf as well as GSettings |
+| Look, accent and wallpaper in Gusturi | yes | yes (Aspect, Culoare, Fundal pages only) |
+| Animații, Bară și dock and Obiceiuri pages in Gusturi | yes | no, these pages are not shown |
+| Recipes in `~/.local/share/ciorba/recipes/` | yes | yes; `layout` and `look: auto` are ignored |
+| Video screensavers in `~/.local/share/ciorba/screensavers/` | yes | no, not read |
+| Pachet la pachet (`.ciorba` export and import) | yes | no button |
+| Day/night look (`auto`) | yes | no; choose the look by hand |
+| Dock, top-bar gauge and the Bors menu | yes | none (the panel is XFCE's) |
+| Radio Ciorba, Ciorba zilei | yes | yes (same files) |
+
+Settings that belong to XFCE (panel, window manager, keyboard shortcuts, power) are changed with the XFCE settings tools
+or saved by XFCE itself under `~/.config/xfce4/`. The session's defaults are in `/etc/xdg/xdg-polonic/`. Those are part of the
+system image, so changing them is a change to the build (`overlay/etc/xdg/xdg-polonic/`), not a user setting.
