@@ -16,5 +16,8 @@
     <property name="snap_to_border" type="bool" value="true"/>
     <property name="tile_on_move" type="bool" value="true"/>
     <property name="easy_click" type="string" value="Alt"/>
+    <!-- 100: every new window opens in the middle; below that, big ones go to the top left, over the desktop icons -->
+    <property name="placement_mode" type="string" value="center"/>
+    <property name="placement_ratio" type="int" value="100"/>
   </property>
 </channel>

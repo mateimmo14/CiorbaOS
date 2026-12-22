@@ -103,6 +103,8 @@ def test_channels_and_names():
     check(found["xfce4-notifyd"]["/theme"] in THEMES, "unknown notification theme")
     check(found["xfwm4"]["/general/use_compositing"] == "false", "compositor must be off")
     check(found["xfwm4"]["/general/workspace_count"] == "1", "one workspace")
+    placement = [found["xfwm4"].get(f"/general/placement_{key}") for key in ("mode", "ratio")]
+    check(placement == ["center", "100"], f"new windows must open in the middle, not over the icons: {placement}")
     check(len(found["xfce4-terminal"]["/color-palette"].split(";")) == 16, "terminal palette needs 16 colours")
 
     kitty = dict(line.split(None, 1) for line in (OVERLAY / "etc/xdg/kitty/kitty.conf").read_text().splitlines()
