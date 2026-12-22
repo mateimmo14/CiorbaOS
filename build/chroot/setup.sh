@@ -148,8 +148,17 @@ systemctl enable apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.ser
 # pending-updates counter for the Bors notification (also skipped on the live ISO)
 systemctl enable ciorba-update-check.timer
 systemctl enable ciorba-boot-status.service
-# printing + network printer discovery (Condimente > Printers), VMware shared folders (only inside VMware)
-systemctl enable cups.socket cups.path cups.service avahi-daemon.service 2>/dev/null || true
+# printing: CUPS starts on demand. cups.service has "Also=cups.socket cups.path" in its [Install]
+# section, so disabling it also disables those two. Disable it first, then enable the socket and path,
+# otherwise the last command would undo the on-demand setup. The first print or lpstat call activates
+# cupsd through the socket.
+systemctl disable cups.service 2>/dev/null || true
+systemctl enable cups.socket cups.path 2>/dev/null || true
+# network printer discovery and .local names (Condimente > Printers) need avahi, so it stays on
+systemctl enable avahi-daemon.service 2>/dev/null || true
+# earlyoom kills the biggest process before the system freezes when RAM runs out (package added separately)
+systemctl enable earlyoom.service || true
+# VMware shared folders (only inside VMware)
 systemctl enable mnt-hgfs.mount 2>/dev/null || true
 mkdir -p /mnt/hgfs
 
