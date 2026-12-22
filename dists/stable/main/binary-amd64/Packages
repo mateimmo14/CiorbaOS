@@ -1,84 +1,103 @@
 Package: ciorba-desktop
-Version: 1.53
+Version: 2.69
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
-Depends: gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store
+Depends: gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store, tesseract-ocr, tesseract-ocr-ron, ciorba-default-wallpapers, gnome-shell-extension-gsconnect
 Recommends: ciorba-screensavers
-Filename: pool/main/ciorba-desktop_1.53_all.deb
-Size: 63926
-SHA256: 08911fb1fcda7df1df18a366a76f265e66737211592a885e8a9d8d126b8df5d0
+Breaks: ciorba-tools (<< 2~)
+Replaces: ciorba-tools (<< 2~)
+Provides: ciorba-desktop-environment
+Filename: pool/main/ciorba-desktop_2.69_all.deb
+Size: 69626
+SHA256: f3bc6965779bb70572ed982cc8108fd6bb23235b5f37401ec690d73c682617fa
 Section: misc
 Priority: optional
 Description: CiorbaOS desktop component
 
+Package: ciorba-desktop-polonic
+Version: 2.25
+Architecture: all
+Maintainer: CiorbaOS <maintainers@ciorba.me>
+Depends: xfce4-session, xfce4-panel, xfwm4, xfdesktop4, xfce4-settings, xfconf, xfce4-appfinder, xfce4-notifyd, xfce4-power-manager, xfce4-power-manager-plugins, xfce4-pulseaudio-plugin, xfce4-whiskermenu-plugin, xfce4-xkb-plugin, xfce4-screensaver, xfce4-screenshooter, xfce4-terminal, thunar, thunar-volman, xcape, xinput, policykit-1-gnome, libnotify-bin, libglib2.0-bin, python3, ciorba-store, ciorba-themes (>= 2~)
+Provides: ciorba-desktop-environment
+Filename: pool/main/ciorba-desktop-polonic_2.25_all.deb
+Size: 9376
+SHA256: a4db328f7026261a3dabe3d414295d344b0f2acdb323fb7d8ddc8eea5ed7c8ec
+Section: misc
+Priority: optional
+Description: CiorbaOS desktop-polonic component
+
 Package: ciorba-gusturi
-Version: 1.33
+Version: 2.47
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: python3, python3-gi, gir1.2-adw-1
-Filename: pool/main/ciorba-gusturi_1.33_all.deb
-Size: 37006
-SHA256: 617f5ccc911904c85e72500e9b5c6e030f80d516349b5bbe2f1b35ee0653d443
+Filename: pool/main/ciorba-gusturi_2.47_all.deb
+Size: 41036
+SHA256: 43ebd2c4e1a6811435beb95749126bcc445198cd3405b46b5434ecc906289d4d
 Section: misc
 Priority: optional
 Description: CiorbaOS gusturi component
 
 Package: ciorba-release
-Version: 1.0.0+28
+Version: 2.0.0+48
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
-Depends: ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates
-Filename: pool/main/ciorba-release_1.0.0+28_all.deb
-Size: 6122
-SHA256: e515c37a204c19f0cb5869397fb09b25626f204cbf8b629947a98d5a6433120e
+Depends: ciorba-desktop | ciorba-desktop-environment, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates, systemd-zram-generator, earlyoom
+Breaks: ciorba-desktop (<< 2~)
+Replaces: ciorba-desktop (<< 2~)
+Filename: pool/main/ciorba-release_2.0.0+48_all.deb
+Size: 18662
+SHA256: acdaffc99bb45173d6762e33ce4c6e000f1a5f49377599c538cc8922f7a4af09
 Section: misc
 Priority: optional
 Description: CiorbaOS release component
 
 Package: ciorba-screensavers
-Version: 1.16
+Version: 2.23
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
 Depends: mpv
-Filename: pool/main/ciorba-screensavers_1.16_all.deb
-Size: 13899070
-SHA256: 65afb9e768a035d804b4712a17934ca6903921a6f67e7281e50b95ea4a8395b9
+Filename: pool/main/ciorba-screensavers_2.23_all.deb
+Size: 13899072
+SHA256: 73a670836e7e9f7c40c28f4bf2b764a9d11af83b60248c8cc75fbaad5aa0a744
 Section: misc
 Priority: optional
 Description: CiorbaOS screensavers component
 
 Package: ciorba-store
-Version: 1.32
+Version: 2.44
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
-Depends: python3, python3-gi, gir1.2-adw-1, pkexec
-Filename: pool/main/ciorba-store_1.32_all.deb
-Size: 38872
-SHA256: 64751c512ab861b419cc32a164ba41c45367ab177bcb457d5b8bdcd9c6013878
+Depends: python3, python3-gi, gir1.2-adw-1, pkexec, ciorba-gusturi (>= 2~)
+Filename: pool/main/ciorba-store_2.44_all.deb
+Size: 42474
+SHA256: 69f67c78dd75a11e0ff40634641884edff42f99745d65090c5fe94b673b6e31f
 Section: misc
 Priority: optional
 Description: CiorbaOS store component
 
 Package: ciorba-themes
-Version: 1.40
+Version: 2.54
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
-Depends: python3, yaru-theme-gtk, gnome-session-canberra
-Filename: pool/main/ciorba-themes_1.40_all.deb
-Size: 13731578
-SHA256: f67c5e74a5e8142cdcc8c57ed0dc3115eb8f020584fe1ef631f134bf278d82cd
+Depends: python3, python3-gi, yaru-theme-gtk, gnome-session-canberra
+Provides: ciorba-default-wallpapers
+Filename: pool/main/ciorba-themes_2.54_all.deb
+Size: 15805402
+SHA256: 0892159428afe566aaf5140497b267003142ae83a7598c0dc9c52218919f780d
 Section: misc
 Priority: optional
 Description: CiorbaOS themes component
 
 Package: ciorba-tools
-Version: 1.37
+Version: 2.51
 Architecture: all
 Maintainer: CiorbaOS <maintainers@ciorba.me>
-Depends: ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv
-Filename: pool/main/ciorba-tools_1.37_all.deb
-Size: 93562
-SHA256: c3f072d6f9acacb0c27849f7ebcda02d955383cce7d9114b7764ef2b5d2f9ac9
+Depends: ciorba-gusturi (>= 2~), python3, xdg-utils, mpv
+Filename: pool/main/ciorba-tools_2.51_all.deb
+Size: 103094
+SHA256: 705e252bb49781e3ffb335853a63064a6201aa3dc630fee3da4548d5bcc15dbb
 Section: misc
 Priority: optional
 Description: CiorbaOS tools component
