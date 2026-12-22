@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 mateimmo14
 // Pure logic that keeps the CiorbaOS look consistent. No GNOME Shell imports: tests/look-logic.test.mjs.
 //
-// Two jobs:
+// Three jobs:
 //  1. gtk-theme / icon-theme must agree with color-scheme. GNOME Settings > Appearance only flips
 //     color-scheme (and its Ubuntu accent row writes Yaru-<colour> themes), while our look is picked by the
 //     gtk-theme name ('Ciorba' light, 'Ciorba-dark' dark; icons always 'Ciorba').
 //  2. the Ubuntu dock (dash-to-dock) follows the look: broth dock on the dark look, sour-cream dock on the
 //     light one, running-app dots in the accent colour.
+//  3. the desktop icon labels (Ubuntu's DING extension) are dark on the light look, white on the dark one.
 
 export const LIGHT_THEME = 'Ciorba';
 export const DARK_THEME = 'Ciorba-dark';
@@ -129,4 +130,14 @@ export function dockWrites(look, accent, current) {
             writes[key] = value;
     }
     return writes;
+}
+
+// ---- desktop icons -----------------------------------------------------------------------------
+// noble's gnome-shell-extension-desktop-icons-ng: 'dark-text-in-labels' (b) switches the label from white with a
+// black shadow to black with a white shadow, live.
+export const DESKTOP_ICONS_SCHEMA = 'org.gnome.shell.extensions.ding';
+export const DESKTOP_ICONS_KEY = 'dark-text-in-labels';
+
+export function darkLabels(look) {
+    return look === 'light';
 }

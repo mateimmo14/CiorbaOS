@@ -211,7 +211,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     bors = run_state(tmp, {"bors"})
     check(bors == today, "Bors only: the copies differ from the plain Bors renames")
-    check(not any(f in bors for f in ra.POLONIC), "Bors only: a Polonic app was renamed")
+    check(not any(f in bors for f in ra.POLONIC if f not in ra.BORS_HIDE), "Bors only: a Polonic app was renamed")
+    check(keys(bors["mpv.desktop"], "NoDisplay") == ["true"] and "Televizorul" not in bors["mpv.desktop"],
+          "Bors only: mpv must be hidden (Televizorul is Totem there)")
     check(open(applet, encoding="utf-8").read() == BLUEMAN, "Bors only: the Bluetooth autostart was touched")
 
     both = run_state(tmp, {"bors", "polonic"})
@@ -224,6 +226,8 @@ with tempfile.TemporaryDirectory() as tmp:
         names = shown(both, desktop)
         twice = sorted({n for n in names if names.count(n) > 1})
         check(not twice, f"both: {desktop} menu shows {twice} twice")
+    for desktop in ("GNOME", "XFCE"):
+        check("Televizorul" in shown(both, desktop), f"both: {desktop} has its own Televizorul")
     check("Cămara" in shown(both, "GNOME") and "Cămara" in shown(both, "XFCE"), "both: each session keeps its Cămara")
     text = open(applet, encoding="utf-8").read()
     check(keys(text, "OnlyShowIn") == ["XFCE;"], "both: the Blueman applet must not start in Bors")
@@ -235,6 +239,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check(not any(keys(polonic[f], "OnlyShowIn") for f in polonic), "Polonic only: no session limits needed")
     check(not any(f in polonic for f in ra.POLONIC_ONLY), "Polonic only: copies made just for the limit are removed")
     check(keys(polonic["thunar.desktop"], "Name") == ["Cămara"], "Polonic only: Thunar is Cămara")
+    check("Televizorul" in shown(polonic, "XFCE") and keys(polonic["mpv.desktop"], "Name") == ["Televizorul"],
+          "Polonic only: mpv is the visible Televizorul")
     check(keys(polonic["mpv.desktop"], "Exec") == ["mpv --hwdec=auto-safe --player-operation-mode=pseudo-gui -- %U"],
           "Polonic: mpv decodes in hardware")
     for f in (*ra.POLONIC, *ra.COMMENTS):

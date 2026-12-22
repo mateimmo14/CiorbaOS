@@ -220,7 +220,7 @@ cp.read_string(DESKTOP_PATH.read_text(encoding="utf-8"))
 check(cp.has_section("Desktop Entry"), "os.ciorba.Upgrade.desktop has [Desktop Entry]")
 sec = cp["Desktop Entry"]
 check(sec.get("Type") == "Application", "Upgrade.desktop Type=Application")
-check(sec.get("Name") == "Actualizator CiorbaOS", "Upgrade.desktop Name=Actualizator CiorbaOS")
+check(sec.get("Name") == "Actualizator", "Upgrade.desktop Name=Actualizator")
 check(
     sec.get("Comment") == "Actualizare la o versiune nouă CiorbaOS fără reinstalare",
     "Upgrade.desktop Comment matches",

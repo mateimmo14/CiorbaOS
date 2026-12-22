@@ -301,6 +301,12 @@ def apt_lists_empty():
         return True
 
 
+def apt_banner_wanted(lists_empty, page, category_needs_apt):
+    """The "empty pantry" banner (no apt lists, as in a fresh live session) shows only where the lists matter:
+    a search, a category with apt apps, or the updates page. Never on the Explorează front page."""
+    return bool(lists_empty) and (page in ("search", "updates") or (page == "explore" and bool(category_needs_apt)))
+
+
 def parse_apt_search(text, query, limit=40):
     """Turn `apt-cache search` output into app dicts, best matches first."""
     q = query.lower().strip()
@@ -1367,6 +1373,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.search_gen = 0
         self.search_timer = 0
         self.selected_cat = None
+        self.category_needs_apt = False
         self.updates = None
         self.check_id = 0
         self.release_status = "Caută actualizări pentru CiorbaOS"
@@ -1436,8 +1443,14 @@ class StoreWindow(Adw.ApplicationWindow):
         import threading
         threading.Thread(target=work, daemon=True).start()
 
+    def _sync_banner(self, *_):
+        if not hasattr(self, "outer"):
+            return
+        page = "search" if self.outer.get_visible_child_name() == "search" else self.stack.get_visible_child_name()
+        self.banner.set_revealed(apt_banner_wanted(apt_lists_empty(), page, self.category_needs_apt))
+
     def _after_first_refresh(self):
-        self.banner.set_revealed(apt_lists_empty())
+        self._sync_banner()
         if not apt_lists_empty():
             self.check_updates()
 
@@ -1508,6 +1521,9 @@ class StoreWindow(Adw.ApplicationWindow):
         bar.append(self.progress)
         self.activity.set_child(bar)
         view.add_bottom_bar(self.activity)
+
+        self.stack.connect("notify::visible-child-name", self._sync_banner)
+        self.outer.connect("notify::visible-child-name", self._sync_banner)
 
         # actions
         for name, cb in (("refresh", lambda *_: self.run_task("Se reîmprospătează cămara…", [["apt-update"]], done=self.after_update_check)),
@@ -1751,6 +1767,8 @@ class StoreWindow(Adw.ApplicationWindow):
         for a in listed:
             self.app_list.append(app_row(self, a))
         self.curated_all = curated
+        self.category_needs_apt = cat is not None and any(a["source"] == "apt" for a in listed)
+        self._sync_banner()
         self.curated_box.set_visible(bool(listed))
         self.featured_box.set_visible(cat is None)
         self.collections_box.set_visible(cat is None and bool(self.collections))
@@ -2183,7 +2201,7 @@ class StoreWindow(Adw.ApplicationWindow):
                     self.toast("Gata!" if ok else "Ceva nu a mers bine.", None if ok else "Detalii")
                 if ok and then:
                     then()
-                self.banner.set_revealed(apt_lists_empty())  # the "empty pantry" banner goes away once the lists are there
+                self._sync_banner()  # the "empty pantry" banner goes away once the lists are there
                 if self.task_waiting:
                     self.run_task(*self.task_waiting.pop(0))
                 return

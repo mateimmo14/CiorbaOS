@@ -41,6 +41,15 @@ for desktop_session, current, want in (("bors", "Bors:GNOME", False), ("polonic"
     os.environ["DESKTOP_SESSION"], os.environ["XDG_CURRENT_DESKTOP"] = desktop_session, current
     check(f"session {desktop_session!r}/{current!r}: polonic={want}", cs.on_polonic() is want)
 
+# ---- the "no apt lists" banner ----
+check("banner: not on the front page", not cs.apt_banner_wanted(True, "explore", False))
+check("banner: in a category with apt apps", cs.apt_banner_wanted(True, "explore", True))
+check("banner: on search and updates", cs.apt_banner_wanted(True, "search", False)
+      and cs.apt_banner_wanted(True, "updates", False))
+check("banner: not on the installed page", not cs.apt_banner_wanted(True, "installed", True))
+check("banner: never once the lists are there",
+      not any(cs.apt_banner_wanted(False, p, True) for p in ("explore", "search", "updates", "installed")))
+
 # ---- apt-cache policy ----
 POLICY = """kdenlive:
   Installed: (none)

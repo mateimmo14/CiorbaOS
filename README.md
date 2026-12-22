@@ -67,7 +67,7 @@ CiorbaOS 2.0 comes in **two editions**. Each has its own ISO for amd64 and arm64
   graphical **`.deb` / `.AppImage`** installer (`ciorba-pkg-install`).
 - **System, installer & docs:** **Control la bucătărie** anonymized diagnostics in **Despre CiorbaOS**, optional Btrfs pre-upgrade
   snapshots (**Înapoi la ultima ciorbă bună**), Romanian LUKS Plymouth styling with automated encryption option in Calamares,
-  VM screensaver auto-tuning, `fprintd` + 80% battery limit helper, **Actualizator CiorbaOS** (`ciorba-upgrade`), user
+  VM screensaver auto-tuning, `fprintd` + 80% battery limit helper, **Actualizator** (`ciorba-upgrade`), user
   customization hooks ([docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)), manual install-test CI workflow, and interactive browser
   preview + RO/EN user docs on `os.ciorba.me` (`.github/pages/{preview,docs}.html`).
 

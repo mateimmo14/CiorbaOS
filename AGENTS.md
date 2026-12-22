@@ -300,7 +300,8 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 | Software & Updates | Piața | | Language Support | Limba (icon `ciorba-limba`) |
 | Advanced network (nm-connection-editor) | Robinetul (icon `ciorba-robinet`) | | Characters | Supă cu litere |
 | Fonts | Tăiței | | htop | Termometrul |
-| Grid folder: system tools | Sertarul cu unelte | | Grid folder: settings-type tools | Raftul cu condimente |
+| System updater | **Actualizator** (`os.ciorba.Upgrade`; short so the grid does not cut it) | | | |
+| Grid folder: system tools | Sertarul cu unelte | | Grid folder: settings-type tools | Raftul cu arome |
 
 New renames go in `overlay/usr/lib/ciorba/rename-apps.py`, never by editing system files.
 

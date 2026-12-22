@@ -13,7 +13,8 @@ copies follow package updates.
 
 The Polonic Desktop apps are renamed only when that desktop is installed. With both desktops installed,
 each launcher of a doubled app is also limited to its own session, so nobody sees two "Cămara".
-A system with Bors Desktop alone gets exactly the same files as before.
+A system with Bors Desktop alone gets no Polonic names; it only hides mpv, which plays the screensaver and the
+radio there (Televizorul is Totem). Polonic keeps mpv as its Televizorul.
 """
 import os
 import re
@@ -123,6 +124,9 @@ HIDE = {
     # which starts the same installer (ciorba-installer); one install button is enough
     "calamares.desktop",
 }
+
+# hidden when Bors is the only desktop (with Polonic too, mpv is limited to the Polonic session instead)
+BORS_HIDE = ("mpv.desktop",)
 
 GROUP = re.compile(r"^\[(.+)\]\s*$")
 DROP = re.compile(r"^(Name|GenericName)(\[[^\]]*\])?=")
@@ -271,6 +275,9 @@ def jobs(bors=True, polonic=False):
     for fname in sorted(HIDE):
         yield fname, hide
     if not polonic:
+        if bors:
+            for fname in BORS_HIDE:
+                yield fname, hide
         return
     for fname in POLONIC:
         yield fname, (lambda t, f=fname: polonic_convert(f, t))

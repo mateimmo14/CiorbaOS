@@ -405,6 +405,7 @@ def main(out):
         write(os.path.join(ciorba_icons, f"places/{name}.svg"), symbolic_svg())
     # icons for the stock apps, under their real icon names, so the Ciorba theme beats Yaru's
     appicons.write_theme_icons(os.path.join(ciorba_icons, "apps"))
+    write(os.path.join(ciorba_icons, "apps/os.ciorba.About.svg"), badge_icon("about"))
 
     # shell extension icon (monochrome, hand-drawn)
     ext = os.path.join(out, sh, "gnome-shell/extensions/bors-shell@ciorba.os/icons")

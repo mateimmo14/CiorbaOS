@@ -30,6 +30,6 @@ apps=['org.gnome.DiskUtility.desktop', 'org.gnome.FileRoller.desktop', 'org.gnom
 excluded-apps=['nm-connection-editor.desktop']
 
 [org/gnome/desktop/app-folders/folders/ciorba-condimente]
-name='Raftul cu condimente'
+name='Raftul cu arome'
 translate=false
 apps=['org.gnome.tweaks.desktop', 'org.gnome.Extensions.desktop', 'software-properties-drivers.desktop', 'software-properties-gtk.desktop', 'gnome-language-selector.desktop', 'nm-connection-editor.desktop']

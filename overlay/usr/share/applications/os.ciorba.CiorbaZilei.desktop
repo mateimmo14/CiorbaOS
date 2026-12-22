@@ -3,6 +3,6 @@ Type=Application
 Name=Ciorba zilei
 Comment=Rețeta zilei, cu variante pentru zilele de post
 Exec=ciorba-zilei
-Icon=accessories-text-editor
+Icon=os.ciorba.CiorbaZilei
 Categories=Utility;
 Terminal=false

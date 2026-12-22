@@ -55,6 +55,19 @@ check(appicons.APP_ICONS["mpv"] is appicons.APP_ICONS["org.gnome.Totem"], "mpv m
 check(appicons.APP_ICONS["org.xfce.thunar"] is appicons.APP_ICONS["org.gnome.Nautilus"], "thunar must reuse Cămara")
 check(appicons.APP_ICONS["galculator"] is appicons.APP_ICONS["org.gnome.Calculator"], "galculator must reuse Abac")
 
+# Our own launchers in the app grid use a tile of the family, by their own icon name.
+import glob  # noqa: E402
+
+for path in glob.glob(os.path.join(ROOT, "overlay/usr/share/applications/os.ciorba.*.desktop")):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    ident = os.path.basename(path)[:-len(".desktop")]
+    if "NoDisplay=true" in text or ident in ("os.ciorba.Store", "os.ciorba.Welcome", "os.ciorba.Radio"):
+        continue  # logo badges made by generate.py / Radio's own PNGs
+    check(f"\nIcon={ident}\n" in text, f"{ident}: Icon= must be {ident}")
+    check(ident == "os.ciorba.About" or ident in appicons.APP_ICONS, f"{ident}: no drawing in APP_ICONS")
+ET.fromstring(appicons.brand_badge("about", "0 0 1 1", ""))
+
 # Every drawing is a standalone, well-formed SVG with unique ids inside itself.
 SVG_NS = "{http://www.w3.org/2000/svg}"
 ids_by_fn = {}

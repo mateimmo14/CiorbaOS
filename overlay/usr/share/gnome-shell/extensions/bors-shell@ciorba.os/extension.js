@@ -1194,8 +1194,9 @@ class BreakReminder {
     }
 }
 
-// ---- one look: gtk-theme follows color-scheme, the dock follows the look ----------------------------
-// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme and the dock colours. It runs
+// ---- one look: gtk-theme follows color-scheme, the dock and desktop labels follow the look -----------
+// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme, the dock colours and the
+// desktop icons' label colour. It runs
 // at start-up, after every (debounced) change of color-scheme / gtk-theme / icon-theme / accent-color, and when
 // AutoTheme has just flipped the look. It only writes values that differ, so its own writes settle on the
 // first pass (the changed:: signals they cause find nothing left to do). Decisions: look-logic.js.
@@ -1208,6 +1209,7 @@ class LookKeeper {
         this._board = board;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._dock = this._openDock();
+        this._desktopIcons = this._openDesktopIcons();
         this._writing = false;
         this._noticed = false;               // the "Yaru colours" notification: once per session
         this._timer = 0;
@@ -1232,6 +1234,17 @@ class LookKeeper {
             return {settings: new Gio.Settings({settings_schema: schema}), keys};
         } catch (e) {
             logError(e, 'bors-shell: dock settings not available');
+            return null;
+        }
+    }
+
+    // Desktop Icons NG's settings, only if installed.
+    _openDesktopIcons() {
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(Look.DESKTOP_ICONS_SCHEMA, true);
+            return schema?.has_key(Look.DESKTOP_ICONS_KEY) ? new Gio.Settings({settings_schema: schema}) : null;
+        } catch (e) {
+            logError(e, 'bors-shell: desktop icon settings not available');
             return null;
         }
     }
@@ -1266,6 +1279,7 @@ class LookKeeper {
                 for (const [key, value] of Object.entries(step.writes))
                     this._interface.set_string(key, value);
                 this._applyDock(step.look);
+                this._applyDesktopIcons(step.look);
             } finally {
                 this._writing = false;
             }
@@ -1302,6 +1316,12 @@ class LookKeeper {
         }
     }
 
+    _applyDesktopIcons(look) {
+        const want = Look.darkLabels(look);
+        if (this._desktopIcons && this._desktopIcons.get_boolean(Look.DESKTOP_ICONS_KEY) !== want)
+            this._desktopIcons.set_boolean(Look.DESKTOP_ICONS_KEY, want);
+    }
+
     _notifyYaru() {
         if (this._noticed || !this._board)
             return;
@@ -1330,6 +1350,7 @@ class LookKeeper {
         this._ids = [];
         this._interface = null;
         this._dock = null;
+        this._desktopIcons = null;
         this._settings = null;
         this._board = null;
     }
