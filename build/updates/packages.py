@@ -41,7 +41,7 @@ FILES = {
         usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba_bnr.py usr/lib/ciorba/ciorba_calendar.py
         usr/lib/ciorba/ciorba-converter-provider
         usr/lib/ciorba/ciorba_radio_data.py usr/lib/ciorba/ciorba_dex.py
-        usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py
+        usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py usr/lib/ciorba/ciorba_lowend.py
         usr/lib/ciorba/ciorba-battery-limit
         usr/share/polkit-1/actions/os.ciorba.battery.policy
         usr/share/dbus-1/services/os.ciorba.Converter.service
@@ -58,7 +58,9 @@ FILES = {
     "release": """
         usr/lib/ciorba/rebrand.sh usr/lib/ciorba/update-check usr/lib/ciorba/ciorba-snapshot
         etc/apt/apt.conf.d/99ciorba etc/apt/apt.conf.d/80ciorba-snapshot
-        etc/grub.d/42_ciorba_snapshots""",
+        etc/grub.d/42_ciorba_snapshots
+        usr/lib/systemd/zram-generator.conf.d/50-ciorba.conf usr/lib/sysctl.d/60-ciorba-zram.conf
+        usr/lib/systemd/system/earlyoom.service.d/50-ciorba.conf""",
 }
 ART = {
     "desktop": "gnome-shell",
@@ -71,7 +73,7 @@ DEPS = {
     "gusturi": "python3, python3-gi, gir1.2-adw-1",
     "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv",
     "themes": "python3, yaru-theme-gtk, gnome-session-canberra",
-    "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates",
+    "release": "ciorba-desktop, ciorba-themes, ciorba-store, ciorba-gusturi, ciorba-tools, ca-certificates, systemd-zram-generator, earlyoom",
 }
 RECOMMENDS = {
     "desktop": "ciorba-screensavers",
@@ -85,7 +87,15 @@ glib-compile-schemas /usr/share/glib-2.0/schemas
     gtk-update-icon-cache -f -t /usr/share/icons/Ciorba || true
 fi
 """,
-    "release": "/usr/lib/ciorba/rebrand.sh\n",
+    # Upgraded systems get zram and the earlyoom options without a reboot; never fatal.
+    "release": """/usr/lib/ciorba/rebrand.sh
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl try-restart earlyoom.service || true
+    /usr/lib/systemd/systemd-sysctl 60-ciorba-zram.conf || true
+    systemctl start --no-block dev-zram0.swap || true
+fi
+""",
 }
 
 
@@ -96,7 +106,7 @@ def git(*args):
 def put(root, name, text, mode=0o644):
     path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     path.chmod(mode)
 
 

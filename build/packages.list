@@ -94,6 +94,12 @@ squashfs-tools
 gvfs-backends
 gvfs-fuse
 
+## --- low memory -------------------------------------------------------------
+# Compressed swap in RAM and an early OOM killer (settings in overlay/usr/lib). The zram
+# module comes with linux-modules-extra (generic) or linux-modules (raspi). Both are universe.
+systemd-zram-generator
+earlyoom
+
 ## --- the desktop (Bors) ----------------------------------------------------
 ubuntu-session
 gdm3
