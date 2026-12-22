@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: PolyForm-Strict-1.0.0 -->
+<!-- Oala (xfce4-terminal 1.1 reads xfconf, not terminalrc). Same palette as Oala on Bors. Defaults only: nothing is locked, the user's own settings win. -->
+<channel name="xfce4-terminal" version="1.0">
+  <property name="font-use-system" type="bool" value="false"/>
+  <property name="font-name" type="string" value="Ubuntu Sans Mono 12"/>
+  <property name="title-initial" type="string" value="Oala"/>
+  <property name="color-foreground" type="string" value="#FFF4DE"/>
+  <property name="color-background" type="string" value="#1B100C"/>
+  <property name="color-cursor-use-default" type="bool" value="false"/>
+  <property name="color-cursor" type="string" value="#E2552B"/>
+  <property name="color-cursor-foreground" type="string" value="#1B100C"/>
+  <property name="color-selection-use-default" type="bool" value="false"/>
+  <property name="color-selection" type="string" value="#FFFFFF"/>
+  <property name="color-selection-background" type="string" value="#E2552B"/>
+  <property name="color-palette" type="string" value="#2B1810;#E2552B;#7BB661;#F2C14E;#6FA8DC;#C77DBA;#6CC5B0;#FFF4DE;#4A2418;#FF7A52;#96CF7C;#FFD87A;#8DBDEB;#E39AD6;#8AE0CC;#FFFFFF"/>
+  <property name="tab-activity-color" type="string" value="#F2C14E"/>
+  <property name="misc-cursor-shape" type="string" value="TERMINAL_CURSOR_SHAPE_IBEAM"/>
+  <property name="misc-cursor-blinks" type="bool" value="false"/>
+  <property name="misc-bell" type="bool" value="false"/>
+</channel>

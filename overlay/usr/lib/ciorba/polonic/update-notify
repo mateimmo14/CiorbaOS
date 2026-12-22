@@ -1,0 +1,86 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Tell the Polonic user, at most once a day, that updates are ready. Runs once per login, then exits.
+
+On Bors the shell extension does this (update-logic.js); wording and state file are the same."""
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+COUNT_FILE = "/var/lib/ciorba/updates-count"
+COOLDOWN_MS = 24 * 60 * 60 * 1000
+
+
+def read_number(path, digits):
+    """A plain non-negative integer from a file, or None (never notify on garbage)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read(64).strip()
+    except (OSError, UnicodeError):
+        return None
+    if not 0 < len(text) <= digits or any(c not in "0123456789" for c in text):
+        return None
+    return int(text)
+
+
+def state_file():
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):
+        base = os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "ciorba", "update-notified")
+
+
+def should_notify(count, last_ms, now_ms):
+    if not count:
+        return False
+    if last_ms is None or last_ms > now_ms:  # never, or the clock went back
+        return True
+    return now_ms - last_ms >= COOLDOWN_MS
+
+
+def text_for(n):
+    if n == 1:
+        return ("E o actualizare gata de gătit",
+                "O actualizare te așteaptă. Deschide Ciorba Store ca să o instalezi.")
+    # Romanian plural: 2-19 "actualizări", 20 and up "de actualizări" (only the last two digits matter).
+    de = " de" if n % 100 == 0 or n % 100 >= 20 else ""
+    return ("Sunt actualizări gata de gătit",
+            f"{n}{de} actualizări te așteaptă. Deschide Ciorba Store ca să le instalezi.")
+
+
+def send(title, body):
+    try:
+        return subprocess.run(["notify-send", "--app-name=Ciorba Store", "--icon=os.ciorba.Store", title, body],
+                              timeout=30, check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def check(count_file=COUNT_FILE, state=None, now_ms=None, notify=send):
+    state = state or state_file()
+    now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+    count = read_number(count_file, 6)
+    if not should_notify(count, read_number(state, 16), now_ms):
+        return False
+    if not notify(*text_for(count)):
+        return False  # not shown: try again at the next login
+    try:
+        os.makedirs(os.path.dirname(state), exist_ok=True)
+        with open(state, "w", encoding="utf-8") as f:
+            f.write(str(now_ms))
+    except OSError as e:
+        print(f"update-notify: cannot write {state}: {e}", file=sys.stderr)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Notify about pending updates.")
+    parser.add_argument("--delay", type=int, default=0, help="seconds to wait first (the desktop is busy at login)")
+    time.sleep(max(0, parser.parse_args().delay))
+    check()
+
+
+if __name__ == "__main__":
+    main()

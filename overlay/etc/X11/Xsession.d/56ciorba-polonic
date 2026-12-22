@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Sourced by every X session, so act only in Polonic.
+if [ "${DESKTOP_SESSION:-}" = polonic ]; then
+    # GTK 4 apps draw with Cairo: old graphics cards often have slow or broken OpenGL.
+    export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+fi

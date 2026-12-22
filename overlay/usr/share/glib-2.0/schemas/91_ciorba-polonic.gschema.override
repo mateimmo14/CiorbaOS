@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Polonic reads these through gsettings (libadwaita and GTK 4 apps). Only ':XFCE' sections, so Bors is not affected.
+
+[org.gnome.desktop.interface:XFCE]
+gtk-theme='Ciorba-dark'
+icon-theme='Ciorba'
+cursor-theme='DMZ-White'
+color-scheme='prefer-dark'
+font-name='Ubuntu Sans 11'
+monospace-font-name='Ubuntu Sans Mono 13'
+enable-animations=false
+
+[org.gnome.desktop.sound:XFCE]
+theme-name='Ciorba'

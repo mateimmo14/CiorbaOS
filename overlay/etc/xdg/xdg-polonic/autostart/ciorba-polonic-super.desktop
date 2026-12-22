@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Tasta Super
+Comment=O apăsare pe tasta Super deschide meniul
+Exec=xcape -e "Super_L=Alt_L|Pause;Super_R=Alt_L|Pause"
+TryExec=xcape
+NoDisplay=true
+Terminal=false

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Preferred applications (the user can change them in the settings manager).
+WebBrowser=epiphany
+TerminalEmulator=xfce4-terminal
+FileManager=thunar
