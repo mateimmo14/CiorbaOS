@@ -37,7 +37,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**2026-12-22 (feature branch `feature/v1.1-bucatarie`, for v1.1, NOT released; version strings still 1.0.0).**
+**2026-12-22 (feature branch `feature/v1.1-bucatarie`, merged to `main`, v1.1.0).**
 Owner picked four features. None has run in a live GNOME 46 session yet.
 - **Citește eticheta** (`ocr.js`, `ocr-logic.js`; `Super+Shift+T` or „Poză la oală"): select an area, Tesseract (`ron+eng`,
   offline) puts the text in the clipboard. The picture stays in memory and the text is never logged. Uses the private
@@ -435,7 +435,8 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others), except the GNOME Shell extensions (`bors-shell@ciorba.os`, `tarhon-lock@ciorba.os`), which are `GPL-2.0-or-later` (updated 2026-12-20). New files get the matching SPDX header.
 * No VirtualBox Guest Additions on arm64 (owner decision, 2026-12-20): do not pursue arm64 Guest Additions or shared-clipboard workarounds; leave existing amd64 packages unchanged.
 * **v2 roadmap (owner decision, 2026-12-20):** v2 will add a secondary desktop environment (v1.0 „Burtă” stays single-ISO on Ubuntu + Bors Desktop / GNOME 46 with Gusturi „Mod ușor” and Store app bundles).
-* Release names: the owner chooses. Soups until 0.3, ingredients from 0.4 (0.4 Cimbru).
+* Release names (owner decision, 2026-12-22): **only major versions (v2, v3...) get a name**, chosen by the owner. Minor and patch
+  releases such as 1.1 have none: keep `OS_CODENAME=""` in `build/config.env`. Earlier names stay in history.
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
 * Other models: each on its own branch + PRs; Claude reviews and merges when the owner says so.
 * Chosen product ideas: the computer is a pot of soup (gauge), one terminal named Oala (kitty), no snaps, Store shows all of Flathub, installer app presets, auto security updates, releases for amd64 **and** arm64.

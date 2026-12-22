@@ -17,9 +17,18 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 1.0 „Burtă” in development** (not yet deployed to `deploy`; live downloads serve the latest published release).
+> **Status: 1.1.** The [Releases page](https://github.com/mateimmo14/CiorbaOS/releases) always has the latest published ISOs.
 > Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot; arm64: UEFI).
 > Read [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## What's new in 1.1
+
+- **Citește eticheta:** copy text from any part of the screen (`Super+Shift+T`), offline, in Romanian and English.
+- **Calendarul bucătăriei:** Romanian holidays, name days and Orthodox fasting days in the clock popup.
+- **Cursul zilei:** live BNR exchange rates in `Super+K` and Pipeta, with an offline fallback.
+- **Sunete de bucătărie:** a kitchen sound theme, with its own sound when the timer ends.
+- **Foc continuu** shows which apps keep the screen awake, and **Fără ceapă** mutes one app's notifications for an hour.
+- Romanian search keywords for apps and settings.
 
 ## What's new in 1.0 „Burtă”
 
@@ -28,9 +37,6 @@ its own app store and an installer. The jokes live in the names, never in the er
   **Poză la oală** (quick screenshot & screencast menu), **Împarte la masă** (window tiling presets with accent preview),
   **Volum pe oale** (per-app volume mixer), power profiles, lock-screen weather + Radio pill, 4-stage automatic theme schedule,
   and customizable top-bar/menu visibility toggles.
-- **In development for 1.1:** **Citește eticheta** (`Super+Shift+T`, copy text from any part of the screen, offline),
-  **Calendarul bucătăriei** (Romanian holidays, name days and fasting days in the clock popup), **Cursul zilei** (live BNR
-  exchange rates in `Super+K`), and **Sunete de bucătărie** (kitchen sound theme).
 - **3-mode Layout Switcher & Mod ușor:** switch between **Bors Clasic**, **Masă tradițională**, and **Compact** in **Gusturi**
   (single ISO — no extra flavours; **v2** is planned to add a secondary desktop environment), plus **Mod ușor** to turn off
   animations, video screensavers, and widgets in one click.
