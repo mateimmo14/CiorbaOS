@@ -3,5 +3,5 @@
 Type=Application
 Name=Sunet de autentificare
 Exec=canberra-gtk-play -i desktop-login
-OnlyShowIn=GNOME;
+OnlyShowIn=GNOME;XFCE;
 NoDisplay=true

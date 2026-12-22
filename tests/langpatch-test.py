@@ -66,13 +66,23 @@ for p in files:
         check(all(isinstance(f, str) and f.strip() != "" for f in forms), "%s: empty translation for %r" % (p, k))
         if isinstance(v, list):
             check("\0" in k and len(forms) == 3, "%s: plural entry needs a \\0 key and 3 forms: %r" % (p, k))
-        kk = k.split("\0")[0]
-        for f in forms:
-            check(k.split("\0")[0].count("_") == f.count("_"), "%s: mnemonic underscores differ: %r -> %r" % (p, k, f))
+        for i, f in enumerate(forms):
+            kk = k.split("\0")[0 if i == 0 else -1]  # the first form answers the singular, the others the plural
+            check(kk.count("_") == f.count("_"), "%s: mnemonic underscores differ: %r -> %r" % (p, k, f))
             check(kk.count("%s") == f.count("%s") and kk.count("%d") == f.count("%d"), "%s: placeholders differ: %r" % (p, k))
             check(kk.count("{0}") == f.count("{0}"), "%s: {0} differs: %r" % (p, k))
             if kk.endswith(";"):  # desktop-file keyword lists
                 check(kk.count(";") == f.count(";") and f.endswith(";"), "%s: ';' count differs (keywords): %r" % (p, k))
+
+for dom in ("xfce4-whiskermenu-plugin", "xfce4-pulseaudio-plugin", "xfce4-screensaver", "xfce4-taskmanager", "pavucontrol",
+            "xfce4-clipman-plugin", "lightdm-gtk-greeter", "thunar"):  # the gettext domains of the Polonic packages
+    check(os.path.join(TRANS, "ro", dom + ".json") in files, "no translation file for " + dom)
+whisker = json.load(open(os.path.join(TRANS, "ro", "xfce4-whiskermenu-plugin.json"), encoding="utf-8"))
+check({"Search the Web", "Search for Files"} <= set(whisker), "the whisker menu search actions are not translated")
+for p in files:
+    for v in json.load(open(p, encoding="utf-8")).values():
+        for f in v if isinstance(v, list) else [v]:
+            check("xfce" not in f.lower(), "%s shows XFCE to the user: %r" % (p, f))
 
 # ---- a synthetic base catalog (always run) ------------------------------------------
 tmp = tempfile.mkdtemp(prefix="langpatch-test-")

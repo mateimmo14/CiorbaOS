@@ -2,6 +2,6 @@
 Type=Application
 Name=Pregătirea sesiunii live CiorbaOS
 Exec=/usr/lib/ciorba/live-session.sh
-OnlyShowIn=GNOME;
+OnlyShowIn=GNOME;XFCE;
 X-GNOME-Autostart-enabled=true
 NoDisplay=true

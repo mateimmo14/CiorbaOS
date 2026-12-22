@@ -1,0 +1,298 @@
+{
+ "": "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n",
+ "%d file\u0000%d files": [
+  "%d fișier",
+  "%d fișiere",
+  "%d de fișiere"
+ ],
+ "%d folder\u0000%d folders": [
+  "%d dosar",
+  "%d dosare",
+  "%d de dosare"
+ ],
+ "%dx%d pixel\u0000%dx%d pixels": [
+  "%dx%d pixel",
+  "%dx%d pixeli",
+  "%dx%d de pixeli"
+ ],
+ "%lu hour remaining (%s/sec)\u0000%lu hours remaining (%s/sec)": [
+  "%lu oră rămasă (%s/s)",
+  "%lu ore rămase (%s/s)",
+  "%lu de ore rămase (%s/s)"
+ ],
+ "%lu minute remaining (%s/sec)\u0000%lu minutes remaining (%s/sec)": [
+  "%lu minut rămas (%s/s)",
+  "%lu minute rămase (%s/s)",
+  "%lu de minute rămase (%s/s)"
+ ],
+ "%lu second remaining (%s/sec)\u0000%lu seconds remaining (%s/sec)": [
+  "%lu secundă rămasă (%s/s)",
+  "%lu secunde rămase (%s/s)",
+  "%lu de secunde rămase (%s/s)"
+ ],
+ "%u item\u0000%u items": [
+  "%u element",
+  "%u elemente",
+  "%u de elemente"
+ ],
+ "%u item (%s, %s)\u0000%u items (%s, %s)": [
+  "%u element (%s, %s)",
+  "%u elemente (%s, %s)",
+  "%u de elemente (%s, %s)"
+ ],
+ "%s used (%.0f%%)  |  %s free (%.0f%%)": "%s ocupat (%.0f%%)  |  %s liber (%.0f%%)",
+ "0 items": "0 elemente",
+ "<a href=\"volman-config:\">Configure</a> the management of removable drives,\ndevices and media.": "<a href=\"volman-config:\">Configurează</a> gestionarea unităților,\ndispozitivelor și mediilor amovibile.",
+ "Add the selected folder to the shortcuts side pane\u0000Add the selected folders to the shortcuts side pane": [
+  "Adaugă dosarul ales la scurtături",
+  "Adaugă dosarele alese la scurtături",
+  "Adaugă dosarele alese la scurtături"
+ ],
+ "Are you sure that you want to permanently\ndelete the selected file?\u0000Are you sure that you want to permanently\ndelete the %u selected files?": [
+  "Sigur vrei să ștergi definitiv\nfișierul ales?",
+  "Sigur vrei să ștergi definitiv\ncele %u fișiere alese?",
+  "Sigur vrei să ștergi definitiv\ncele %u de fișiere alese?"
+ ],
+ "Browse all local and remote disks and folders accessible from this computer": "Răsfoiește toate discurile și dosarele accesibile de pe acest calculator",
+ "Browse the computer": "Răsfoiește calculatorul",
+ "By D_eletion Date": "După data _ștergerii",
+ "By Modification _Date": "După _data modificării",
+ "By _Name": "După _nume",
+ "By _Size": "După _mărime",
+ "By _Type": "După _tip",
+ "Cancel search for files": "Oprește căutarea",
+ "Capacity:": "Capacitate:",
+ "Compact View": "Vedere compactă",
+ "Comparing checksums...": "Se compară sumele de control…",
+ "Configure _Toolbar...": "Configurează _bara de unelte…",
+ "Configure the Toolbar": "Configurează bara de unelte",
+ "Configure the toolbar": "Configurează bara de unelte",
+ "Content:": "Conținut:",
+ "Copy": "Copiază",
+ "Create File": "Creează fișier",
+ "Create Folder": "Creează dosar",
+ "Create directory": "Creează dosar",
+ "Created:": "Creat:",
+ "Custom": "Personalizat",
+ "Create a link to the selected file on the desktop\u0000Create links to the selected files on the desktop": [
+  "Creează pe desktop o legătură la fișierul ales",
+  "Creează pe desktop legături la fișierele alese",
+  "Creează pe desktop legături la fișierele alese"
+ ],
+ "Create a symbolic link for the selected file\u0000Create a symbolic link for each selected file": [
+  "Creează o legătură simbolică pentru fișierul ales",
+  "Creează câte o legătură simbolică pentru fiecare fișier ales",
+  "Creează câte o legătură simbolică pentru fiecare fișier ales"
+ ],
+ "De_fault Order": "Ordinea _implicită",
+ "Delete saved view settings for this folder": "Șterge setările de vedere salvate pentru acest dosar",
+ "Desktop (Create Link)\u0000Desktop (Create Links)": [
+  "Desktop (creează legătură)",
+  "Desktop (creează legături)",
+  "Desktop (creează legături)"
+ ],
+ "Display recently used files": "Arată fișierele folosite recent",
+ "Empty Trash": "Golește coșul",
+ "Error removing file: %s": "Eroare la eliminarea fișierului: %s",
+ "E_xecute": "E_xecută",
+ "Execute the selected file\u0000Execute the selected files": [
+  "Execută fișierul ales",
+  "Execută fișierele alese",
+  "Execută fișierele alese"
+ ],
+ "Failed to browse the computer": "Calculatorul nu poate fi răsfoit",
+ "Failed to compress %d file\u0000Failed to compress %d files": [
+  "Nu am putut arhiva %d fișier",
+  "Nu am putut arhiva %d fișiere",
+  "Nu am putut arhiva %d de fișiere"
+ ],
+ "Failed to open %d file\u0000Failed to open %d files": [
+  "Nu am putut deschide %d fișier",
+  "Nu am putut deschide %d fișiere",
+  "Nu am putut deschide %d de fișiere"
+ ],
+ "Failed to redo operation '%s'": "Operația „%s” nu a putut fi refăcută",
+ "Failed to undo operation '%s'": "Operația „%s” nu a putut fi anulată",
+ "File Manager Settings": "Setările Cămării",
+ "File Transfer": "Transfer de fișiere",
+ "Flash Drive": "Stick USB",
+ "Folder permissions": "Permisiunile dosarului",
+ "Free space: %s": "Spațiu liber: %s",
+ "Harddisk": "Hard disk",
+ "Highlight": "Evidențiere",
+ "Image Preview": "Previzualizare imagine",
+ "Include subfolders:": "Include subdosarele:",
+ "Keyboard _Shortcut:": "_Scurtătură de tastatură:",
+ "Last Modified": "Ultima modificare",
+ "Last Modified: %s": "Ultima modificare: %s",
+ "List View": "Vedere listă",
+ "Location Bar": "Bara de locație",
+ "Ma_ke Link\u0000Ma_ke Links": [
+  "Creează _legătură",
+  "Creează _legături",
+  "Creează _legături"
+ ],
+ "Mount and open %s (%s)": "Montează și deschide %s (%s)",
+ "Move": "Mută",
+ "Move the selected file to the Trash\u0000Move the selected files to the Trash": [
+  "Mută fișierul ales la coș",
+  "Mută fișierele alese la coș",
+  "Mută fișierele alese la coș"
+ ],
+ "Moving files ...": "Se mută fișierele…",
+ "Open %d New Window\u0000Open %d New Windows": [
+  "Deschide %d fereastră nouă",
+  "Deschide %d ferestre noi",
+  "Deschide %d de ferestre noi"
+ ],
+ "Open Item Location": "Deschide locația elementului",
+ "Open folders": "Deschide dosarele",
+ "Open in New _Tab\u0000Open in %d New _Tabs": [
+  "Deschide în _filă nouă",
+  "Deschide în %d _file noi",
+  "Deschide în %d de _file noi"
+ ],
+ "Open in New _Window\u0000Open in %d New _Windows": [
+  "Deschide în fereastră _nouă",
+  "Deschide în %d ferestre _noi",
+  "Deschide în %d de ferestre _noi"
+ ],
+ "Open the desktop folder": "Deschide dosarul Desktop",
+ "Open the home folder": "Deschide dosarul personal",
+ "Open the selected directory in new tab\u0000Open the selected directories in %d new tabs": [
+  "Deschide dosarul ales în filă nouă",
+  "Deschide dosarele alese în %d file noi",
+  "Deschide dosarele alese în %d de file noi"
+ ],
+ "Open the selected directory in new window\u0000Open the selected directories in %d new windows": [
+  "Deschide dosarul ales în fereastră nouă",
+  "Deschide dosarele alese în %d ferestre noi",
+  "Deschide dosarele alese în %d de ferestre noi"
+ ],
+ "Open the selected file\u0000Open the selected files": [
+  "Deschide fișierul ales",
+  "Deschide fișierele alese",
+  "Deschide fișierele alese"
+ ],
+ "Open the selected file with the default application\u0000Open the selected files with the default applications": [
+  "Deschide fișierul ales cu aplicația implicită",
+  "Deschide fișierele alese cu aplicațiile implicite",
+  "Deschide fișierele alese cu aplicațiile implicite"
+ ],
+ "Open/Close Split View": "Vedere împărțită",
+ "Optical Drive": "Unitate optică",
+ "Paste the clipboard": "Lipește din clipboard",
+ "Paused": "În pauză",
+ "Permanently delete the selected file\u0000Permanently delete the selected files": [
+  "Șterge definitiv fișierul ales",
+  "Șterge definitiv fișierele alese",
+  "Șterge definitiv fișierele alese"
+ ],
+ "Prepare the selected file to be copied with a Paste command\u0000Prepare the selected files to be copied with a Paste command": [
+  "Pregătește fișierul ales pentru copiere cu Lipește",
+  "Pregătește fișierele alese pentru copiere cu Lipește",
+  "Pregătește fișierele alese pentru copiere cu Lipește"
+ ],
+ "Prepare the selected file to be moved with a Paste command\u0000Prepare the selected files to be moved with a Paste command": [
+  "Pregătește fișierul ales pentru mutare cu Lipește",
+  "Pregătește fișierele alese pentru mutare cu Lipește",
+  "Pregătește fișierele alese pentru mutare cu Lipește"
+ ],
+ "Queued": "În așteptare",
+ "Redo the latest operation": "Refă ultima operație",
+ "Removable Drive": "Unitate amovibilă",
+ "Remove File\u0000Remove Files": [
+  "Elimină fișierul",
+  "Elimină fișierele",
+  "Elimină fișierele"
+ ],
+ "Rename": "Redenumește",
+ "Rename the selected file\u0000Rename the selected files": [
+  "Redenumește fișierul ales",
+  "Redenumește fișierele alese",
+  "Redenumește fișierele alese"
+ ],
+ "Restore Selected Items": "Restaurează elementele alese",
+ "Restore the selected file to its original location\u0000Restore the selected files to its original location": [
+  "Restaurează fișierul ales la locul lui",
+  "Restaurează fișierele alese la locul lor",
+  "Restaurează fișierele alese la locul lor"
+ ],
+ "Search": "Caută",
+ "Security:": "Securitate:",
+ "Select all files but not those currently selected": "Inversează selecția",
+ "Send %d file as compressed archive?\u0000Send %d files as compressed archive?": [
+  "Trimiți %d fișier ca arhivă?",
+  "Trimiți %d fișiere ca arhivă?",
+  "Trimiți %d de fișiere ca arhivă?"
+ ],
+ "Send email": "Trimite e-mail",
+ "Send the selected file to \"%s\"\u0000Send the selected files to \"%s\"": [
+  "Trimite fișierul ales la „%s”",
+  "Trimite fișierele alese la „%s”",
+  "Trimite fișierele alese la „%s”"
+ ],
+ "Set _Background": "Pune ca _fundal",
+ "Set _Default Application...": "Alege aplicația _implicită…",
+ "Set this file as trusted": "Marchează fișierul ca de încredere",
+ "Shortcuts": "Scurtături",
+ "Show action to permanently delete files and folders": "Arată acțiunea de ștergere definitivă",
+ "Show size": "Arată mărimea",
+ "Show size in bytes": "Arată mărimea în octeți",
+ "Size in bytes": "Mărimea în octeți",
+ "Size: ": "Mărime: ",
+ "Side Pane (Add Bookmark)\u0000Side Pane (Add Bookmarks)": [
+  "Panoul lateral (adaugă semn de carte)",
+  "Panoul lateral (adaugă semne de carte)",
+  "Panoul lateral (adaugă semne de carte)"
+ ],
+ "Spl_it View": "Vedere _împărțită",
+ "Status Bar": "Bara de stare",
+ "Switch to Next Tab": "Fila următoare",
+ "Switch to Previous Tab": "Fila anterioară",
+ "System Drive": "Unitatea de sistem",
+ "Tabs and Windows": "File și ferestre",
+ "There is no operation to redo": "Nu e nimic de refăcut",
+ "There is no operation to undo": "Nu e nimic de anulat",
+ "Thumbnails": "Miniaturi",
+ "This will open %d separate file manager window.\u0000This will open %d separate file manager windows.": [
+  "Se va deschide %d fereastră separată.",
+  "Se vor deschide %d ferestre separate.",
+  "Se vor deschide %d de ferestre separate."
+ ],
+ "Trash contains %d file\u0000Trash contains %d files": [
+  "Coșul conține %d fișier",
+  "Coșul conține %d fișiere",
+  "Coșul conține %d de fișiere"
+ ],
+ "USB Drive": "Unitate USB",
+ "U_nselect all Files": "D_eselectează tot",
+ "Unselect all files in this window": "Deselectează toate fișierele din fereastră",
+ "Undo the latest operation": "Anulează ultima operație",
+ "Use \"%s\" to open the selected file\u0000Use \"%s\" to open the selected files": [
+  "Deschide fișierul ales cu „%s”",
+  "Deschide fișierele alese cu „%s”",
+  "Deschide fișierele alese cu „%s”"
+ ],
+ "View": "Vedere",
+ "Warning: you are using the root account. You may harm your system.": "Atenție: folosești contul root. Poți strica sistemul.",
+ "Window": "Fereastră",
+ "_Apply": "_Aplică",
+ "_Bookmarks": "_Semne de carte",
+ "_Compact View": "Vedere _compactă",
+ "_Done": "_Gata",
+ "_Icon View": "Vedere cu _iconițe",
+ "_List View": "Vedere _listă",
+ "_Lock": "_Blochează",
+ "_Next Tab": "Fila _următoare",
+ "_Previous Tab": "Fila _anterioară",
+ "_Redo": "_Refă",
+ "_Remember view settings for each folder": "Ține _minte vederea pentru fiecare dosar",
+ "_Restore and Show": "_Restaurează și arată",
+ "_Search for Files...": "_Caută fișiere…",
+ "_Undo": "_Anulează",
+ "_Stop the Multi-Disk Drive": "_Oprește unitatea cu mai multe discuri",
+ "link to %.*s%s": "legătură la %.*s%s",
+ "link %u to %.*s%s": "legătura %u la %.*s%s",
+ "%.*s (copy %u)%s": "%.*s (copia %u)%s"
+}
