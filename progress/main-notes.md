@@ -13,15 +13,14 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-**Now (2026-12-22, 18:15 local):** release candidate aba5616. arm64 run 51090105270 all green, Bors included. amd64 run
-51090105559: all green except Bors Secure Boot, whose runner hung while installing QEMU; that job was restarted.
-**All five install scenarios pass** on its unpatched ISOs (runs 51099113001 bors, 51099121394 bors-polonic, 51099849955 polonic with
-2 GB, 51099858497 polonic-bors, 51099866026 polonic-autologin): login, automatic login, DNS, apt, no failed units.
-Memory at the empty desktop: Polonic 627 MB, Bors 985 MB.
-Running: real 1.0.0 -> 2.0.0 package upgrade (agent upgrade-test, branch `ci/upgrade-test`), final screenshots (agent ui-shots),
-empty installer slides + black boot background (visuals agent, uncommitted in the main tree).
-Next: commit those, push `feature/polonic` for one last build, pictures on the website, refresh README/AGENTS section 1, merge to
-`main`, then `deploy` with a release-style message (the owner asked for the deploy).
+**Now (2026-12-22, 18:20 local):** aba5616 passed everything (both build runs, five install scenarios, real 1.0.0 -> v2
+package upgrade 51105435848), but the pictures showed two product faults the checks had missed:
+1. `mnt-hgfs.mount` made an ordering cycle; systemd sometimes dropped tmpfiles-setup, accounts-daemon failed and the user saw
+   "S-a ars ciorba!". Fixed in ee9a862, building now: 51107404420 (amd64), 51107404244 (arm64). Proof wanted: all five install
+   scenarios on 51107404420, two of them with 5 extra restarts (agent fix-installer, branch `ci/install-test`).
+2. Polonic: the light look keeps the dark wallpaper. Agent polonic-look is finding the cause; its fix needs one more build.
+Also running: docs refresh (README, AGENTS, tests/README), final Bors screenshots (ui-shots).
+Then: last build, pictures on the website, merge to `main`, `deploy` with a release-style message (the owner asked for the deploy).
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
