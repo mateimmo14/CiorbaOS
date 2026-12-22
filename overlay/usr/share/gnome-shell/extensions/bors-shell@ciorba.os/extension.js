@@ -70,6 +70,8 @@ import {
 } from './timer-logic.js';
 import {PRESETS, openPreset} from './workspace-presets.js';
 import {addScreenshotSearchKeywords} from './search-logic.js';
+import {pollInterval} from './layout-logic.js';
+import {PollTimer} from './poll-timer.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -756,7 +758,6 @@ class BorsButton extends PanelMenu.Button {
 
 
 // ---- Ciorba temperature ---------------------------------------------------------------
-const GAUGE_INTERVAL_S = 5;
 const HOT_NOTIFY_COOLDOWN_US = 10 * 60 * 1000 * 1000;   // at most one "too hot" popup per 10 min
 const WARMUP_US = 3 * 60 * 1000 * 1000;                  // login/boot is always busy: no popups for 3 min
 const STATE_LABEL = {burnt: 'arsă', hot: 'Fierbinte', cold: 'Rece', perfect: 'Perfectă'};
@@ -820,18 +821,29 @@ class CiorbaGauge extends PanelMenu.Button {
         this._lastHotNotify = -Infinity;
         this._startedAt = GLib.get_monotonic_time();
         this._tick();
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, GAUGE_INTERVAL_S, () => {
-            this._tick();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._liteId = settings?.connect('changed::lite-mode-enabled', () => this._sync()) ?? 0;
+        const visibleId = this.connect('notify::visible', () => this._sync());
+        this._sync();
         // Stop the timer whenever the actor goes away, not only when disable() calls destroy() on it.
         this.connect('destroy', () => {
+            this.disconnect(visibleId);
             this._stopBubbles();
-            if (this._timer) {
-                GLib.source_remove(this._timer);
-                this._timer = 0;
-            }
+            this._timer.stop();
+            if (this._liteId)
+                this._settings.disconnect(this._liteId);
+            this._liteId = 0;
         });
+    }
+
+    _sync() {
+        const lite = getBoolSetting(this._settings, 'lite-mode-enabled');
+        if (lite || !this.visible) {
+            this._stopBubbles();
+            if (this._text)
+                this._label.text = this._text;
+        }
+        this._timer.set(pollInterval(this.visible ? 'gauge' : 'gaugeHidden', lite));
     }
 
     _stopBubbles() {
@@ -871,8 +883,10 @@ class CiorbaGauge extends PanelMenu.Button {
         }
         const text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
         this._stopBubbles();
+        this._text = text;
         this._label.text = text;
-        const enabled = () => this._settings?.get_boolean('boiling-animation') && St.Settings.get().enable_animations;
+        const enabled = () => this.visible && this._settings?.get_boolean('boiling-animation')
+            && !getBoolSetting(this._settings, 'lite-mode-enabled') && St.Settings.get().enable_animations;
         if (boiling && enabled()) {
             const frames = ['· °', '° o', 'o °', '° ·'];
             let frame = 0;
@@ -990,7 +1004,6 @@ class NoticeBoard {
 // ---- soup events: disk nearly full, battery nearly empty ---------------------------------------
 // Decisions (thresholds, hysteresis, cooldown, warm-up) live in soup-logic.js. Last notification times are
 // remembered in $XDG_STATE_HOME/ciorba/soup-events.json, so a re-login does not repeat a popup within its cooldown.
-const SOUP_INTERVAL_S = 60;
 const UPOWER_DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
 
 class SoupEvents {
@@ -1017,19 +1030,19 @@ class SoupEvents {
                         log(`bors-shell: UPower not available (${e.message})`);
                 }
             });
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, SOUP_INTERVAL_S, () => {
-            try {
-                this._tick();
-            } catch (e) {
-                logError(e, 'bors-shell: soup events check failed');
-            }
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._ids = ['soup-events-enabled', 'lite-mode-enabled'].map(key =>
+            settings.connect(`changed::${key}`, () => this._sync()));
+        this._sync();
+    }
+
+    // No wake-ups while the warnings are off.
+    _sync() {
+        this._timer.set(this._settings.get_boolean('soup-events-enabled')
+            ? pollInterval('soup', getBoolSetting(this._settings, 'lite-mode-enabled')) : 0);
     }
 
     _tick() {
-        if (!this._settings.get_boolean('soup-events-enabled'))
-            return;
         const sinceStartMs = (GLib.get_monotonic_time() - this._startedAt) / 1000;
         const nowMs = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
 
@@ -1103,10 +1116,10 @@ class SoupEvents {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
         this._cancellable.cancel();
         this._upower = null;
     }
@@ -1121,14 +1134,19 @@ class BreakReminder {
         this._last = GLib.get_monotonic_time();
         this._wasEnabled = false;
         this._idle = global.backend.get_core_idle_monitor();
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Break.TICK_MS, () => {
-            try {
-                this._tick();
-            } catch (e) {
-                logError(e, 'bors-shell: break reminder failed');
-            }
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._ids = ['break-reminder-enabled', 'lunch-break-enabled', 'lite-mode-enabled'].map(key =>
+            settings.connect(`changed::${key}`, () => this._sync()));
+        this._sync();
+    }
+
+    // No wake-ups while both reminders are off.
+    _sync() {
+        const reminder = this._settings.get_boolean('break-reminder-enabled');
+        if (!reminder)
+            this._wasEnabled = false;                  // switched on again: count from zero
+        this._timer.set(reminder || this._settings.get_boolean('lunch-break-enabled')
+            ? pollInterval('break', getBoolSetting(this._settings, 'lite-mode-enabled')) : 0);
     }
 
     _tick() {
@@ -1168,10 +1186,10 @@ class BreakReminder {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
         this._idle = null;
     }
 }
@@ -1329,18 +1347,20 @@ class AutoTheme {
         this._lastPeriod = null;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._ids = [];
+        this._timer = new PollTimer(() => this._check());
         for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour', 'theme-schedule-mode']) {
             if (hasSchemaKey(settings, key)) {
                 this._ids.push(settings.connect(`changed::${key}`, () => {
                     this._lastPeriod = null;                  // settings changed: apply the right look once
-                    this._check();
+                    this._sync();
                 }));
             }
         }
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, THEME_INTERVAL_S, () => {
-            this._check();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._sync();
+    }
+
+    _sync() {
+        this._timer.set(this._settings.get_boolean('auto-theme-enabled') ? THEME_INTERVAL_S : 0);
         this._check();
     }
 
@@ -1384,10 +1404,7 @@ class AutoTheme {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
         for (const id of this._ids)
             this._settings.disconnect(id);
         this._ids = [];

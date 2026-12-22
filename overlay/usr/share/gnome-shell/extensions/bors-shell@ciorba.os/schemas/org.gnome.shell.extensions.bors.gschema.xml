@@ -136,7 +136,7 @@
     </key>
     <key name="lite-mode-enabled" type="b">
       <default>false</default>
-      <summary>Lightweight mode disabling animations, video screensavers, and widgets</summary>
+      <summary>Lightweight mode: no animations, video screensavers or widgets, and less frequent background checks</summary>
     </key>
     <key name="lite-mode-backup" type="s">
       <default>''</default>

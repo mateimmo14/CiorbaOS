@@ -339,7 +339,9 @@ class GusturiWindow(Adw.ApplicationWindow):
     def _build_lite_row(self):
         row = Adw.SwitchRow(
             title="Mod ușor",
-            subtitle="Oprește animațiile, fundalurile video și widgeturile pentru calculatoare mai vechi sau VM-uri",
+            subtitle="Pentru calculatoare mai vechi sau VM-uri. Oprește animațiile, economizorul de ecran și "
+                     "widgeturile și verifică mai rar procesorul, memoria, discul, bateria și vremea, "
+                     "așa că avertismentele pot întârzia puțin",
         )
         row.set_active(self._lite_active)
         row.connect("notify::active", self._on_lite_toggled)
