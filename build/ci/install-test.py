@@ -348,11 +348,14 @@ def boot_live(g):
         if not chosen and bt.grub_menu_visible(*g.frame()):
             g.key("ret")
             chosen = True
-            time.sleep(60)
+            time.sleep(100)
         if chosen:
             # This works once the desktop is there; the console answers a moment later.
+            for key in ("shift", "alt", "ctrl"):   # one pressed while the desktop took over may have got stuck
+                g.key(key)
             g.key("alt-f2", 2.5)
             g.type("sudo systemctl start serial-getty@ttyS0")
+            g.shot("00-command")
             g.key("ret", 5)
             if "login:" in g.serial.text:
                 g.park()
