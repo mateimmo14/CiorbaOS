@@ -224,7 +224,8 @@ class Serial:
         """(exit code, output) of one command."""
         self.count += 1
         start = len(self.text)
-        self.send(f"{command}\necho \"<$?:{self.count}>\"\n")
+        # Without /dev/null, apt or dpkg could swallow the line with the marker.
+        self.send(f"{{ {command}\n}} </dev/null; echo \"<$?:{self.count}>\"\n")
         found = self.wait(rf"^(.*?)<(\d+):{self.count}>", start, timeout)
         if not found:
             raise RuntimeError(f"no answer on the serial console within {timeout}s: {command[:80]}")
