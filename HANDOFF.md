@@ -1,3 +1,8 @@
+## v2 „Perișoare” (2026-12-22, local branch `feature/v2`, not pushed yet)
+Owner decisions: v2 is named „Perișoare” and adds a separate XFCE ISO for weak PCs (amd64 + arm64). Performance fixes for all ISOs ship in v2 too; there is no 1.2 release. No deploy until the owner asks. The XFCE desktop needs its own name, not "XFCE"; suggested Zeamă Desktop, owner has not picked. KDE comes later. The installer should offer extra desktops.
+Now: subagents are working on zram + earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit, and a design for the XFCE edition and package split. Nothing reviewed, committed or tested yet.
+Next: review and commit the performance work, then implement the XFCE design. Bump versions to 2.0.0 „Perișoare” (ISO label CIORBAOS_2_0) after that work lands. Known blocker: ciorba-release depends on ciorba-desktop, which depends on gnome-shell.
+
 ## v1.1 kitchen features (2026-12-22, `feature/v1.1-bucatarie`)
 Now: Citește eticheta (OCR), Calendarul bucătăriei, Cursul zilei (BNR) and Sunete de bucătărie are pushed on the feature branch. NOT on `main` or `deploy`. Version strings still 1.0.0; the owner has not picked a v1.1 name. Details in AGENTS.md §1 on that branch.
 Verified on macOS: new Node/Python tests, schema, JS syntax, one real BNR fetch. Not run there: tests needing `gi`, `yaml`, `dpkg` or `/proc`.
