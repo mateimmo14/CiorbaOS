@@ -6,8 +6,10 @@ Proof: the built ISO + changed files, booted in QEMU/KVM on GitHub (runs 5108207
    etc/X11/Xsession.d/96ciorba-polonic (replaces 56) does it for Polonic only. Works with LightDM and with GDM.
 2. Bun venit was light: no portal offered Settings (gtk.portal has UseIn=gnome) and libadwaita asks only the portal.
    Fix: etc/xdg/xdg-polonic/xdg-desktop-portal/portals.conf.
-3. Super opens the menu now (same cause as 1). Keyboard "ro" in the Polonic image, panel shows RO.
+3. Super opens the menu now (same cause as 1). Panel shows RO.
 4. Desktop label "Instalează CiorbaOS" in full on two lines (gtk-extra-3.0.css).
 5. boot-test.py fails on a stock look (Polonic ISO, by file name); without KVM it waits up to --timeout.
-Untested: arm64/no-KVM wait, a really installed system, the image step that sets the keyboard.
-Open: the Bors live keyboard is US, not Romanian; Bun venit has no taskbar icon in Polonic.
+Untested: arm64/no-KVM wait, a really installed system, the setup.sh keyboard step in a real build.
+Follow-ups DONE (run 51088167900): keyboard "ro" moved to build/chroot/setup.sh for both editions (no gsettings default:
+gsd-keyboard copies /etc/default/keyboard at the first login when the user has none; Bors live shows [('xkb','ro')]);
+every CiorbaOS GTK app sets its window icon; AGENTS.md path; dark Bun venit also confirmed on Bors + Polonic via GDM.
