@@ -16,3 +16,12 @@ Follow-ups for other tasks:
 - Whisker ro catalog lacks "Search the Web" and "Search for Files" (translations task).
 
 Untested until a booted system: panel layout, theme, wallpaper, shortcuts, xcape, LightDM, notification.
+
+## Follow-ups (done, uncommitted): touchpads and xcape
+- New: overlay/usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf (tap, natural scroll, off while typing).
+- New: overlay/usr/lib/ciorba/polonic/touchpad-setup + xdg-polonic/autostart/ciorba-polonic-touchpad.desktop.
+  Why: xfce4-settings 4.18 cannot save "natural scrolling off" unless a value is already stored in the
+  xfconf channel "pointers" (dialogs/mouse-settings/main.c, mouse_settings_device_save). Needs xinput.
+- xcape added to build/packages-polonic.list. Both tests pass.
+- For the package split: own usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf; Depends add xinput.
+- Untested: everything on a real touchpad.
