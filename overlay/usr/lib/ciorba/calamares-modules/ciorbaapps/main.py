@@ -23,11 +23,17 @@
 import os
 import platform
 import shutil
+import subprocess
+import time
 
 import libcalamares
 from libcalamares.utils import debug, target_env_call, warning
 
 FALLBACK_DNS = ("1.1.1.1", "9.9.9.9")
+# Small files over plain http, tried in order; the first is on the server the packages come from.
+MIRROR = "archive.ubuntu.com/ubuntu" if platform.machine() == "x86_64" else "ports.ubuntu.com/ubuntu-ports"
+ONLINE_URLS = (f"http://{MIRROR}/dists/noble/Release.gpg", "http://detectportal.firefox.com/success.txt",
+               "http://example.com")
 # In the target. Adds a desktop completely or not at all, and keeps the ISO's own session as the default one.
 DESKTOP_INSTALL = ["/usr/lib/ciorba/store-helper", "desktop-install"]
 DESKTOP_DONE = (0, 4)  # 4: installed, but the login settings could not be updated
@@ -175,11 +181,31 @@ def _say(text, progress):
     libcalamares.job.setprogress(progress)
 
 
+def _online():
+    """Is there internet right now? Calamares' own `hasInternet` is from when the installer was opened, so it is
+    not used. Gives up after about a minute; without a network it takes a few seconds."""
+    for attempt in range(2):
+        if attempt:
+            time.sleep(5)
+        for url in ONLINE_URLS:
+            try:
+                if subprocess.run(["curl", "-fsS", "-m", "8", "-o", "/dev/null", url],
+                                  stdin=subprocess.DEVNULL, timeout=10).returncode == 0:
+                    return True
+            except subprocess.TimeoutExpired:
+                pass
+            except OSError as error:
+                warning(f"ciorbaapps: cannot test the network, trying anyway: {error}")
+                return True
+    return False
+
+
 def _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing):
     """Install everything chosen. `missing` starts full and loses each thing that made it."""
     if steam and target_env_call(["dpkg", "--add-architecture", "i386"]) != 0:
         warning("ciorbaapps: could not enable i386 for Steam")
-    if not gs.value("hasInternet"):
+    _say("Se verifică internetul…", 0.02)
+    if not _online():
         warning("ciorbaapps: no internet, skipping: " + " ".join(missing))
         return
 

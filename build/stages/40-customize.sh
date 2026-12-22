@@ -58,11 +58,19 @@ grep -qx "var current = \"$DESKTOP\"" "$branding/Desktops.js" || { echo "Desktop
 sed -i "s/^\( *versionedName: .*\)\$/\1 · $DESKTOP_NAME/" "$branding/branding.desc"
 grep -q "^ *versionedName: .* · $DESKTOP_NAME\$" "$branding/branding.desc" || { echo "branding.desc does not name $DESKTOP_NAME" >&2; exit 1; }
 
+# Our Romanian for the installer: Calamares loads these before its own, incomplete catalogue.
+lang="$CHROOT/usr/share/calamares/lang"
+install -d -m 0755 "$lang"
+for name in calamares kb; do
+  /usr/lib/qt5/bin/lrelease -silent "$ROOT/build/installer/${name}_ro.ts" -qm "$lang/${name}_ro.qm"
+done
+
 # Fail early if something we depend on is missing.
 for f in usr/share/ciorba/ciorbafetch.png etc/skel/.face usr/share/backgrounds/ciorba/ciorba-de-seara.jpg \
          usr/share/backgrounds/ciorba/smantana.jpg usr/share/backgrounds/ciorba/default-dark.jpg \
          usr/share/backgrounds/ciorba/default-light.jpg usr/share/icons/hicolor/scalable/apps/ciorba-logo.svg \
-         usr/lib/ciorba/rebrand.sh usr/share/plymouth/themes/ciorba/logo.png; do
+         usr/lib/ciorba/rebrand.sh usr/share/plymouth/themes/ciorba/logo.png \
+         usr/share/calamares/lang/calamares_ro.qm usr/share/calamares/lang/kb_ro.qm; do
   [ -e "$CHROOT/$f" ] || { echo "MISSING in image: /$f" >&2; exit 1; }
 done
 

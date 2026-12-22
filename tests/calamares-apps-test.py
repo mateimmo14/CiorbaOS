@@ -3,16 +3,21 @@
 # SPDX-FileCopyrightText: 2026 mateimmo14
 """Checks the installer's app choices: ids in the chooser files match ciorbaapps.conf, every apt
 package exists (needs apt lists, e.g. on Ubuntu 24.04), and the job logic works against a fake
-libcalamares (no real install, no root).
+libcalamares (no real install, no root), and the installer's Romanian texts are well formed.
 
   /usr/bin/python3.12 tests/calamares-apps-test.py
 """
 import importlib.util
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import types
+import xml.etree.ElementTree as ET
+from unittest.mock import patch
 
 import yaml
 
@@ -37,6 +42,43 @@ cleanup = [c if isinstance(c, str) else c["command"] for c in load("shellprocess
 assert "systemctl enable NetworkManager || true" in cleanup and "/usr/lib/ciorba/set-display-manager || true" in cleanup
 assert not any("gdm3" in c or "/usr/share/ciorba" in c for c in cleanup), "no login manager by name; keep the retry files"
 assert load("users.conf")["doAutologin"] is False
+# Calamares counts an HTTP error, a redirect without a body and a 204 as "offline", and tries only these.
+urls = load("welcome.conf")["requirements"]["internetCheckUrl"]
+assert len(urls) > 1 and all(u.startswith("http://") for u in urls) and "http://archive.ubuntu.com" not in urls
+
+# --- Romanian for Calamares ---------------------------------------------------------
+texts = {}
+for name in ("calamares", "kb"):
+    ts = ET.parse(os.path.join(REPO, f"build/installer/{name}_ro.ts")).getroot()
+    assert ts.get("language") == "ro_RO", "lrelease needs it for the plural forms"
+    texts[name] = {}
+    for context in ts.iter("context"):
+        for m in context.iter("message"):
+            key = (context.findtext("name"), m.findtext("source"), m.findtext("comment") or "")
+            forms = [f.text for f in m.iter("numerusform")] or [m.findtext("translation")]
+            assert key not in texts[name], f"twice: {key}"
+            assert len(forms) == (3 if m.get("numerus") else 1) and all(forms), key
+            places = lambda t: set(re.findall(r"%[0-9n]", t))  # noqa: E731
+            assert all(places(f) <= places(key[1]) for f in forms) and places(forms[-1]) == places(key[1]), key
+            assert not set("şţŞŢ") & set("".join(forms)), f"cedilla: {key}"
+            texts[name][key] = forms[0]
+    # without the dependency every text that is not in our file would turn English
+    assert [d.get("catalog") for d in ts.iter("dependency")] == ([":/lang/calamares_ro"] if name == "calamares" else [])
+    if name == "kb":
+        assert not any(k[2] for k in texts[name]), "Calamares looks keyboard names up without a comment"
+for key in (("Config", "<h1>Welcome to the %1 installer</h1>", ""), ("WelcomePage", "%1 Support", "@action"),
+            ("calamares-sidebar", "About", "@button"), ("LocalePage", "&Change…", "@button"),
+            ("Page_Keyboard", "Keyboard model:", ""), ("Page_Keyboard", "Switch Keyboard:", ""),
+            ("QObject", "Europe", "tz_regions"), ("QObject", "Bucharest", "tz_names")):
+    assert key in texts["calamares"], key
+lrelease = next(filter(None, map(shutil.which, ("/usr/lib/qt5/bin/lrelease", "lrelease", "pyside6-lrelease"))), None)
+if lrelease:
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in texts:
+            subprocess.run([lrelease, "-silent", os.path.join(REPO, f"build/installer/{name}_ro.ts"), "-qm", f"{tmp}/{name}.qm"], check=True)
+        with open(f"{tmp}/calamares.qm", "rb") as f:
+            assert ":/lang/calamares_ro".encode("utf-16-be") in f.read(), "lrelease dropped the dependency"
+print("installer texts OK" + ("" if lrelease else " (lrelease missing: not compiled)"))
 with open(os.path.join(REPO, "overlay/usr/share/calamares/branding/ciorba/Desktops.js"), encoding="utf-8") as file:
     text = file.read()
 assert text.count('\nvar current = "bors"\n') == 1, "the image build rewrites exactly this line"
@@ -99,17 +141,40 @@ spec = importlib.util.spec_from_file_location("ciorbaapps", os.path.join(REPO, "
 job = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(job)
 
-import tempfile  # noqa: E402
+# The network test: our own, short, and never an exception.
+real_online, network = job._online, {"up": True}
+probes = []
+
+
+def fake_curl(answer):
+    def run(argv, **kwargs):
+        probes.append(argv[-1])
+        assert argv[0] == "curl" and kwargs["timeout"] <= 10
+        if isinstance(answer(argv[-1]), Exception):
+            raise answer(argv[-1])
+        return types.SimpleNamespace(returncode=answer(argv[-1]))
+    return run
+
+
+for answer, result, count in (
+        (lambda url: 0, True, 1), (lambda url: 0 if "example" in url else 22, True, 3), (lambda url: 6, False, 6),
+        (lambda url: subprocess.TimeoutExpired("curl", 10), False, 6), (lambda url: FileNotFoundError("curl"), True, 1)):
+    probes.clear()
+    with patch.object(job.subprocess, "run", fake_curl(answer)), patch.object(job.time, "sleep"):
+        assert real_online() is result and len(probes) == count, (result, probes)
+job._online = lambda: network["up"]
 
 root = tempfile.mkdtemp()
 os.makedirs(root + "/etc")
 os.symlink("../run/systemd/resolve/stub-resolv.conf", root + "/etc/resolv.conf")
 
 
+# `hasInternet` always says the opposite of the truth here: the job must not look at it.
 def scenario(label, presets_v, apps_v, internet, fail_rc=0):
     calls.clear()
     gsdata.clear()
-    gsdata.update({"rootMountPoint": root, "packagechooser_presets": presets_v, "packagechooser_apps": apps_v, "hasInternet": internet})
+    gsdata.update({"rootMountPoint": root, "packagechooser_presets": presets_v, "packagechooser_apps": apps_v, "hasInternet": not internet})
+    network["up"] = internet
     rc["value"] = fail_rc
     marker = root + "/var/lib/ciorba/apps-not-installed"
     if os.path.exists(marker):
@@ -170,7 +235,6 @@ if errors:
     sys.exit(1)
 
 # Steam is x86-only. The editor must be staged even when apt has no network.
-from unittest.mock import patch
 with patch.object(job.platform, "machine", return_value="x86_64"):
     inst, marker = scenario("games", "jocuri", "", True)
     assert {"steam-installer", "wine32:i386", "retroarch", "mgba-qt"} <= set(inst[0])
@@ -199,7 +263,8 @@ def desktop(edition, chosen, internet=True, apps="", autologin=None, run=None):
     calls.clear()
     gsdata.clear()
     gsdata.update({"rootMountPoint": root, "packagechooser_presets": "minim", "packagechooser_apps": apps,
-                   "packagechooser_desktops": chosen, "hasInternet": internet})
+                   "packagechooser_desktops": chosen, "hasInternet": not internet})
+    network["up"] = internet
     if autologin:
         gsdata["autoLoginUser"] = autologin
     (target / "etc/ciorba/edition").write_text(f"DESKTOP={edition}\n")
