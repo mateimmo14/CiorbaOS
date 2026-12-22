@@ -11,3 +11,5 @@ Done: README.md (status, 2.0 section, names row, ISO names, RAM lines, arm64 art
 Done: AGENTS.md (v2 entry, names, Polonic names, wallpaper status, §4 item 6, §5, §7 rows). Next: final checks (links, paths), then report.
 
 FINISHED (task 16). Uncommitted in repo: README.md, AGENTS.md, tests/README.md, docs/CUSTOMIZING.md. Nothing committed or pushed to the repo branch. Code issues noted for the main session: see final report.
+
+REFRESH (2026-12-22 evening, coordinator request): README status/editions/minimum/arm64/untested updated; AGENTS §1 v2 entry rewritten, §5 repo map adds install-test.yml, upgrade-test.yml and their scripts; tests/README adds manual workflows section. Website is on feature/polonic, not main. Uncommitted in the main tree.
