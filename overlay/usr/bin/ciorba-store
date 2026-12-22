@@ -27,6 +27,12 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+try:
+    import ciorba_session  # noqa: E402  (ships with ciorba-gusturi; the Store must open without it too)
+except ImportError:
+    ciorba_session = None
+
 APP_ID = "os.ciorba.Store"
 VERSION = "2.0.0"
 CATALOG = os.environ.get("CIORBA_STORE_CATALOG", "/usr/share/ciorba-store/catalog.json")
@@ -42,6 +48,7 @@ PAGE_SIZE = 30          # Flathub hits per "Arată mai multe" page
 ICON_WORKERS = 6
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")  # same rule as store-helper
 USER_AGENT = f"CiorbaStore/{VERSION} (+https://github.com/mateimmo14/CiorbaOS)"
+RUNTIME_NOTE = "Instalează și componente comune, care pot ocupa câteva sute de MB."
 
 # Our category ids -> Flathub main categories (the API takes lower-case ids).
 CATEGORY_TO_FLATHUB = {"internet": "network", "office": "office", "graphics": "graphics", "media": "audiovideo",
@@ -58,11 +65,98 @@ NON_APP = re.compile(r"(^lib|-dev$|-dbg$|-dbgsym$|-doc$|-data$|-common$|-l10n$|-
 
 
 # =========================================================== backend (no GUI) ==
-def load_catalog(path=CATALOG):
+def on_polonic():
+    """True in a running Polonic Desktop session: the Store then puts Ubuntu's apt apps before Flathub."""
+    return ciorba_session is not None and ciorba_session.session() == "polonic"
+
+
+def parse_apt_policy(text):
+    """Package names that `apt-cache policy` (run with LC_ALL=C) reports an installable candidate for."""
+    found, name = set(), None
+    for line in text.splitlines():
+        if line and not line[0].isspace():
+            name = line[:-1] if line.endswith(":") else None
+        elif name and line.strip().startswith("Candidate:") and line.split(":", 1)[1].strip() != "(none)":
+            found.add(name)
+    return found
+
+
+def apt_candidates(names):
+    if not names:
+        return set()
+    try:
+        out = subprocess.run(["apt-cache", "policy", "--"] + list(names), capture_output=True, text=True,
+                             timeout=20, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return parse_apt_policy(out)
+
+
+def apt_alt(app):
+    """The apt package the catalog offers instead of a Flatpak (optional "alt" field), or None."""
+    alt = app.get("alt")
+    if app.get("source") == "flatpak" and isinstance(alt, dict) and alt.get("source") == "apt":
+        ref = alt.get("ref")
+        if isinstance(ref, str) and APT_NAME.match(ref) and not ref.endswith("-"):
+            return ref
+    return None
+
+
+def use_alt(apps, available):
+    """Swap Flatpak entries for their apt "alt" when apt can install it. The Flathub id stays in
+    "flatpak_ref" so the themed collections still find the app."""
+    out = []
+    for app in apps:
+        ref = apt_alt(app)
+        if ref in available:
+            app = dict(app, source="apt", ref=ref, flatpak_ref=app["ref"],
+                       summary=app["alt"].get("summary") or app["summary"])
+        out.append(app)
+    return out
+
+
+def apt_first(apps):
+    """Stable: apt apps before the others, otherwise the order is kept."""
+    return sorted(apps, key=lambda a: a["source"] != "apt")
+
+
+def curated_shelf(catalog, cat, polonic):
+    """(curated apps of the category by name, the ones listed on Explore). `cat` None means "Toate", where
+    only Polonic lists curated apps (the apt ones); the rest is the offline fallback."""
+    curated = sorted((a for a in catalog if cat is None or a["category"] == cat), key=lambda a: a["name"].lower())
+    if polonic:
+        curated = apt_first(curated)
+    if cat is not None:
+        return curated, curated
+    return curated, [a for a in curated if a["source"] == "apt"] if polonic else []
+
+
+def resolve_collection(catalog, col, polonic):
+    """The catalog apps a themed collection names (by ref, id or Flathub id), without duplicates."""
+    by_key = {}
+    for a in catalog:
+        for key in (a["ref"], a["id"], a.get("flatpak_ref")):
+            if key:
+                by_key.setdefault(key, a)
+    out = []
+    for target in col.get("apps") or []:
+        app = by_key.get(target)
+        if app and app not in out:
+            out.append(app)
+    return apt_first(out) if polonic else out
+
+
+def load_catalog(path=CATALOG, polonic=None, candidates=None):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    polonic = on_polonic() if polonic is None else polonic
+    desktop = "polonic" if polonic else "bors"
     # curated Flathub apps that are not built for this CPU (Steam, Spotify, ... on arm64) are left out
-    return data["categories"], filter_arch(data["apps"], machine_arch())
+    apps = filter_arch(data["apps"], machine_arch())
+    apps = [a for a in apps if not a.get("desktops") or desktop in a["desktops"]]
+    if polonic:
+        apps = use_alt(apps, (candidates or apt_candidates)([r for r in map(apt_alt, apps) if r]))
+    return data["categories"], apps
 
 
 def load_catalog_extras(path=CATALOG):
@@ -118,6 +212,16 @@ def installed_flatpak_full():
     except (OSError, subprocess.SubprocessError):
         return {}
     return parse_flatpak_list(out)
+
+
+def flatpak_has_runtime():
+    """False only when flatpak says no runtime is installed yet (the first Flatpak then downloads one)."""
+    try:
+        r = subprocess.run(["flatpak", "list", "--runtime", "--columns=application"],
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return r.returncode != 0 or bool(r.stdout.strip())
 
 
 def installed_flatpak_info():
@@ -938,7 +1042,7 @@ def badge(app):
 # Parts of the system that must never be offered for removal. Keep identical to PROTECTED_APT in
 # /usr/lib/ciorba/store-helper, which enforces it as root (tests/store-protected-test.py compares the two).
 PROTECTED_APT = re.compile(
-    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty|lightdm.*|sddm.*|xfce4-(session|panel|settings|terminal|power-manager|notifyd)|xfwm4|xfdesktop4|xfconf|thunar|policykit-1-gnome|plasma-(desktop|workspace))$")
 
 
 @functools.lru_cache(maxsize=None)
@@ -1249,7 +1353,8 @@ class FlathubFeed(Gtk.Box):
 class StoreWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Ciorba Store", default_width=1000, default_height=720)
-        self.categories, self.catalog = load_catalog()
+        self.polonic = on_polonic()
+        self.categories, self.catalog = load_catalog(polonic=self.polonic)
         self.bundles, self.collections = load_catalog_extras()
         self.installed_apt = set()
         self.installed_fp = set()
@@ -1422,18 +1527,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.progress_pulse_id = 0
 
     def _resolve_collection_apps(self, col):
-        by_key = {}
-        for a in self.catalog:
-            by_key.setdefault(a["ref"], a)
-            by_key.setdefault(a["id"], a)
-        out = []
-        seen = set()
-        for target in col.get("apps") or []:
-            app = by_key.get(target)
-            if app and self.key(app) not in seen:
-                seen.add(self.key(app))
-                out.append(app)
-        return out
+        return resolve_collection(self.catalog, col, self.polonic)
 
     def _build_explore(self):
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -1487,7 +1581,8 @@ class StoreWindow(Adw.ApplicationWindow):
         self.featured_box.append(ft)
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
                            homogeneous=True, row_spacing=14, column_spacing=14)
-        for app in daily_menu(self.catalog, date.today()):
+        menu = [a for a in self.catalog if a["source"] == "apt"] if self.polonic else self.catalog
+        for app in daily_menu(menu, date.today()):
             flow.append(app_card(self, app))
         self.featured_box.append(flow)
         col.append(self.featured_box)
@@ -1652,18 +1747,21 @@ class StoreWindow(Adw.ApplicationWindow):
     def show_category(self, cat):
         """Fill the Explore page for a category (None = everything, popular first)."""
         self.app_list.remove_all()
-        curated = sorted((a for a in self.catalog if cat is None or a["category"] == cat), key=lambda a: a["name"].lower())
-        if cat is not None:
-            for a in curated:
-                self.app_list.append(app_row(self, a))
+        curated, listed = curated_shelf(self.catalog, cat, self.polonic)
+        for a in listed:
+            self.app_list.append(app_row(self, a))
         self.curated_all = curated
-        self.curated_box.set_visible(cat is not None and bool(curated))
+        self.curated_box.set_visible(bool(listed))
         self.featured_box.set_visible(cat is None)
         self.collections_box.set_visible(cat is None and bool(self.collections))
         self.bundles_box.set_visible(cat is None and bool(self.bundles))
-        # on "Toate" the Flathub shelf comes after featured/collections/bundles (curated list is only offline fallback)
+        # on "Toate" the Flathub shelf comes after featured/collections/bundles (curated list is only offline fallback,
+        # except on Polonic, where the curated apt apps are listed right under the featured ones)
         if cat is None:
-            self.explore_col.reorder_child_after(self.collections_box, self.featured_box)
+            if self.polonic:
+                self.explore_col.reorder_child_after(self.curated_box, self.featured_box)
+            self.explore_col.reorder_child_after(self.collections_box,
+                                                 self.curated_box if self.polonic else self.featured_box)
             self.explore_col.reorder_child_after(self.bundles_box, self.collections_box)
             self.explore_col.reorder_child_after(self.fh_box, self.bundles_box)
         else:
@@ -1680,7 +1778,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _feed_state(self, state, count):
         # offline on "Toate": the curated catalog is still there to browse
-        if self.selected_cat is None and hasattr(self, "curated_box"):
+        if self.selected_cat is None and not self.polonic and hasattr(self, "curated_box"):
             if state == "error" and count == 0 and not self.app_list.get_first_child():
                 for a in self.curated_all:
                     self.app_list.append(app_row(self, a))
@@ -1873,6 +1971,9 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def after_update_check(self, ok):
         if ok:
+            if self.polonic:  # fresh package lists can make an apt "alt" installable
+                self.categories, self.catalog = load_catalog(polonic=True)
+                self.show_category(self.selected_cat)
             self.refresh_installed(then=self.check_updates)
         else:
             self.check_id += 1
@@ -1979,6 +2080,8 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def run_search(self, q, gen):
         local = match_catalog(self.catalog, q)
+        if self.polonic:
+            local = apt_first(local)
         self.search_local_done = False
         self.results_list.remove_all()
         for a in local[:60]:
@@ -1990,8 +2093,10 @@ class StoreWindow(Adw.ApplicationWindow):
             if gen != self.search_gen:
                 return
             seen = {(a["source"], a["ref"]) for a in local}
-            for a in [a for a in extra if (a["source"], a["ref"]) not in seen][:40]:
-                self.results_list.append(app_row(self, a))
+            # -1 appends; on Polonic the apt results go above the curated Flatpaks
+            at = sum(a["source"] == "apt" for a in local[:60]) if self.polonic else -1
+            for i, a in enumerate([a for a in extra if (a["source"], a["ref"]) not in seen][:40]):
+                self.results_list.insert(app_row(self, a), at + i if at >= 0 else -1)
             self.search_local_done = True
             self._search_refresh(gen)
 
@@ -2166,6 +2271,17 @@ class StoreWindow(Adw.ApplicationWindow):
         btn.set_halign(Gtk.Align.CENTER)
         btn.add_css_class("pill")
         col.append(btn)
+
+        if app["source"] == "flatpak" and app["ref"] not in self.installed_fp:
+            runtime_note = Gtk.Label(label=RUNTIME_NOTE, wrap=True, justify=Gtk.Justification.CENTER, visible=False)
+            runtime_note.add_css_class("dim-label")
+            col.append(runtime_note)
+
+            def check_runtime():
+                if not flatpak_has_runtime() and alive[0]:
+                    GLib.idle_add(lambda: (runtime_note.set_visible(True), False)[1])
+
+            threading.Thread(target=check_runtime, daemon=True).start()
 
         gallery_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, visible=False)
         carousel = Adw.Carousel(spacing=8, allow_mouse_drag=True, allow_scroll_wheel=True)

@@ -35,7 +35,7 @@ FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 # Parts of the system that the Store must never remove, whatever the user clicks (the GUI shows them as locked
 # too; keep this pattern identical to PROTECTED_APT in /usr/bin/ciorba-store, tests/store-protected-test.py checks).
 PROTECTED_APT = re.compile(
-    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty|lightdm.*|sddm.*|xfce4-(session|panel|settings|terminal|power-manager|notifyd)|xfwm4|xfdesktop4|xfconf|thunar|policykit-1-gnome|plasma-(desktop|workspace))$")
 MAX_EXTRAS = 8
 MAX_REMOVED_WITH = 40  # removing one app must not drag a whole stack of packages with it
 
