@@ -19,3 +19,11 @@ Key facts / problems:
 - Design section 1 says polonic closure is 1204 packages; my approximate resolver gives 1266 (amd64), 1228 (arm64). Only apt-get -s can settle it.
 
 Untested: apt simulation (apt-get -s) on amd64/arm64 not run (no dpkg on this Mac). No build.
+
+Follow-up (done):
+- tests/hardware-test.py: fprintd and libpam-fprintd are looked up in packages.list + packages-bors.list (the check is not weakened). PASS.
+- tests/services-test.py: cups-browsed must be absent from every build/packages*.list (was: packages.list only). PASS.
+- tests/memory-test.py: zram and earlyoom are still in the common list. PASS, no change.
+- Other tests that name the lists: none read them (app-grid, calamares-apps, piper, store-protected only mention "packages" in other senses). tests/apt-smoke.sh needs dpkg (Linux, not run here).
+- Results on macOS: package-lists-test PASS, hardware-test PASS, services-test PASS, memory-test PASS.
+- Still open: build/chroot/setup.sh:27 and build/stages/40-customize.sh:57 read only packages.list until the package-split task lands.
