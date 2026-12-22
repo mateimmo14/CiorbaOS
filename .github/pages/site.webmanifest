@@ -1,7 +1,7 @@
 {
   "name": "CiorbaOS",
   "short_name": "CiorbaOS",
-  "description": "CiorbaOS este un sistem de operare românesc, gratuit și fără reclame, bazat pe Ubuntu 24.04: Bors Desktop, Ciorba Store, instalator și totul în limba română din prima. Descarcă ISO pentru PC și ARM.",
+  "description": "CiorbaOS este un sistem de operare românesc, gratuit și fără reclame, bazat pe Ubuntu 24.04: Bors Desktop sau Polonic Desktop, Ciorba Store, instalator și totul în limba română din prima. Descarcă ISO pentru PC și ARM.",
   "lang": "ro",
   "start_url": "/",
   "display": "browser",
