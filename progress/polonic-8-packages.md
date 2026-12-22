@@ -18,3 +18,7 @@ Files: build/updates/{packages.py,repository.sh,refresh-component.sh,README.md},
 - No workflow runs tests/apt-smoke.sh. It needs dpkg-dev apt-utils gnupg fakeroot and the rendered art.
 
 Untested: building the .debs, tests/apt-smoke.sh (never run), a real upgrade.
+
+## CI fixes (in progress)
+apt-smoke.sh stopped at its first simulated upgrade, tst_extras.qml needs the software renderer. Iterating on the throwaway
+branch `ci/checks` (only checks.yml, push trigger). Real fixes go back uncommitted; the branch gets deleted afterwards.
