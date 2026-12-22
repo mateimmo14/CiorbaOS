@@ -60,6 +60,11 @@ sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/; s/^# *\(ro_RO.UTF-8 UTF-8\)/\1/' /etc/l
 locale-gen
 # Romanian by default (the whole GUI is Romanian); en_US stays generated for people who switch.
 update-locale LANG=ro_RO.UTF-8 LANGUAGE=ro:en
+# The "ro" keyboard layout is the US one, with ă â î ș ț on AltGr. Read by Xorg, LightDM and localed. GNOME copies
+# it into the settings of a user who has no layout yet, at the first login, so no gsettings default: that would
+# win over the layout chosen in the installer, which rewrites this file.
+sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="ro"/' /etc/default/keyboard
+grep -qx 'XKBLAYOUT="ro"' /etc/default/keyboard || { echo "FATAL: cannot set the keyboard layout" >&2; exit 1; }
 echo "Etc/UTC" > /etc/timezone
 ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
 

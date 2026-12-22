@@ -19,7 +19,7 @@ CHANNELS = XDG / "xfce4/xfconf/xfce-perchannel-xml"
 NOTIFIER = OVERLAY / "usr/lib/ciorba/polonic/update-notify"
 OVERRIDE = OVERLAY / "usr/share/glib-2.0/schemas/91_ciorba-polonic.gschema.override"
 SESSION = OVERLAY / "usr/share/xsessions/polonic.desktop"
-XSESSION = OVERLAY / "etc/X11/Xsession.d/56ciorba-polonic"
+XSESSION = OVERLAY / "etc/X11/Xsession.d/96ciorba-polonic"
 LIGHTDM = OVERLAY / "usr/share/lightdm/lightdm.conf.d/60-ciorba-polonic.conf"
 GREETER = OVERLAY / "usr/share/lightdm/lightdm-gtk-greeter.conf.d/50-ciorba.conf"
 TOUCHPAD = OVERLAY / "usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf"
@@ -133,6 +133,8 @@ def test_panel():
     ids = panel["/panels/panel-1/plugin-ids"]
     defined = {k.rsplit("-", 1)[1] for k in panel if k.startswith("/plugins/plugin-") and k.count("/") == 2}
     check(len(ids) == len(set(ids)) and set(ids) == defined, f"plugin ids {ids} != definitions {sorted(defined)}")
+    xkb = next((i for i in ids if panel.get(f"/plugins/plugin-{i}") == "xkb"), None)
+    check(panel.get(f"/plugins/plugin-{xkb}/display-type") == "2", "the keyboard layout must be text, not a flag")
     launchers = []
     for i in ids:
         kind = panel.get(f"/plugins/plugin-{i}")
@@ -157,6 +159,7 @@ def test_other_names():
     for key in ("theme-name", "icon-theme-name", "cursor-theme-name"):
         check(greeter[key] in THEMES, f"greeter {key}")
     check(ini(LIGHTDM)["Seat:*"]["user-session"] == SESSION.stem, "LightDM session name")
+    check(ini(XDG / "xdg-desktop-portal/portals.conf")["preferred"]["default"] == "gtk", "no portal for the dark look")
     check(ini(SESSION)["Desktop Entry"]["DesktopNames"] == "XFCE", "DesktopNames must stay XFCE")
     check(all(s.endswith(":XFCE") for s in ini(OVERRIDE).sections()), "override must only touch :XFCE sections")
 
@@ -184,6 +187,30 @@ def test_environment_snippet():
         out = subprocess.run(["sh", "-c", f'. "$1"; printf %s "${{GSK_RENDERER:-}}"', "sh", str(XSESSION)],
                              env=env, capture_output=True, text=True, check=True).stdout
         check(out == expected, f"GSK_RENDERER for session {session!r}: {out!r}")
+
+
+def test_bus_gets_the_config_dirs():
+    """D-Bus starts xfconfd: without XDG_CONFIG_DIRS there, the desktop shows the stock settings."""
+    check(XSESSION.name > "60x11-common_xdg_path", "must run after the script that sets XDG_CONFIG_DIRS")
+    with tempfile.TemporaryDirectory() as tmp:
+        fake, log = Path(tmp, "dbus-update-activation-environment"), Path(tmp, "log")
+        fake.write_text(f'#!/bin/sh\n{{ echo "args=$*"; env; }} > "{log}"\n')
+        fake.chmod(0o755)
+        for session in ("polonic", "bors", "xfce", ""):
+            log.unlink(missing_ok=True)
+            env = {"PATH": f"{tmp}:{os.environ['PATH']}", "DESKTOP_SESSION": session, "XDG_SESSION_ID": "c1",
+                   "XDG_CONFIG_DIRS": "/etc/xdg/xdg-polonic:/etc/xdg"}
+            out = subprocess.run(["sh", "-c", '. "$1"; printf %s "$XDG_SESSION_ID"', "sh", str(XSESSION)],
+                                 env=env, capture_output=True, text=True, check=True).stdout
+            check(out == "c1", "the session itself lost XDG_SESSION_ID")
+            check(log.exists() == (session == "polonic"), f"bus environment changed in session {session!r}")
+        env["DESKTOP_SESSION"] = "polonic"
+        subprocess.run(["sh", "-c", '. "$1"', "sh", str(XSESSION)], env=env, check=True)
+        told = log.read_text().splitlines()
+        check("args=--systemd --all" in told and "XDG_CONFIG_DIRS=/etc/xdg/xdg-polonic:/etc/xdg" in told,
+              "the bus does not get XDG_CONFIG_DIRS")
+        check(not any(line.startswith(("XDG_SESSION_ID=", "GSK_RENDERER=")) for line in told),
+              "the bus gets a variable that must stay in the session")
 
 
 def load_notifier():

@@ -64,3 +64,5 @@ check:checked, radio:checked, check:indeterminate, radio:indeterminate {
 }
 *:link, button.link { color: @ciorba_link; }
 *:link:visited, button.link:visited { color: @ciorba_link_visited; }
+/* Polonic desktop icons: room for two lines, so "Instalează CiorbaOS" is not cut off */
+XfdesktopIconView.view { -XfdesktopIconView-cell-text-width-proportion: 2.2; }

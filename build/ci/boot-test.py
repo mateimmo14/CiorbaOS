@@ -10,7 +10,8 @@
 What it proves, in order:
   1. the firmware finds the bootloader on the ISO (a GRUB menu shows up on screen),
   2. GRUB loads kernel + initrd (we pick the "verbose boot + serial console" entry),
-  3. casper mounts the live system and systemd reaches the display manager.
+  3. casper mounts the live system and systemd reaches the display manager,
+  4. the screen is drawn; on a Polonic ISO (known by its file name) with our look, not the stock XFCE one.
 It saves PNG screenshots to DIR so a human can look at what the machine actually showed.
 It does NOT prove that the desktop session or the installer work; read the screenshots.
 
@@ -53,9 +54,10 @@ LOGIN_FAILED = re.compile(
 # a VM-tools mount ...) prints these too and must not fail an otherwise good boot.
 WARNING = re.compile(r"Dependency failed for|Failed to mount", re.I)
 # After the display manager starts, wait this long for the greeter/desktop to draw. If the last frame is then
-# near-black, keep re-checking for BLACK_GRACE_SECONDS (slow machines draw late) before failing.
+# near-black (or not our look), keep re-checking for GRACE_SECONDS before failing. Without KVM there is no such
+# limit: emulation can need many minutes to draw the desktop, so only the overall timeout ends the wait.
 SETTLE_SECONDS = 25
-BLACK_GRACE_SECONDS = 120
+GRACE_SECONDS = 120
 
 
 def read_ppm(path):
@@ -151,6 +153,36 @@ def near_black(w, h, rgb, share=0.95, max_level=2):
         return False
     key, top = max(counts.items(), key=lambda kv: kv[1])
     return top >= share * n and max(key) <= max_level
+
+
+def stock_look(w, h, rgb):
+    """What on a Polonic desktop is not ours, or None. For frames that are not near-black.
+
+    Our dark look is warm brown everywhere. Stock XFCE has a navy wallpaper with a blue mouse and a light grey
+    panel. Bun venit may cover half of the screen, so a small bluish share is already too much."""
+    step = max(1, min(w, h) // 180)
+    cool = n = 0
+    for y in range(0, h, step):
+        for x in range(0, w, step):
+            i = (y * w + x) * 3
+            cool += rgb[i + 2] > rgb[i] + 8
+            n += 1
+    if cool > 0.15 * n:
+        return f"{100 * cool // n} % of the screen is bluish, like the stock wallpaper"
+    # the panel: a strip inside the bottom 36 of 800 rows (its icons cover little of it)
+    strip = [max(rgb[(y * w + x) * 3:(y * w + x) * 3 + 3])
+             for y in range(h - max(1, h * 3 // 100), h - h // 100, step) for x in range(0, w, step)]
+    if sorted(strip)[len(strip) // 2] > 128:
+        return "the panel is light, like the stock theme"
+    return None
+
+
+def frame_problem(frame, polonic):
+    """Why this frame does not prove a good boot, or None."""
+    if near_black(*frame):
+        return "near-black (no login screen drawn)"
+    look = stock_look(*frame) if polonic else None
+    return f"not our look: {look}" if look else None
 
 
 def load_frame(path):
@@ -257,6 +289,7 @@ def main():
     open(serial, "w").close()
 
     cmd, kvm = qemu_cmd(a.iso, a.mode, tmp, serial, mon, a.memory)
+    polonic = "polonic" in os.path.basename(a.iso)
     timeout = a.timeout or (420 if kvm else (2400 if a.mode == "uefi-arm64" else 1500))
     print(f"[{a.mode}] KVM={'yes' if kvm else 'NO (slow emulation)'} memory={a.memory}MB timeout={timeout}s")
     print("   ", " ".join(cmd))
@@ -269,7 +302,7 @@ def main():
         keys_sent = False
         last_shot = 0
         done_at = None
-        black_since = None
+        problem = None
         warned = None
         while time.time() - t0 < timeout:
             if qemu.poll() is not None:
@@ -308,30 +341,32 @@ def main():
             if done_at is not None and now - done_at >= SETTLE_SECONDS:
                 # Only the LAST screendump counts. It is taken at the top of this iteration, so it is current.
                 frame = load_frame(ppm)
+                grace_over = now - done_at >= SETTLE_SECONDS + GRACE_SECONDS
                 if frame is None:
                     # QEMU is still writing it: no decision yet. Give up waiting after the grace window and pass
                     # as before, so a broken screendump alone never turns a good boot into a FAIL.
-                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
+                    if grace_over:
                         verdict, reason = True, "display manager started (no readable final screenshot)"
                         break
-                elif not near_black(*frame):
-                    write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), *frame)
-                    verdict, reason = True, "display manager started"
-                    break
                 else:
-                    if black_since is None:
-                        black_since = now
-                        print(f"[{a.mode}] final frame is near-black {now - done_at:.0f}s after the display manager; re-checking")
-                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
-                        write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), *frame)
-                        reason = (f"final screenshot is near-black {now - done_at:.0f}s after the display manager "
-                                  "started (no login screen drawn)")
+                    write_png(os.path.join(a.out, f"{a.mode}-9-final.png"), *frame)
+                    previous, problem = problem, frame_problem(frame, polonic)
+                    if problem is None:
+                        verdict, reason = True, f"desktop drawn {now - done_at:.0f}s after the display manager started"
+                        break
+                    if problem != previous:
+                        print(f"[{a.mode}] {now - done_at:.0f}s after the display manager the screen is {problem}; re-checking")
+                    if grace_over and kvm:
+                        reason = f"{now - done_at:.0f}s after the display manager started the screen is {problem}"
                         break
             time.sleep(1 if not keys_sent else 3)
         else:
-            reason = "GRUB menu never appeared" if not keys_sent else "no display manager within the time limit"
-            if black_since is not None:
-                reason += " (last frame was near-black)"
+            if not keys_sent:
+                reason = "GRUB menu never appeared"
+            elif done_at is None:
+                reason = "no display manager within the time limit"
+            else:
+                reason = f"time limit reached, the screen is {problem or 'unreadable'}"
             if warned:
                 reason += f" (serial log warned: {warned})"
     finally:

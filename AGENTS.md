@@ -430,7 +430,7 @@ overlay/      files copied over / in the image (mirrors the rootfs), incl. all a
   usr/share/gnome-shell/extensions/bors-shell@ciorba.os/    usr/share/plymouth/themes/ciorba/
   etc/ (apt, dconf, polkit, netplan, skel, xdg/kitty, default/grub.d)
   Polonic Desktop (2.0): usr/share/xsessions/polonic.desktop, etc/xdg/xdg-polonic/ (the session's XFCE defaults),
-    etc/X11/Xsession.d/56ciorba-polonic (GSK_RENDERER=cairo, Polonic only), usr/lib/ciorba/polonic/ (update-notify, touchpad-setup),
+    etc/X11/Xsession.d/96ciorba-polonic (tells D-Bus about xdg-polonic, GSK_RENDERER=cairo; Polonic only), usr/lib/ciorba/polonic/ (update-notify, touchpad-setup),
     usr/share/glib-2.0/schemas/91_ciorba-polonic.gschema.override, usr/share/lightdm/ (LightDM and its greeter)
   usr/lib/ciorba/ciorba_session.py (Bors or Polonic session and edition, xfconf for Polonic), set-display-manager (login manager),
     calamares-modules/ciorbaapps/ (installer app and desktop job), usr/share/calamares/branding/ciorba/Desktops.js (the installer's desktop page)

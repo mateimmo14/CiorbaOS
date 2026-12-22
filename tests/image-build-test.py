@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 """Runs build/stages/40-customize.sh for each edition with stand-ins for the commands that need root or Ubuntu
-(mount, chroot, dpkg-deb), and checks what it puts in the image: no file of the other edition, nothing missing
-from this one, the installer's files for the other desktop, and the package lists chroot/setup.sh installs.
+(mount, chroot, dpkg-deb, lrelease), and checks what it puts in the image: no file of the other edition, nothing
+missing from this one, the installer's files for the other desktop, and the package lists chroot/setup.sh installs.
 The chroot part itself, the real packages and booting are for CI.
 
 Run: python3 -I tests/image-build-test.py   (exit 0 = all checks passed)
@@ -40,6 +40,8 @@ printf '%s\\n' "$@" > "$SAVED/chroot-args"
 cp -R "$root/build" "$SAVED/build"
 mkdir -p "$root/boot"
 touch "$root/boot/vmlinuz-6.8.0-1-generic" "$root/boot/initrd.img-6.8.0-1-generic\"""",
+    # Where the real one is installed (checks.yml), calamares-apps-test.py compiles the same files with it.
+    "lrelease": '[ "$1 $3" = "-silent -qm" ] && [ -s "$2" ] && printf qm > "$4"',
 }
 if sys.platform == "darwin":  # BSD tools
     STUBS["sed"] = 'if [ "$1" = -i ]; then shift; set -- -i "" "$@"; fi\nexec REAL "$@"'
@@ -77,7 +79,8 @@ def customize(tmp, desktop, arch):
                    ("ciorba-de-seara", "smantana", "default-dark", "default-light"))):
         pk.put(art, name, "x")
     env = {"PATH": f"{bin_}:{os.environ['PATH']}", "HOME": str(tmp), "ROOT": str(repo), "WORK": str(work),
-           "CHROOT": str(work / "rootfs"), "ART": str(art), "SAVED": str(saved), "DESKTOP": desktop, "ARCH": arch}
+           "CHROOT": str(work / "rootfs"), "ART": str(art), "SAVED": str(saved), "LRELEASE": "lrelease",
+           "DESKTOP": desktop, "ARCH": arch}
     done = subprocess.run(["bash", str(ROOT / "build/stages/40-customize.sh")], env=env, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
     assert len(list((repo / "apt-debs").glob("*.deb"))) == len(pk.FILES), "all components go to the APT feed"
@@ -115,6 +118,9 @@ for desktop, arch in (("bors", "amd64"), ("bors", "arm64"), ("polonic", "amd64")
         branding = root / "usr/share/calamares/branding/ciorba"
         assert f'\nvar current = "{desktop}"\n' in (branding / "Desktops.js").read_text()
         assert re.search(rf"^    versionedName: .+ · {label[desktop]}$", (branding / "branding.desc").read_text(), re.M)
+
+        lang = root / "usr/share/calamares/lang"
+        assert {p.name for p in lang.iterdir()} == {"calamares_ro.qm", "kb_ro.qm"}
 
         # The other desktop, for the installer.
         folder = root / "usr/share/ciorba/desktops"

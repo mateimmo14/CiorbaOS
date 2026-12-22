@@ -62,7 +62,7 @@ grep -q "^ *versionedName: .* · $DESKTOP_NAME\$" "$branding/branding.desc" || {
 lang="$CHROOT/usr/share/calamares/lang"
 install -d -m 0755 "$lang"
 for name in calamares kb; do
-  /usr/lib/qt5/bin/lrelease -silent "$ROOT/build/installer/${name}_ro.ts" -qm "$lang/${name}_ro.qm"
+  "${LRELEASE:-/usr/lib/qt5/bin/lrelease}" -silent "$ROOT/build/installer/${name}_ro.ts" -qm "$lang/${name}_ro.qm"
 done
 
 # Fail early if something we depend on is missing.

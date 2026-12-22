@@ -25,7 +25,7 @@ FILES = {
         usr/share/nautilus-python/extensions/ciorba-oala.py
         usr/share/glib-2.0/schemas/90_ciorba.gschema.override""",
     "desktop-polonic": """
-        usr/share/xsessions/polonic.desktop etc/xdg/xdg-polonic etc/X11/Xsession.d/56ciorba-polonic
+        usr/share/xsessions/polonic.desktop etc/xdg/xdg-polonic etc/X11/Xsession.d/96ciorba-polonic
         usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf usr/lib/ciorba/polonic
         usr/share/lightdm/lightdm.conf.d/60-ciorba-polonic.conf
         usr/share/lightdm/lightdm-gtk-greeter.conf.d/50-ciorba.conf
