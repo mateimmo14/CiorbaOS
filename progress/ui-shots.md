@@ -1,5 +1,7 @@
 # ui-shots: UI screenshots from booted ISOs
-Status: fixed script pushed to ci/ui-shots; second run in progress on the ISOs of run 51070729946 (Polonic, then Bors).
-First run 51069533070 (Bors, old v2 ISO): 7 of 9 scenes ok. The two failures were script errors, not OS bugs: kitty is dark on a dark wallpaper (3 % change, threshold was 5 %), and the click on the partition page landed above the "Șterge discul" row.
-Fixed: threshold, erase click with retries, passwords on the users page, the new "Alt desktop" page, xfce4-terminal and the light look on Polonic.
-Next: read both runs, look at every PNG, copy the good ones to the website and docs, bring ui-shots.py into feature/polonic.
+Status: Bors done, Polonic waits for an ISO with the look fix.
+Bors, run 51075128309 (v2 ISO from run 51070729946): 9 of 9 scenes ok, 20 pictures, installer up to the extra apps page.
+Polonic, run 51074436244: 2 pictures worth keeping as evidence, none for the site. The desktop had stock settings (fix-polonic-look), so the Super key opened no menu; the script then pressed Alt+F4 without a window, which opened the log-out dialog and ended the session. Every later scene failed because of that.
+Fixed on ci/ui-shots: no Alt+F4 after a failed scene (11 unit tests pass). Not run on an ISO yet.
+Clue for fix-polonic-look: Xsession.d/55xfce4-session passes only XDG_DATA_DIRS to D-Bus and systemd, not XDG_CONFIG_DIRS, so xfconfd would never see /etc/xdg/xdg-polonic. Read in the noble packages, not proven on a booted system.
+Next: new Polonic ISO, run the screenshots again, look at every picture, then the website. Bring ui-shots.py into feature/polonic.
