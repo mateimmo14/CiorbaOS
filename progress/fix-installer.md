@@ -1,6 +1,9 @@
 # fix-installer
-Status: causes found, writing the fixes (uncommitted in the main tree).
-- "No internet": welcome.conf checks http://archive.ubuntu.com, which now answers 403 (checked with curl 2026-12-22). Calamares 3.3.5 treats an HTTP error as offline, checks once at start, no retry when the entry is not required. Fix: list of plain-http URLs that answer 200 with a body; ciorbaapps tests the network itself and ignores hasInternet.
-- "Alt desktop" missing in the sidebar: that ISO was c8f85fc, before the page existed. Not a bug.
-- English text: upstream calamares_ro.ts has 437 empty strings, plus a few wrong ones ("%Ok", "Sistem de criptare"). Plan: our own calamares_ro.ts, compiled with lrelease on the build host to /usr/share/calamares/lang/calamares_ro.qm (Calamares looks there before its built-in one), with a dependency on ":/lang/calamares_ro" for the rest. Python steps: translations/ro/calamares-python.json through langpatch.
-Next: write, test with PyQt5 (real Qt 5.15), extend calamares-apps-test.
+Status: DONE, uncommitted in the main tree, waiting for review. Nothing ran on a booted image.
+- "No internet": welcome.conf checked http://archive.ubuntu.com, which answers 403; Calamares 3.3.5 counts an HTTP error as offline and checks once, at start (https://github.com/calamares/calamares/blob/v3.3.5/src/libcalamares/network/Manager.cpp). Now three plain-http URLs that answer 200 with a body. ciorbaapps tests the network itself (curl, about a minute at most) and no longer reads hasInternet.
+- English text: build/installer/{calamares,kb}_ro.ts, compiled by lrelease on the build host (stage 40, qttools5-dev-tools in stage 10) to /usr/share/calamares/lang/. calamares_ro depends on the built-in ":/lang/calamares_ro" for all other texts. Python steps: translations/ro/calamares-python.json.
+- Shown with real Qt 5.15 and the Romanian catalogue extracted from noble's 3.3.5-0ubuntu4 amd64 binary: ours win, none of the 855 texts is lost.
+- Hidden: "Known issues" button (same page as Support), "require strong passwords" box (no rules exist).
+- "Alt desktop" missing in the screenshots: ISO c8f85fc is older than that page.
+Files: build/installer/, build/stages/10-deps.sh, 40-customize.sh, welcome.conf, users.conf, ciorbaapps/main.py, calamares-python.json, tests/calamares-apps-test.py.
+Untested: noble's lrelease, the built image, a real installation. Next CI screenshots must show no internet warning, Romanian texts, and "Alt desktop" in the sidebar.
