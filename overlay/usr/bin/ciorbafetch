@@ -28,6 +28,12 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+try:
+    import ciorba_session
+except ImportError:  # the library is another package's file; the rest of the bowl still works without it
+    ciorba_session = None
+
 VERSION = "2.0.0"
 COLS, ROWS = 34, 17  # picture size in terminal cells (cells are ~1:2, so this is square)
 
@@ -127,6 +133,8 @@ def soup_state():
 
 
 def desktop():
+    if ciorba_session is not None and ciorba_session.session() == "polonic":
+        return "Polonic Desktop"
     cur = os.environ.get("XDG_CURRENT_DESKTOP", "")
     if "Bors" in cur:
         return "Bors Desktop"

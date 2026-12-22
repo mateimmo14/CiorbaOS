@@ -1,5 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# In Polonic Desktop, open the matching dialog of its own settings (panel names as gnome-control-center takes them).
+if [ "$DESKTOP_SESSION" = polonic ]; then
+    case "$1" in
+        display) exec xfce4-display-settings ;;
+        keyboard) exec xfce4-keyboard-settings ;;
+        mouse) exec xfce4-mouse-settings ;;
+        power) exec xfce4-power-manager-settings ;;
+        sound) exec pavucontrol ;;
+        bluetooth) exec blueman-manager ;;
+        network|wifi) exec nm-connection-editor ;;
+        *) exec xfce4-settings-manager ;;
+    esac
+fi
 # Noble's System panel looks up update-manager on PATH. Scope this to Settings.
 export PATH="/usr/lib/ciorba/settings:$PATH"
 exec /usr/bin/gnome-control-center "$@"
