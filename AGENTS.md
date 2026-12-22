@@ -4,7 +4,7 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 ## 0. Read this first (60 seconds)
 
-**What this is.** CiorbaOS = Ubuntu 24.04 LTS + a custom GNOME session (**Bors Desktop**) + its own app store, welcome app and installer, all dressed as a warm bowl of Romanian soup. Owner: `mateimmo14`. Repo: `mateimmo14/CiorbaOS`. The OS is Romanian-first and a little silly on purpose, but never unusable.
+**What this is.** CiorbaOS = Ubuntu 24.04 LTS + a custom GNOME session (**Bors Desktop**; from v2 also a light XFCE-based edition, **Polonic Desktop**) + its own app store, welcome app and installer, all dressed as a warm bowl of Romanian soup. Owner: `mateimmo14`. Repo: `mateimmo14/CiorbaOS`. The OS is Romanian-first and a little silly on purpose, but never unusable.
 
 **Eight things that must never be forgotten**
 1. **Everything a normal user sees is Romanian** (comma-below ș ț, Romanian plural rules). Terminal output, logs and repo docs stay English; Flathub app descriptions stay English.
@@ -36,6 +36,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 > and what you verified vs. could NOT verify. Keep it short and honest. Date it.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
+
+**2026-12-22 — v2 „Perișoare” plan (IN PROGRESS on branch `feature/v2`; nothing verified on a booted system; nothing released).**
+- Owner decisions (details in §6): v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). There is no 1.2 release. v2 ships two editions as separate ISOs, each for amd64 and arm64: the GNOME edition with Bors Desktop, and a light edition for old, weak PCs with **Polonic Desktop** (XFCE-based; the word XFCE never appears in the UI). KDE is a later candidate, not part of v2. v2 also brings performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit) and an installer option to add extra desktops, which needs internet and must never fail the install. Each major version gets its own dark and light default wallpaper (§3). No deploy until the owner asks.
+- Working method: the main session plans, delegates and reviews; subagents write the code (Haiku 5.5 for most tasks, Sonnet 5.6 for moderate ones, Opus 5.6 for heavy ones); parallel agents get files that do not overlap.
+- Done: this AGENTS.md update only. The working tree already had uncommitted changes from earlier agents (at the start of this session: `build/chroot/setup.sh`, Gusturi and Bun venit, the Bors extension files, `ciorba_lowend.py`, `poll-timer.js`, `tests/lowend-test.py`, `tests/services-test.py`). They are NOT reviewed or tested yet.
+- Not started or not verified: Polonic Desktop packages and ISO (both arches), the installer desktop option, the zram/earlyoom/boot-service changes on a booted system, the 2.0.0 version bump in `build/config.env` (still 1.1.0 in the log), and the v2 wallpapers (the owner makes them; none are in `assets/` yet).
+- Verified: nothing for v2 on a booted system. Untested until CI runs.
 
 **2026-12-22 (feature branch `feature/v1.1-bucatarie`, merged to `main`, v1.1.0).**
 Owner picked four features. None has run in a live GNOME 46 session yet.
@@ -277,8 +284,9 @@ Everything at build/boot/install time: debootstrap and chroot steps, squashfs/xo
 
 | Thing | CiorbaOS name | | Thing | CiorbaOS name |
 |---|---|---|---|---|
-| OS | CiorbaOS (releases: soups 0.1 "Zeamă", 0.2 "Perișoare", 0.3 "Zarzavat"; ingredients from 0.4 "Cimbru") | | Disks | Frigider |
+| OS | CiorbaOS (releases: soups 0.1 "Zeamă", 0.2 "Perișoare", 0.3 "Zarzavat"; ingredients from 0.4 "Cimbru"; v2.0.0 reuses "Perișoare" by owner choice) | | Disks | Frigider |
 | Desktop | **Bors Desktop** (session `bors`) | | Archive manager | Borcan |
+| Light desktop (v2 edition for weak PCs) | **Polonic Desktop** (XFCE-based; never write "XFCE" in the UI; polonic = ladle, fits the „guvernul ciorbei” theme) | | | |
 | App store | **Ciorba Store** (`os.ciorba.Store`) | | Videos | Televizorul |
 | First-run app | **Bun venit** (`os.ciorba.Welcome`, binary `ciorba-welcome`) | | Tweaks | Mirodenii |
 | Installer | **Instalează CiorbaOS** (`ciorba-installer`) | | Logs | Caiet de Bucătărie |
@@ -376,6 +384,7 @@ Every default app has a hand-drawn tile icon (`artwork/appicons.py`, written int
 - `ciorbafetch-source.png` (full photo) → `overlay/usr/share/ciorba/ciorbafetch.png` (600×600 centre crop, 256-colour PNG, ~160 KiB because `ciorbafetch` sends the whole file to the terminal).
 - `avatar.png`: the smiling-bowl default profile picture (supplied as a disc on a white 2000x2000 square; cut out with the same circular mask as the logo by `prepare_assets.py --avatar`). Copied to `overlay/etc/skel/.face` and `overlay/usr/share/pixmaps/faces/ciorba-bowl.png`.
 - The third generated wallpaper ("Borș Verde") was **dropped**; Piper also renders 4 seasonal Carpathian landscape SVGs (`primavara`, `vara`, `toamna`, `iarna`) from code in `artwork/generate.py`.
+- **Per major version (owner decision, 2026-12-22):** every major version gets its own default dark and light wallpaper, themed on its name (v2 „Perișoare”). The owner makes the two images with an AI image generator **without** the folk border; `artwork/prepare_assets.py` adds the border when they are imported. Earlier defaults stay selectable. Status: no v2 wallpapers are in `assets/` yet.
 
 **Still hand-drawn as SVG from code (until the user says otherwise):** app badges (Store/Welcome/installer; they nest the logo in a viewBox'd `<svg>`), the Plymouth spinner, the 16×16 monochrome panel icon, Calamares welcome art and slides, letter avatars in the Store. Never commit rendered PNGs of these; they are produced by `artwork/generate.py` at build time.
 
@@ -434,7 +443,9 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
   logo and other original artwork through the normal build pipeline.
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others), except the GNOME Shell extensions (`bors-shell@ciorba.os`, `tarhon-lock@ciorba.os`), which are `GPL-2.0-or-later` (updated 2026-12-20). New files get the matching SPDX header.
 * No VirtualBox Guest Additions on arm64 (owner decision, 2026-12-20): do not pursue arm64 Guest Additions or shared-clipboard workarounds; leave existing amd64 packages unchanged.
-* **v2 roadmap (owner decision, 2026-12-20):** v2 will add a secondary desktop environment (v1.0 „Burtă” stays single-ISO on Ubuntu + Bors Desktop / GNOME 46 with Gusturi „Mod ușor” and Store app bundles).
+* **v1.0 „Burtă”** shipped as one ISO on Ubuntu + Bors Desktop / GNOME 46 (with Gusturi „Mod ușor” and Store app bundles). Its history stays as written.
+* **v2 decisions (owner, 2026-12-20 and 2026-12-22):** v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). There is no 1.2 release. v2 ships **two editions as separate ISOs, each for amd64 and arm64**: (a) the current GNOME edition with Bors Desktop; (b) a light edition for old, weak PCs with **Polonic Desktop** (based on XFCE; never call it "XFCE" in the UI). KDE is a later candidate, not part of v2. v2 also includes performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit) and an installer option to add extra desktops, which needs internet and must never fail the install. Each major version gets its own dark and light default wallpaper (§3). No deploy until the owner asks.
+* **Working method (owner, 2026-12-22):** the main session plans, delegates and reviews. Subagents write the code: Haiku 5.5 for most tasks, Sonnet 5.6 for moderate ones that need thinking, Opus 5.6 for heavy ones. Parallel agents get files that do not overlap.
 * Release names (owner decision, 2026-12-22): **only major versions (v2, v3...) get a name**, chosen by the owner. Minor and patch
   releases such as 1.1 have none: keep `OS_CODENAME=""` in `build/config.env`. Earlier names stay in history.
 * Keep AGENTS.md up to date constantly and push before usage runs out, for hand-off to other models.
@@ -478,11 +489,13 @@ CiorbaOS has no database. State is plain files and settings:
 ## 8. Roadmap, naming, ideas not done yet
 
 **Release naming.** Soups: 0.1 Zeamă, 0.2 Perișoare, 0.3 Zarzavat. Ingredients from 0.4 onward: 0.4 Cimbru,
-0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Unused names include Leuștean, Pătrunjel, Mărar,
+0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Major v2.0.0 reuses **Perișoare** (owner's choice, 2026-12-22). Unused names include Leuștean, Pătrunjel, Mărar,
 Usturoi, Smântână, Ardei, Țelină, Păstârnac and Cartof.
 
-**Planned for v2 (owner decision, 2026-12-20)**
-* **v2 will add a secondary desktop environment** (v1.0 „Burtă” stays single-ISO on Ubuntu + Bors Desktop / GNOME 46 with Gusturi „Mod ușor” and Store app bundles).
+**v2 „Perișoare” (owner decisions, 2026-12-20 and 2026-12-22; IN PROGRESS, see §1 and §6)**
+* Two editions as separate ISOs, amd64 and arm64: GNOME + Bors Desktop, and a light edition with Polonic Desktop (XFCE-based) for weak PCs. KDE is a later candidate.
+* Performance work for all ISOs, and an installer option to add extra desktops (never fails the install).
+* Per-major-version wallpapers (§3). Nothing here is released; no deploy until the owner asks.
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.
