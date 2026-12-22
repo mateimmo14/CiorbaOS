@@ -25,7 +25,15 @@ index=main/binary-amd64/Packages
 digest=$(awk -v path="$index" '/^SHA256:/ {section=1; next} section && /^[^ ]/ {exit} section && $3==path {print $1}' "$work/Release")
 printf '%s  %s\n' "$digest" "$work/previous/dists/stable/$index" | sha256sum --check
 
-for component in desktop gusturi release store themes tools screensavers; do
+components=$(python3 -I build/updates/packages.py --components)
+# Before the first full v2 release the archive has the old split. Replacing one package would publish half of it.
+for component in $components; do
+    if ! grep -Fqx "Package: ciorba-$component" "$work/previous/dists/stable/$index"; then
+        echo "ciorba-$component is not in the published archive: run a full v2 release first." >&2
+        exit 1
+    fi
+done
+for component in $components; do
     read -r filename sha < <(awk -v name="ciorba-$component" '
         /^Package: / {selected=($2==name); file=""}
         selected && /^Filename: / {file=$2}

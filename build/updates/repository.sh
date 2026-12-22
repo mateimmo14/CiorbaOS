@@ -4,6 +4,7 @@
 set -euo pipefail
 shopt -s nullglob
 debs=$(realpath "$1")
+components=$(python3 -I "$(dirname "$(realpath "$0")")/packages.py" --components)
 mkdir -p "$2"
 cd "$2"
 tmp=$(mktemp -d)
@@ -13,7 +14,7 @@ export GNUPGHOME=$tmp
 printf '%s\n' "$CIORBA_APT_PRIVATE_KEY" | gpg --batch --import
 unset CIORBA_APT_PRIVATE_KEY
 mkdir -p pool/main dists/stable
-for component in desktop gusturi release store themes tools screensavers; do
+for component in $components; do
     files=("$debs"/ciorba-"$component"_*_all.deb)
     test "${#files[@]}" = 1
     file=${files[0]}
@@ -25,9 +26,9 @@ for component in desktop gusturi release store themes tools screensavers; do
     fi
     cp "$file" pool/main/
 done
-# Both clients use the same seven Architecture: all files.
+# Both clients use the same Architecture: all files.
 dpkg-scanpackages --hash sha256 pool /dev/null > "$tmp/Packages"
-test "$(grep -c '^Package: ciorba-' "$tmp/Packages")" = 7
+test "$(grep -c '^Package: ciorba-' "$tmp/Packages")" = "$(wc -w <<<"$components")"
 for arch in amd64 arm64; do
     dir=dists/stable/main/binary-$arch
     mkdir -p "$dir"
