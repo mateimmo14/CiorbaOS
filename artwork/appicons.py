@@ -284,6 +284,43 @@ def everything():
         f'<circle cx="190" cy="318" r="14" fill="{TOMATO}"/><circle cx="256" cy="346" r="14" fill="{PARSLEY}"/><circle cx="322" cy="318" r="14" fill="{LEMON}"/>'), "ev")
 
 
+def screenshot():
+    """Poză la oală (XFCE screenshooter): a camera pointed at a pot, the lens is the pot's lid."""
+    return tile("#E2734A", "#A8381C", (
+        f'<rect x="184" y="132" width="144" height="60" rx="18" fill="{CREAM_2}"/>'
+        f'<rect x="96" y="168" width="320" height="222" rx="42" fill="{CREAM}"/>'
+        f'<circle cx="256" cy="278" r="84" fill="{BROTH}" stroke="{CREAM_2}" stroke-width="14"/>'
+        f'<circle cx="256" cy="278" r="50" fill="{TOMATO}"/>'
+        f'<circle cx="238" cy="260" r="14" fill="#fff" opacity=".45"/>'
+        f'<circle cx="370" cy="214" r="13" fill="{LEMON}"/>'), "ss")
+
+
+def tray():
+    """Tava (XFCE clipman, clipboard history): a serving platter under a cloche, the copies stay warm."""
+    return tile("#F2B54A", "#C47B1A", (
+        f'<ellipse cx="256" cy="330" rx="184" ry="42" fill="{CREAM_2}"/>'
+        f'<path d="M154 314a102 102 0 0 1 204 0Z" fill="{CREAM}"/>'
+        f'<path d="M180 290a80 80 0 0 1 60-58" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".6"/>'
+        f'<circle cx="256" cy="200" r="18" fill="{TOMATO}"/>'
+        f'<ellipse cx="256" cy="338" rx="184" ry="30" fill="{CREAM}"/>'
+        f'<ellipse cx="256" cy="338" rx="150" ry="20" fill="none" stroke="{CREAM_2}" stroke-width="8"/>'), "tg")
+
+
+def volume():
+    """Volum (pavucontrol, multimedia-volume-control): a loudspeaker with two sound waves, like a pot that sings."""
+    return tile("#8AB8F0", "#2F5FAE", (
+        f'<path d="M118 206H184L282 130V382L184 306H118Z" fill="{CREAM}" stroke="{CREAM}" stroke-width="24" stroke-linejoin="round"/>'
+        f'<path d="M322 204q34 52 0 104" fill="none" stroke="{LEMON}" stroke-width="24" stroke-linecap="round"/>'
+        f'<path d="M370 170q62 86 0 172" fill="none" stroke="{CREAM}" stroke-width="20" stroke-linecap="round" opacity=".9"/>'), "vo")
+
+
+def bluetooth():
+    """Bluetooth (blueman): the rune in cream, with a tomato dot where the pairing happens."""
+    return tile("#5C9DE8", "#1F4E8C", (
+        f'<path d="M190 178L322 306L256 372V140L322 206L190 334" fill="none" stroke="{CREAM}" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="256" cy="256" r="18" fill="{TOMATO}" stroke="{CREAM}" stroke-width="6"/>'), "bt")
+
+
 # ------------------------------------------------- the drawer and the spice rack --
 def help_book():
     """Bunica (Help/yelp): grandma's cookbook, she knows the answer to everything."""
@@ -439,6 +476,20 @@ APP_ICONS = {
     "org.gnome.Characters": alphabet_soup,  # "Supă cu litere" (Characters)
     "org.gnome.font-viewer": fonts,         # "Tăiței" (Fonts)
     "htop": process_thermometer,            # "Termometrul" (htop)
+    # XFCE apps (the Polonic edition). Names are the Icon= values of the noble .desktop files; the
+    # ones that reuse a glyph above are aliases, so no drawing is duplicated.
+    "org.xfce.thunar": files,                       # Cămara (Thunar)
+    "org.xfce.terminal": terminal,                  # Oala (xfce4-terminal)
+    "org.xfce.mousepad": text_editor,               # Lingura (Mousepad)
+    "org.xfce.ristretto": image_viewer,             # Vitrina (Ristretto)
+    "org.xfce.taskmanager": system_monitor,         # Cuptor (xfce4-taskmanager)
+    "org.xfce.screenshooter": screenshot,           # Poză la oală (xfce4-screenshooter)
+    "org.xfce.settings.manager": settings,          # Condimente (xfce-settings-manager)
+    "xfce4-clipman-plugin": tray,                   # Tava (xfce4-clipman)
+    "galculator": calculator,                       # Abac (galculator)
+    "mpv": video,                                   # Televizorul (mpv, same as Totem)
+    "blueman": bluetooth,                           # Bluetooth (blueman-manager)
+    "multimedia-volume-control": volume,            # Volum (pavucontrol)
 }
 
 
@@ -467,7 +518,8 @@ def write_theme_icons(dest_dir):
             f.write(fn())
 
 
-def contact_sheet(out_png, size=160):
+def sheet_svg(size=160):
+    """Every APP_ICONS drawing on one dark board, as one SVG string (for eyeballing the set)."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         write_theme_icons(d)
@@ -486,8 +538,15 @@ def contact_sheet(out_png, size=160):
             inner = data[data.index(">") + 1:data.rindex("</svg>")]
             parts.append(f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 512 512">{inner}</svg>')
         parts.append("</svg>")
+        return "".join(parts)
+
+
+def contact_sheet(out_png, size=160):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
         sheet = os.path.join(d, "sheet.svg")
-        open(sheet, "w", encoding="utf-8").write("".join(parts))
+        with open(sheet, "w", encoding="utf-8") as f:
+            f.write(sheet_svg(size))
         subprocess.run(["rsvg-convert", "-o", out_png, sheet], check=True)
 
 
