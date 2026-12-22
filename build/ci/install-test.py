@@ -39,7 +39,8 @@ OVERLAY = os.path.join(HERE, "..", "..", "overlay")
 BUILD = os.path.join(HERE, "..")
 LIVE_FILES = ["etc/calamares/modules/welcome.conf", "etc/calamares/modules/users.conf",
               "usr/lib/ciorba/calamares-modules/ciorbaapps/main.py", "usr/bin/ciorba-installer",
-              "usr/share/ciorba/translations/ro/calamares-python.json"]
+              "usr/share/ciorba/translations/ro/calamares-python.json",
+              "usr/share/calamares/branding/ciorba/stylesheet.qss"]
 
 
 def _load_boot_test():
@@ -386,6 +387,8 @@ def patch_live(serial):
 
 
 def install(g, scenario, patch):
+    """Return the lines for the report."""
+    lines = ["OK installed"]
     boot_live(g)
     g.serial.login(LIVE_USER, "")
     if patch:
@@ -481,8 +484,9 @@ def install(g, scenario, patch):
     g.move(WIDTH // 2, 4)
     g.park()
     frame = g.settle(30)
-    if changed(seen, frame) > 0.05:   # a screensaver had covered the installer
+    if changed(seen, frame) > 0.05:
         g.shot("12-finished", frame)
+        lines.append("FAIL a screensaver covered the installer (12-finished-untouched)")
     for name, command in (("calamares-session.log", f"base64 {log}"),
                           ("disk-after-install.txt", "(lsblk -f; free -m; df -h / /cdrom) | base64")):
         with open(os.path.join(g.out, name), "wb") as f:
@@ -506,6 +510,7 @@ def install(g, scenario, patch):
     else:
         g.shot("14-no-restart")
         raise RuntimeError("the computer did not restart from the last page")
+    return lines + ["OK restarted from the last page"]
 
 
 def check(g, scenario):
@@ -593,8 +598,7 @@ def main():
             g = Guest(cmd, tmp, a.out)
             try:
                 if iso:
-                    install(g, scenario, a.patch_live)
-                    report.append("OK installed and restarted")
+                    report += install(g, scenario, a.patch_live)
                 else:
                     report += check(g, scenario)
             except Exception as e:
