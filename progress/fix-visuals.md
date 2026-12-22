@@ -1,6 +1,5 @@
 # fix-visuals
-status: done for this round (uncommitted in main tree, feature/polonic)
-done: installer slides redrawn (artwork/generate.py slide()), cream background in show.qml; earlier six visual fixes
-not done: boot splash black background on installed boots. Cause NOT established, nothing changed. Plymouth 24.004.60 script plugin: only dirty rects reach the screen, so the one-time full-screen paint is lost; trigger unknown. Possible unproven mitigation: call Window.SetBackgroundTopColor periodically (it forces a full repaint).
-source: https://launchpad.net/ubuntu/+source/plymouth/24.004.60-1ubuntu7.2 (script-lib-sprite.c, renderers/drm/plugin.c)
-untested: slides in real Calamares, CI
+Status: done, uncommitted (main session reviews and commits).
+- accounts-daemon failure: caused by an ordering cycle through mnt-hgfs.mount (systemd dropped tmpfiles-setup). Fixed with DefaultDependencies=no; the unit is now owned by the release package. Tests updated and passing.
+- Boot splash: repaint every 50 frames in ciorba.script.
+- Untested: real boot; install tests should show no "ordering cycle" lines.
