@@ -89,10 +89,13 @@ def main():
           "cups.service is disabled before cups.socket/cups.path are enabled")
 
     # cups-browsed is WantedBy=multi-user.target and Requires=cups.service, so installing it would start CUPS at every boot.
-    pkgs = SETUP.parent.parent.parent / "build/packages.list"
-    names = {l.split()[0] for l in pkgs.read_text(encoding="utf-8").splitlines()
-             if l.strip() and not l.lstrip().startswith("#")}
-    check("cups-browsed" not in names, "cups-browsed is not in build/packages.list (it would pull cups.service at boot)")
+    # Every package list (common, per arch, per edition): the name must not be in any of them.
+    build_dir = SETUP.parent.parent.parent / "build"
+    names = set()
+    for lst in sorted(build_dir.glob("packages*.list")):
+        names |= {l.split()[0] for l in lst.read_text(encoding="utf-8").splitlines()
+                  if l.strip() and not l.lstrip().startswith("#")}
+    check("cups-browsed" not in names, "cups-browsed is in no build/packages*.list (it would pull cups.service at boot)")
 
     print()
     if failures:

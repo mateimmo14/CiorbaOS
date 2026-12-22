@@ -1,0 +1,6 @@
+# Extra packages for the Polonic amd64 image (added on top of packages.list and packages-polonic.list).
+# Intel and AMD video decoding. i965 is the older Intel driver; intel-media-va-driver covers newer Intel.
+va-driver-all
+i965-va-driver
+intel-media-va-driver
+mesa-va-drivers
