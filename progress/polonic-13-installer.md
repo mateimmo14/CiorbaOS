@@ -1,6 +1,24 @@
-# Task 13: installer, extra desktops
+# Task 13: installer, extra desktops (design 8, 11.13)
 
-Status: page, config, job and tests written; checking.
-Facts: Calamares 3.3.5 treats a Python exception in a job as a failed install (src/libcalamares/PythonJob.cpp), so the job contains all of them. packagechooserq removes the storage key when nothing is chosen.
-Task 14 must provide /usr/share/ciorba/desktops/<id>/{packages.list,*.deb}, /etc/ciorba/edition and rewrite `var current = "bors"` in branding/ciorba/Desktops.js.
-Untested: QML, real apt, real install.
+Status: DONE (uncommitted in the local feature/polonic checkout, waiting for review).
+
+## Done
+- New page packagechooserq@desktops (branding/ciorba/Desktops.qml + Desktops.js, modules/packagechooser_desktops.conf), between presets and apps.
+- ciorbaapps: desktops first, one transaction with --no-remove, download first with a time limit, packages taken out again on failure,
+  `desktop:<id>` noted in /var/lib/ciorba/apps-not-installed. Exceptions are contained. Login settings run last, also offline.
+- Per edition: ciorba-screensavers on the Bors ISO only, libreoffice-gtk3 on Polonic, wine + wine64 in the games preset (skipped if installed).
+- shellprocess_cleanup.conf uses set-display-manager instead of the gdm3 name. The slideshow names the ISO's own desktop.
+- tests/calamares-apps-test.py passes on macOS (with a YAML and an apt-cache stand-in). tests/tst_extras.qml has a Desktops case, NOT run.
+
+## Contract for tasks 8 and 14
+- /usr/share/ciorba/desktops/<id>/packages.list = build/packages-<id>.list (the "iso only" part may stay, the job cuts it), plus exactly
+  the session .deb: ciorba-desktop-polonic_*_all.deb in polonic/, ciorba-desktop_*_all.deb in bors/. Only the OTHER edition's folder.
+- /etc/ciorba/edition with DESKTOP=<id>.
+- The build rewrites the line `var current = "bors"` in /usr/share/calamares/branding/ciorba/Desktops.js.
+
+## Facts
+- Calamares 3.3.5 (https://github.com/calamares/calamares/tree/v3.3.5): a Python exception in a job fails the installation (src/libcalamares/PythonJob.cpp).
+- Recomputed from the noble indexes: Polonic on Bors 12 MiB / 68-71 MB, Bors on Polonic 207 MiB / 734-767 MB.
+
+## Untested
+QML page and slideshow, real apt/dpkg (including the clean-up after a failure), any real installation.
