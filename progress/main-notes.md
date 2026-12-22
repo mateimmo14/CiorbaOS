@@ -1,9 +1,15 @@
 # Notes from the main session (review results for later tasks)
 
 Reviewed and committed on local branch `feature/polonic` (NOT pushed: the build scripts do not read the split lists
-until task 14, and a push cancels running CI): wallpapers, tasks 1, 3, 4, 5, 6, 7, 11.
-Running: task 2 (session files), 9 (look, Gusturi), 10 (Bun venit), 13 (installer).
-Next: 8 and 12 as soon as 2 is reviewed; then 14, 15, 16, 17; then 18.
+until task 14, and a push cancels running CI): wallpapers, all of wave 1 (tasks 1-7), 10 (Bun venit), 11 (Store).
+Running: 2 follow-up (touchpad tapping, xcape in the list), 8 (packages), 9 (look, Gusturi), 12 (names), 13 (installer).
+Next: 14, 15, 16, 17; then 18.
+
+## Open points
+- Bun venit can retry a failed Polonic add-on but not a failed Bors one: that needs a root helper that installs the
+  installer's Bors list and runs `set-display-manager`. Do it after task 13 is reviewed.
+- The accent note in `ciorba_look.py` may promise more than Polonic does (design 7.2: GTK3 apps stay tomato). Check in 9.
+- `xfce4-clipman-plugin` has no app launcher in noble, so the name "Tava" may have nothing to attach to. Check in 12.
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
