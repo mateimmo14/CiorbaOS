@@ -19,13 +19,14 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 # The look/accent/extension logic and widgets are shared with Gusturi (ciorba-gusturi).
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
+import ciorba_lowend as lowend  # noqa: E402
 from ciorba_look import (  # noqa: E402,F401  (re-exported: tests/welcome-accent-test.py and old callers use these names)
     ACCENTS, DEFAULT_ACCENT, LOOKS, PREVIEW_DIR, AccentPicker, LookPicker, accent_block, accent_by_id, accent_css,
     apply_accent_block, bors_settings, desktop_info, interface_settings, launch_desktop, minutes_ro, more_switches_group,
     read_accent, read_accent_id, section_header, write_accent)
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "1.1.0"
+VERSION = "2.0.0"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))
@@ -163,7 +164,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
         hero.append(title)
-        sub = Gtk.Label(label=f"Bors Desktop · versiunea {VERSION}")
+        sub = Gtk.Label(label=f"Bors Desktop · versiunea {VERSION} „Perișoare”")
         sub.add_css_class("section-sub")
         hero.append(sub)
         return hero
@@ -355,6 +356,9 @@ class WelcomeWindow(Adw.ApplicationWindow):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         col.append(section_header("Aranjarea mesei & Mod ușor",
                                   "Potrivește desktopul după ecranul tău și alege dacă vrei efecte ușoare."))
+        suggestion = self._build_lowend_suggestion()
+        if suggestion is not None:
+            col.append(suggestion)
         col.append(look.layout_chooser_group(self._bors, self._dock))
 
         lite_group = Adw.PreferencesGroup(
@@ -377,6 +381,49 @@ class WelcomeWindow(Adw.ApplicationWindow):
         lite_group.add(self.lite_row)
         col.append(lite_group)
         return col
+
+    def _build_lowend_suggestion(self):
+        """One suggestion on the layout step: a weak PC is offered Mod ușor. It never switches it on by itself."""
+        if not look.has_key(self._bors, "lite-mode-enabled") or self._bors.get_boolean("lite-mode-enabled"):
+            return None
+        try:
+            result = lowend.detect()
+        except Exception:  # a failed check must never stop the app from opening
+            return None
+        if not result.weak:
+            return None
+        names = {lowend.REASON_LOW_RAM: "puțină memorie (4 GB sau mai puțin)",
+                 lowend.REASON_SPINNING: "un disc mecanic sau un stick USB"}
+        found = " și ".join(names[r] for r in result.reasons if r in names)
+        group = Adw.PreferencesGroup()
+        row = Adw.ActionRow(
+            title="Calculatorul vrea o fiertură mai ușoară",
+            subtitle=f"Am văzut {found}. Modul ușor face desktopul mai ușor de rulat, cu mai puține efecte "
+                     "și mai puține lucruri care rulează în fundal. Îl poți opri oricând din Gusturi.",
+        )
+        button = Gtk.Button(label="Pornește Modul ușor", valign=Gtk.Align.CENTER)
+        button.add_css_class("pill")
+        button.connect("clicked", self._enable_lowend_suggestion)
+        row.add_suffix(button)
+        group.add(row)
+
+        # Also goes away when Mod ușor is turned on with the switch below or from Gusturi.
+        # The handler is disconnected when the window is destroyed, so it never touches a dead group.
+        def on_lite_changed(bors, key):
+            if bors.get_boolean(key):
+                group.set_visible(False)
+
+        handler = self._bors.connect("changed::lite-mode-enabled", on_lite_changed)
+        self.connect("destroy", lambda *_: self._bors.disconnect(handler))
+        return group
+
+    def _enable_lowend_suggestion(self, _button):
+        try:
+            look.enable_lite_mode(self.settings, self._bors)
+        except Exception:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut porni Modul ușor. Poți încerca din nou sau din Gusturi."))
+            return
+        self.toasts.add_toast(Adw.Toast(title="Modul ușor este pornit. Îl poți opri din Gusturi."))
 
     def _step_habits(self):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
