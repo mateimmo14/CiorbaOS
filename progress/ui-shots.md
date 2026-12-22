@@ -10,3 +10,5 @@ The Bors terminal picture (07) had the browser over it (ciorbafetch opens gov.ci
 Owner of ci/ui-shots again. Rewrote control: apps started/closed from the serial console, desktop checked before every scene; new .github/workflows/ui-shots.yml. Running on Bors (ISO run 51070729946); needs 2 clean runs.
 
 Bors run 51087431281: 8 of 9 scenes ok with serial-console control; installer failed only because apps ran in English (fixed: whole session environment). Next: final pictures from ISO run 51090105559 (both editions) into shots/final/.
+
+Both editions photographed from ISO run 51090105559. Last fixes (disk-choice click, Polonic light look, screensaver) pushed; 2 Bors + 2 Polonic confirmation runs started. Then copy ui-shots.py, its test and ui-shots.yml into the main tree, pictures into shots/final/.
