@@ -11,3 +11,4 @@ Untested: noble's lrelease, the built image, a real installation. Next CI screen
 ## Follow-up (2026-12-22, afternoon)
 Status: 1. stand-in for lrelease in tests/image-build-test.py. 2. Real install test (branch ci/install-test, own worktree): today install-test.py only boots the ISO with an empty disk beside it and then boots that empty disk; it never starts Calamares. Rewriting it to drive the real installer.
 First real run dispatched (branch ci/install-test, ISOs of run 51070729946, installer files patched live): five scenarios, UEFI and BIOS. The lrelease stand-in is done in the main tree (uncommitted).
+Found by the second run: Calamares runs all 31 jobs on a real disk for Bors and Polonic, BIOS and UEFI. Faults fixed on ci/install-test: white slideshow (qml-module-qtquick-window2 missing), screensaver over the installer, English casper message, RAM limit too tight for 2 GB PCs. Third run started; the installed system itself is not checked yet.
