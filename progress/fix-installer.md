@@ -7,3 +7,6 @@ Status: DONE, uncommitted in the main tree, waiting for review. Nothing ran on a
 - "Alt desktop" missing in the screenshots: ISO c8f85fc is older than that page.
 Files: build/installer/, build/stages/10-deps.sh, 40-customize.sh, welcome.conf, users.conf, ciorbaapps/main.py, calamares-python.json, tests/calamares-apps-test.py.
 Untested: noble's lrelease, the built image, a real installation. Next CI screenshots must show no internet warning, Romanian texts, and "Alt desktop" in the sidebar.
+
+## Follow-up (2026-12-22, afternoon)
+Status: 1. stand-in for lrelease in tests/image-build-test.py. 2. Real install test (branch ci/install-test, own worktree): today install-test.py only boots the ISO with an empty disk beside it and then boots that empty disk; it never starts Calamares. Rewriting it to drive the real installer.
