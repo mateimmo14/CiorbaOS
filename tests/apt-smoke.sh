@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # No host package state changes. Needs dpkg-dev, apt-utils, gnupg and fakeroot (unless root). Use an ephemeral test signer and a local file: archive.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "apt-smoke.sh: line $LINENO failed: $BASH_COMMAND" >&2' ERR
 . ./build/config.env
 repo=$PWD
 art=$(realpath "${1:?pass the rendered artwork root}")
@@ -68,6 +69,9 @@ grep -Fx "OS_CODENAME=\"$OS_CODENAME\"" root/usr/lib/ciorba/release.env
 externals() { tr ',' '\n' | sed -e 's/|.*//' -e 's/([^)]*)//' -e 's/[[:space:]]//g' | grep -v -e '^ciorba-' -e '^$' | sort -u; }
 stanza() {  # name, extra field lines...
     printf 'Package: %s\nArchitecture: all\nVersion: 1\nMaintainer: x\nDescription: fixture\n' "$1"
+    # As in Ubuntu: this one would drag GNOME Shell into Polonic. The archive and the installed system must
+    # say the same, or apt takes them for different builds of version 1 and plans an upgrade.
+    [[ $1 != gnome-shell-extension-gsconnect ]] || echo 'Depends: gnome-shell'
     shift
     if (($#)); then printf '%s\n' "$@"; fi
 }
@@ -132,8 +136,6 @@ END
 mkdir ubuntu
 for name in $({ v1_depends; all_depends; } | externals); do
     extra=("Filename: ./$name.deb" "Size: 1" "SHA256: $(printf '%064d' 0)")
-    # As in Ubuntu: this one would drag GNOME Shell into Polonic.
-    [[ $name != gnome-shell-extension-gsconnect ]] || extra+=("Depends: gnome-shell")
     stanza "$name" "${extra[@]}"
     echo
 done > ubuntu/Packages
@@ -146,16 +148,20 @@ apt-get --error-on=any -o APT::Architecture=$arch update
 simulate() {  # status file, plan file, apt-get arguments...
     local status=$1 plan=$2
     shift 2
-    apt-get -o APT::Architecture=$arch -o Dir::State::status="$work/$status" -s "$@" > "$plan"
-    ! grep '^Remv ' "$plan" || { echo "$plan removes packages" >&2; exit 1; }
+    apt-get -o APT::Architecture=$arch -o Dir::State::status="$work/$status" -s "$@" > "$plan" 2>&1 ||
+        { echo "apt-get $* failed for $status:" >&2; cat "$plan" >&2; exit 1; }
+    ! grep '^Remv ' "$plan" || { echo "$plan removes packages:" >&2; cat "$plan" >&2; exit 1; }
 }
 planned() { grep -q "^Inst $2 " "$1" || { echo "$1: $2 missing" >&2; cat "$1" >&2; exit 1; }; }
 not_planned() {
     local plan=$1 name
     shift
     for name; do
-        ! grep "^Inst $name " "$plan" || { echo "$plan: must not install $name" >&2; exit 1; }
+        ! grep "^Inst $name " "$plan" || { echo "$plan: must not install $name" >&2; cat "$plan" >&2; exit 1; }
     done
+}
+planned_count() {  # plan, pattern after "Inst ", how many
+    test "$(grep -c "^Inst $2" "$1")" = "$3" || { echo "$1: expected $3 of '$2'" >&2; cat "$1" >&2; exit 1; }
 }
 status_of() {  # our packages of one edition as installed, plus everything they need
     local name
@@ -176,7 +182,8 @@ bors_only=(ciorba-desktop ciorba-screensavers gnome-shell gnome-control-center g
 status_of bors | sed '/^Package: ciorba-store$/,/^$/s/^Version: .*/Version: 2~1/' > status-store
 simulate status-store plan-store dist-upgrade
 planned plan-store ciorba-store
-test "$(grep -c '^Inst ' plan-store)" = 1
+planned_count plan-store '' 1
+echo 'ok: a new Store upgrades alone'
 
 # A published v1 GNOME system: everything is upgraded, nothing removed, nothing of Polonic arrives.
 {
@@ -186,17 +193,20 @@ test "$(grep -c '^Inst ' plan-store)" = 1
 simulate status-v1 plan-v1 dist-upgrade
 while read -r name; do planned plan-v1 "$name"; done < <(sed -n 's/^Package: //p' v1)
 not_planned plan-v1 "${polonic_only[@]}"
+echo "ok: v1.0.0 system, dist-upgrade: $(grep -c '^Inst ciorba-' plan-v1) of our packages, none removed, no Polonic"
 
 # The same from before the screensavers package existed: ciorba-desktop recommends it.
 sed '/^Package: ciorba-screensavers$/,/^$/d; /^Recommends:/d' status-v1 > status-old
 simulate status-old plan-old dist-upgrade
 planned plan-old ciorba-screensavers
 not_planned plan-old "${polonic_only[@]}"
+echo 'ok: a system without the screensavers package gets it'
 
 # Asking for one package of a v1 system must bring the other owners of the moved files along.
 simulate status-v1 plan-one install ciorba-release
 planned plan-one ciorba-desktop
 planned plan-one ciorba-tools
+echo 'ok: v1.0.0 system, install ciorba-release: desktop and tools come along'
 
 # Polonic from nothing, in both orders, and its later upgrades: no Bors, no GNOME Shell.
 : > status-empty
@@ -209,20 +219,23 @@ for plan in plan-polonic plan-polonic2 plan-polonic3; do
     planned "$plan" ciorba-release
     not_planned "$plan" "${bors_only[@]}"
 done
+echo 'ok: Polonic, installed in both orders and upgraded, without Bors or GNOME Shell'
 # Without a chosen desktop, ciorba-release still means Bors.
 simulate status-empty plan-release install ciorba-release
 planned plan-release ciorba-desktop
 not_planned plan-release ciorba-desktop-polonic
+echo 'ok: ciorba-release alone means Bors'
 
 # The second desktop, on top of either edition (what the installer does): only that desktop is added.
 status_of bors > status-bors
 simulate status-bors plan-add-polonic --no-install-recommends install ciorba-desktop-polonic
 planned plan-add-polonic ciorba-desktop-polonic
-test "$(grep -c '^Inst ciorba-' plan-add-polonic)" = 1
+planned_count plan-add-polonic ciorba- 1
 status_of polonic > status-polonic
 simulate status-polonic plan-add-bors --no-install-recommends install ciorba-desktop
 planned plan-add-bors ciorba-desktop
-test "$(grep -c '^Inst ciorba-' plan-add-bors)" = 1
+planned_count plan-add-bors ciorba- 1
+echo 'ok: each desktop can be added to the other edition, alone'
 
 # --- moved files, with a real dpkg ---------------------------------------------------------------------
 # apt may unpack the new packages in any order. Whatever comes first, the moved files must end up with
@@ -269,6 +282,7 @@ for order in 'desktop tools release' 'release tools desktop' 'tools release desk
     owned_by release "$rename"
     owned_by release "$langpatch"
     owned_by desktop "$connect"
+    echo "ok: dpkg moves the files (order: $order)"
 done
 # Without its Breaks the old desktop would stay configured with files it no longer has.
 new_root breaks
@@ -277,9 +291,11 @@ if in_root --no-act --unpack debs/ciorba-release_*.deb 2>breaks.log; then
     exit 1
 fi
 grep -qi break breaks.log
+echo 'ok: ciorba-release breaks the v1 desktop'
 # Both editions in one system, on top of each other.
 in_root -B --unpack debs/*.deb
 owned_by desktop usr/share/xsessions/bors-xorg.desktop
 owned_by desktop-polonic usr/share/xsessions/polonic.desktop
+echo 'ok: both desktops unpack together'
 
 echo "Signed indexes, ${#components[@]} packages, upgrades and both editions verified."

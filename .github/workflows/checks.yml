@@ -64,7 +64,7 @@ jobs:
           for t in tests/*.py; do check "$t" xvfb-run -a /usr/bin/python3 -I "$t"; done
           for t in tests/*.mjs; do check "$t" node "$t"; done
           check tests/release-test.sh bash tests/release-test.sh
-          check tests/tst_extras.qml env QT_QPA_PLATFORM=offscreen /usr/lib/qt5/bin/qmltestrunner -input tests/tst_extras.qml
+          check tests/tst_extras.qml env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt5/bin/qmltestrunner -input tests/tst_extras.qml
           {
             echo "### Local tests"
             echo
