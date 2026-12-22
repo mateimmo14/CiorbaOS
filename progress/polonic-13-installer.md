@@ -1,6 +1,6 @@
-# Task 13: installer, extra desktops (design 8, 11.13)
+# Task 13: installer, extra desktops
 
-Status: started, reading done, nothing written yet.
-Files: overlay/etc/calamares/**, overlay/usr/share/calamares/branding/ciorba/**, overlay/usr/lib/ciorba/calamares-modules/ciorbaapps/main.py, tests/calamares-apps-test.py, tests/tst_extras.qml.
-Next: check Calamares 3.3.5 source, then page + job + tests.
-Untested: everything.
+Status: page, config, job and tests written; checking.
+Facts: Calamares 3.3.5 treats a Python exception in a job as a failed install (src/libcalamares/PythonJob.cpp), so the job contains all of them. packagechooserq removes the storage key when nothing is chosen.
+Task 14 must provide /usr/share/ciorba/desktops/<id>/{packages.list,*.deb}, /etc/ciorba/edition and rewrite `var current = "bors"` in branding/ciorba/Desktops.js.
+Untested: QML, real apt, real install.
