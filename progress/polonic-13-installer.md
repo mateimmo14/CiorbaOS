@@ -1,6 +1,6 @@
 # Task 13: installer, extra desktops (design 8, 11.13)
 
-Status: DONE (uncommitted in the local feature/polonic checkout, waiting for review).
+Status: main part committed; follow-ups in progress (login manager check against dpkg, retry helper for both desktops, preset text, screensaver report).
 
 ## Done
 - New page packagechooserq@desktops (branding/ciorba/Desktops.qml + Desktops.js, modules/packagechooser_desktops.conf), between presets and apps.
