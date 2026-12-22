@@ -1,5 +1,5 @@
 ## v2 „Perișoare” (2026-12-22, local branch `feature/v2`, not pushed yet)
-Owner decisions: v2 is named „Perișoare” and adds a separate XFCE ISO for weak PCs (amd64 + arm64). Performance fixes for all ISOs ship in v2 too; there is no 1.2 release. No deploy until the owner asks. The XFCE desktop needs its own name, not "XFCE"; suggested Zeamă Desktop, owner has not picked. KDE comes later. The installer should offer extra desktops.
+Owner decisions: v2 is named „Perișoare” and adds a separate XFCE ISO for weak PCs (amd64 + arm64). Performance fixes for all ISOs ship in v2 too; there is no 1.2 release. No deploy until the owner asks. The XFCE desktop is named **Polonic Desktop** (owner pick; the ladle, fits the "guvernul ciorbei" theme). Everything in this section ships together as v2. KDE comes later. The installer should offer extra desktops.
 Now: subagents are working on zram + earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit, and a design for the XFCE edition and package split. Nothing reviewed, committed or tested yet.
 Next: review and commit the performance work, then implement the XFCE design. Bump versions to 2.0.0 „Perișoare” (ISO label CIORBAOS_2_0) after that work lands. Known blocker: ciorba-release depends on ciorba-desktop, which depends on gnome-shell.
 
