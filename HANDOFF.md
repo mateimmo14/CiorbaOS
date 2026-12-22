@@ -1,7 +1,9 @@
-## v2 „Perișoare” (2026-12-22, local branch `feature/v2`, not pushed yet)
-Owner decisions: v2 is named „Perișoare” and adds a separate XFCE ISO for weak PCs (amd64 + arm64). Performance fixes for all ISOs ship in v2 too; there is no 1.2 release. No deploy until the owner asks. The XFCE desktop is named **Polonic Desktop** (owner pick; the ladle, fits the "guvernul ciorbei" theme). Everything in this section ships together as v2. KDE comes later. The installer should offer extra desktops.
-Now: subagents are working on zram + earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit, and a design for the XFCE edition and package split. Nothing reviewed, committed or tested yet.
-Next: review and commit the performance work, then implement the XFCE design. Bump versions to 2.0.0 „Perișoare” (ISO label CIORBAOS_2_0) after that work lands. Known blocker: ciorba-release depends on ciorba-desktop, which depends on gnome-shell.
+## v2 „Perișoare” (2026-12-22, branch `feature/v2`, pushed; NOT on `main` or `deploy`)
+Owner decisions: see AGENTS.md §6 on `feature/v2`. In short: 2.0.0 „Perișoare”, a separate ISO with **Polonic Desktop** (XFCE-based) for weak PCs, an installer option for extra desktops, performance work for all ISOs, new default wallpapers per major version. KDE later. No deploy until the owner asks. The main session only plans and reviews; subagents write the code.
+Done and committed: less background polling + stronger Mod ușor, zram + earlyoom (also for upgrades, through ciorba-release Depends), weak-PC suggestion in Bun venit, CUPS on demand, version 2.0.0, wallpaper import tool (`artwork/prepare_assets.py --release-dark X --release-light Y`).
+Now: CI runs 51064148954 (amd64) and 51064149091 (arm64) build and boot-test the Bors ISO. One agent connects `default-dark.jpg`/`default-light.jpg` to gschema, Gusturi and packages.py (uncommitted). One agent designs the Polonic edition and package split (nothing in the repo yet).
+Verified: local unit tests only. gauge-logic.test.mjs needs Linux; GTK tests not run. Nothing ran in a live GNOME session.
+Next: read the CI results, implement the Polonic design, import the owner's two wallpapers when they arrive, update README and Pages (still 1.1) near release.
 
 ## v1.1 kitchen features (2026-12-22, `feature/v1.1-bucatarie`)
 Now: Citește eticheta (OCR), Calendarul bucătăriei, Cursul zilei (BNR) and Sunete de bucătărie are pushed on the feature branch. NOT on `main` or `deploy`. Version strings still 1.0.0; the owner has not picked a v1.1 name. Details in AGENTS.md §1 on that branch.
