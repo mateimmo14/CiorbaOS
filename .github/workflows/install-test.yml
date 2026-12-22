@@ -1,38 +1,33 @@
 name: Install Test (QEMU)
 
-# Manual-only QEMU two-phase install/boot test workflow.
-# Never runs automatically on push or pull request and never publishes releases.
+# Manual only: installs CiorbaOS from a finished ISO onto an empty virtual disk, through the real installer, then
+# boots that disk and checks it (build/ci/install-test.py). Never runs on a push and never publishes anything.
+# amd64 only: the arm64 runners have no KVM, and the installer is too slow to drive without it.
 #
-# Give either iso_url (a direct link, as before) or run_id (a build-iso run in this repo). With run_id the
-# desktop picks the artifact: ciorbaos-iso-<desktop> (amd64) or ciorbaos-iso-arm64-<desktop> (arm64).
-# For bors the old names (ciorbaos-iso, ciorbaos-iso-arm64) are the fallback, so old runs still work.
+# Give either run_id (a build-iso run in this repo: artifacts ciorbaos-iso-bors and ciorbaos-iso-polonic) or
+# iso_url together with one scenario of that ISO's edition (the first word of the scenario).
 on:
   workflow_dispatch:
     inputs:
-      iso_url:
-        description: "Direct HTTPS URL to a CiorbaOS ISO image to download and test (leave empty when using run_id)"
-        type: string
-        required: false
-        default: ""
       run_id:
-        description: "Optional: ID of a build-iso run in this repository whose ISO artifact to test"
+        description: "ID of a build-iso run in this repository whose ISOs to test"
         type: string
         required: false
         default: ""
-      desktop:
-        description: "Which edition to test: bors (default) or polonic"
+      iso_url:
+        description: "Or a direct HTTPS link to one ISO (then choose one scenario)"
+        type: string
+        required: false
+        default: ""
+      scenario:
+        description: "What to install (first word: the ISO; second: the added desktop)"
         type: choice
-        options:
-          - bors
-          - polonic
-        default: bors
-      arch:
-        description: "Target architecture"
-        type: choice
-        options:
-          - amd64
-          - arm64
-        default: amd64
+        options: [all, bors, polonic, bors-polonic, polonic-bors, polonic-autologin]
+        default: all
+      patch_live:
+        description: "Use this branch's installer settings instead of the ISO's (LIVE_FILES in install-test.py)"
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -40,101 +35,65 @@ permissions:
 
 jobs:
   install-test:
-    name: Install test (${{ inputs.arch }}${{ inputs.desktop != 'bors' && format(', {0}', inputs.desktop) || '' }})
-    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    name: ${{ matrix.scenario }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ fromJSON(inputs.scenario == 'all' && '["bors","polonic","bors-polonic","polonic-bors","polonic-autologin"]' || format('["{0}"]', inputs.scenario)) }}
+    env:
+      SCENARIO: ${{ matrix.scenario }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install QEMU, firmware, and qemu-utils
-        env:
-          TARGET_ARCH: ${{ inputs.arch }}
+      - name: Install QEMU and firmware
         run: |
           sudo apt-get update
-          if [ "$TARGET_ARCH" = "arm64" ]; then
-            sudo apt-get install -y --no-install-recommends \
-              qemu-system-arm qemu-efi-aarch64 ipxe-qemu qemu-utils curl ca-certificates
-          else
-            sudo apt-get install -y --no-install-recommends \
-              qemu-system-x86 ovmf qemu-utils curl ca-certificates
-          fi
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf curl ca-certificates
 
-      - name: Allow KVM for this user when available
+      - name: Allow KVM for this user
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm || true
-          ls -l /dev/kvm || echo "No /dev/kvm: QEMU will fall back to TCG emulation"
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
 
-      - name: Download ISO
+      - name: Download the ISO
         env:
           ISO_URL: ${{ inputs.iso_url }}
           RUN_ID: ${{ inputs.run_id }}
-          DESKTOP: ${{ inputs.desktop }}
-          TARGET_ARCH: ${{ inputs.arch }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mkdir -p work install-test-out
+          mkdir -p work
           if [ -n "$ISO_URL" ]; then
             curl -fL --retry 3 --retry-delay 5 -o work/ciorbaos.iso "$ISO_URL"
           elif [ -n "$RUN_ID" ]; then
-            if [ "$TARGET_ARCH" = "arm64" ]; then
-              names="ciorbaos-iso-arm64-$DESKTOP"; legacy="ciorbaos-iso-arm64"
-            else
-              names="ciorbaos-iso-$DESKTOP"; legacy="ciorbaos-iso"
-            fi
-            [ "$DESKTOP" = "bors" ] && names="$names $legacy"
-            found=""
-            for name in $names; do
-              rm -rf work/artifact
-              if gh run download "$RUN_ID" -n "$name" -D work/artifact; then
-                found="$name"
-                break
-              fi
-            done
-            if [ -z "$found" ]; then
-              echo "::error::No $TARGET_ARCH $DESKTOP ISO artifact in run $RUN_ID (tried: $names)"
-              exit 1
-            fi
-            iso=$(find work/artifact -maxdepth 2 -name '*.iso' | sed -n 1p)
-            if [ -z "$iso" ]; then
-              echo "::error::Artifact $found has no .iso file"
-              exit 1
-            fi
-            echo "Using artifact $found: $(basename "$iso")"
-            mv "$iso" work/ciorbaos.iso
+            gh run download "$RUN_ID" -n "ciorbaos-iso-${SCENARIO%%-*}" -D work/artifact
+            mv "$(find work/artifact -name '*.iso' -print -quit)" work/ciorbaos.iso
+            rm -r work/artifact
           else
-            echo "::error::Give either iso_url or run_id"
+            echo "::error::Give either run_id or iso_url"
             exit 1
           fi
           ls -lh work/ciorbaos.iso
+          df -h work
 
-      - name: Run QEMU install test
+      - name: Install, boot the disk, check
         env:
-          TARGET_ARCH: ${{ inputs.arch }}
-        run: |
-          python3 build/ci/install-test.py \
-            --iso work/ciorbaos.iso \
-            --disk work/install-disk.qcow2 \
-            --arch "$TARGET_ARCH" \
-            --out install-test-out
+          PATCH: ${{ inputs.patch_live && '--patch-live' || '' }}
+        run: python3 build/ci/install-test.py --iso work/ciorbaos.iso --scenario "$SCENARIO" --out out $PATCH
 
-      - name: Show tail of serial logs
+      - name: Show the report
         if: always()
         run: |
-          for log in install-test-out/phase*-serial.log; do
-            if [ -f "$log" ]; then
-              echo "=== $log ==="
-              tail -n 60 "$log" || true
-            fi
-          done
+          { echo "### $SCENARIO"; echo '```'; cat out/report.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          # bors keeps the old artifact name; polonic gets its own so the two runs do not collide
-          name: install-test-${{ inputs.arch }}${{ inputs.desktop != 'bors' && format('-{0}', inputs.desktop) || '' }}
-          path: install-test-out/
+          name: install-test-${{ matrix.scenario }}
+          path: out/
           retention-days: 14
