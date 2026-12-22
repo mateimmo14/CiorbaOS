@@ -37,13 +37,12 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**2026-12-22 (evening) — v2.0.0 „Perișoare”: ready for release, NOT released (branch `feature/polonic`, HEAD `ee9a862`).**
+**2026-12-22 (night) — v2.0.0 „Perișoare”: RELEASED (tag `v2.0.0`, from `deploy` `8a45632`; four ISOs, none split).**
 - Two editions, each with its own ISO for amd64 and arm64: **Bors Desktop** (GNOME, `ciorbaos-2.0.0-<arch>.iso`) and **Polonic Desktop** (XFCE-based, light, `ciorbaos-polonic-2.0.0-<arch>.iso`; "XFCE" never in the UI). No 32-bit. The installer can add the other desktop (needs internet, never fails the install). Memory: the installer refuses below 1.7 GB (`requiredRam` in `welcome.conf`). Measured at the empty desktop in CI: Polonic 627 MB on a 2 GB PC, Bors 985 MB on a 4 GB PC. Bors is meant for 4 GB or more.
-- Proven on build 51090105559 (amd64) and 51090105270 (arm64), commit `aba5616`: all checks and live boot tests green (BIOS, UEFI, Secure Boot for both editions; Polonic also with 2 GB; both editions on arm64 under emulation). Real installs through the real installer in QEMU passed in five scenarios (bors, polonic, bors-polonic, polonic-bors, polonic-autologin): the installed disk boots, login and automatic login work, DNS and apt work. A real 1.0.0 → 2.0 APT upgrade in a chroot passed (run 51105435848).
-- Found by those tests and fixed in `ee9a862`, not yet proven on a boot: an ordering cycle through `mnt-hgfs.mount` that sometimes failed `accounts-daemon` at startup; empty installer slides; a black boot background (a workaround only, cause unknown).
+- Proven before release: checks and live boot tests (BIOS, UEFI, Secure Boot for both editions on amd64; Polonic also with 2 GB; both editions on arm64 under emulation), and real installs through the real installer in QEMU in five scenarios (bors, polonic, bors-polonic, polonic-bors, polonic-autologin). A real 1.0.0 → 2.0 APT upgrade in a chroot passed (run 51105435848). All five installs passed again on the final candidate (run 51125222797), with 21 clean starts after the startup fix (the `mnt-hgfs.mount` ordering cycle that sometimes failed `accounts-daemon`).
 - Untested, stated plainly: installing on arm64; real hardware; Wi-Fi; disks that already hold another system; manual partitioning; encryption; booting an upgraded 1.0.0 system.
-- Website: the v2 pages are live from `origin/main` (`4e57eaf`) and merged into `feature/polonic`. Still missing there: the real screenshots. Its download buttons switch to 2.x by themselves once a release exists. The UI screenshot tool is on `ci/ui-shots`.
-- Owner's order (2026-12-22): UI screenshots, then the website, then deploy. Deploy to `deploy` only when the owner asks, and only with green builds and boot tests of both editions. Nothing is deployed.
+- Known cosmetic leftovers: on BIOS the boot background is black for about the first second; the bell in Polonic's light panel stays pale until the next login or notification (upstream `xfce4-notifyd`); GDM has a plain grey background; Bun venit opens top left on Bors; the installer's summary page shows raw ids.
+- Website: `.github/pages/` shows 2.0.0 with real screenshots; its static fallback holds the v2.0.0 links, and the script updates them to the latest release. The UI screenshot tool came from `ci/ui-shots`.
 
 **2026-12-22 (feature branch `feature/v1.1-bucatarie`, merged to `main`, v1.1.0).**
 Owner picked four features. None has run in a live GNOME 46 session yet.
@@ -464,7 +463,7 @@ Files `build/chroot/setup.sh` expects from overlay or artwork (build fails if mi
 * License: PolyForm Strict 1.0.0 (source-available, no distribution/changes by others), except the GNOME Shell extensions (`bors-shell@ciorba.os`, `tarhon-lock@ciorba.os`), which are `GPL-2.0-or-later` (updated 2026-12-20). New files get the matching SPDX header.
 * No VirtualBox Guest Additions on arm64 (owner decision, 2026-12-20): do not pursue arm64 Guest Additions or shared-clipboard workarounds; leave existing amd64 packages unchanged.
 * **v1.0 „Burtă”** shipped as one ISO on Ubuntu + Bors Desktop / GNOME 46 (with Gusturi „Mod ușor” and Store app bundles). Its history stays as written.
-* **v2 decisions (owner, 2026-12-20 and 2026-12-22):** v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). There is no 1.2 release. v2 ships **two editions as separate ISOs, each for amd64 and arm64**: (a) the current GNOME edition with Bors Desktop; (b) a light edition for old, weak PCs with **Polonic Desktop** (based on XFCE; never call it "XFCE" in the UI). KDE is a later candidate, not part of v2. v2 also includes performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit) and an installer option to add extra desktops, which needs internet and must never fail the install. Each major version gets its own dark and light default wallpaper (§3). No deploy until the owner asks.
+* **v2 decisions (owner, 2026-12-20 and 2026-12-22):** v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). There is no 1.2 release. v2 ships **two editions as separate ISOs, each for amd64 and arm64**: (a) the current GNOME edition with Bors Desktop; (b) a light edition for old, weak PCs with **Polonic Desktop** (based on XFCE; never call it "XFCE" in the UI). KDE is a later candidate, not part of v2. v2 also includes performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit) and an installer option to add extra desktops, which needs internet and must never fail the install. Each major version gets its own dark and light default wallpaper (§3). v2.0.0 was released on 2026-12-22 from `deploy` `8a45632`; later releases still happen only when the owner asks.
 * **Working method (owner, 2026-12-22):** the main session plans, delegates and reviews. Subagents write the code: Haiku 5.5 for most tasks, Sonnet 5.6 for moderate ones that need thinking, Opus 5.6 for heavy ones. Parallel agents get files that do not overlap.
 * Release names (owner decision, 2026-12-22): **only major versions (v2, v3...) get a name**, chosen by the owner. Minor and patch
   releases such as 1.1 have none: keep `OS_CODENAME=""` in `build/config.env`. Earlier names stay in history.
@@ -517,10 +516,10 @@ CiorbaOS has no database. State is plain files and settings:
 0.5 Sare and 0.6 Piper. The owner chose **Tarhon** for v0.8. Major v2.0.0 reuses **Perișoare** (owner's choice, 2026-12-22). Unused names include Leuștean, Pătrunjel, Mărar,
 Usturoi, Smântână, Ardei, Țelină, Păstârnac and Cartof.
 
-**v2 „Perișoare” (owner decisions, 2026-12-20 and 2026-12-22; IN PROGRESS, see §1 and §6)**
+**v2 „Perișoare” (owner decisions, 2026-12-20 and 2026-12-22; RELEASED 2026-12-22 as v2.0.0, see §1 and §6)**
 * Two editions as separate ISOs, amd64 and arm64: GNOME + Bors Desktop, and a light edition with Polonic Desktop (XFCE-based) for weak PCs. KDE is a later candidate.
 * Performance work for all ISOs, and an installer option to add extra desktops (never fails the install).
-* Per-major-version wallpapers (§3). Nothing here is released; no deploy until the owner asks.
+* Per-major-version wallpapers (§3). All of this shipped in v2.0.0 (`deploy` `8a45632`).
 
 **Backlog (not scheduled)**
 * The owner tests the 0.4 additions in v0.5: a real install in a VM, the app presets/drivers step, the new panel features, Murături backups, the accent picker. Fix what breaks first.

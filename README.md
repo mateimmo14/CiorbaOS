@@ -17,13 +17,13 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 2.0.0 „Perișoare” is ready for release, but not released yet.** The
-> [Releases page](https://github.com/mateimmo14/CiorbaOS/releases) has the latest published ISOs, from before 2.0.
+> **Status: 2.0.0 „Perișoare” is released** (2026-12-22). The four ISOs are on the
+> [Releases page](https://github.com/mateimmo14/CiorbaOS/releases/latest).
 > Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot, both editions; arm64: UEFI, both editions).
-> The 2.0 ISOs have passed real installs in QEMU through the installer; see [What is and isn't tested](#what-is-and-isnt-tested).
+> The 2.0 ISOs have passed real installs in QEMU through the installer (amd64 only).
 > Read [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
 
-## What's new in 2.0 „Perișoare” (in development)
+## What's new in 2.0 „Perișoare”
 
 CiorbaOS 2.0 comes in **two editions**. Each has its own ISO for amd64 and arm64:
 
@@ -56,7 +56,7 @@ CiorbaOS 2.0 comes in **two editions**. Each has its own ISO for amd64 and arm64
   **Volum pe oale** (per-app volume mixer), power profiles, lock-screen weather + Radio pill, 4-stage automatic theme schedule,
   and customizable top-bar/menu visibility toggles.
 - **3-mode Layout Switcher & Mod ușor:** switch between **Bors Clasic**, **Masă tradițională**, and **Compact** in **Gusturi**
-  (single ISO — no extra flavours; **v2** is planned to add a secondary desktop environment), plus **Mod ușor** to turn off
+  (one ISO at the time; 2.0 added the second edition), plus **Mod ușor** to turn off
   animations, video screensavers, and widgets in one click.
 - **New first-party apps & tools:** custom hex accent picker (WCAG contrast palette), **Pachet la pachet** (`.ciorba` settings
   export/import), **Cartea de bucate** (`Super+/` shortcuts & dictionary), **Pipeta** color picker + `Super+K` unit/currency
@@ -310,8 +310,9 @@ Bors session reaching a desktop (screenshots are saved as artifacts), BIOS + UEF
 
 **Covered by CI for both 2.0 editions:** the boot tests above, and the manual `install-test.yml` (a real install through the
 installer in QEMU, amd64, five scenarios, then the installed system is booted and checked) and `upgrade-test.yml` (a real APT
-upgrade of the 1.0.0 release to the 2.0 packages). They found an accounts-daemon ordering problem (fixed in the unit, not yet proven on a boot)
-and a black boot background (a workaround only; its cause is unknown).
+upgrade of the 1.0.0 release to the 2.0 packages). They found an accounts-daemon ordering problem (fixed in the unit)
+and a black boot background (a workaround only; its cause is unknown). All five real installs passed again on the final
+candidate (run 51125222797), with 21 clean starts after the startup fix.
 
 **Still not tested:** installing on arm64, real hardware, Wi-Fi, disks that already hold another system, manual
 partitioning, encryption, booting an upgraded 1.0.0 system, printing, VMware/VirtualBox guest integration, the update
