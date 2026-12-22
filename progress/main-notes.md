@@ -13,14 +13,15 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-**Now (2026-12-22, 17:03 local): release candidate build running** from `feature/polonic` aba5616: amd64 51090105559,
-arm64 51090105270. It has all fixes so far: installer internet check, Romanian installer, slideshow, no screensaver
-during an install, Polonic look, ro keyboard, new icons. The first real installs (5 scenarios) all finished on the older ISOs;
-the installed systems were not checked yet.
-To do with these ISOs, in order: (1) all checks and boot tests green, arm64 Bors included; (2) the five install scenarios on
-run 51090105559 without patch_live (agent fix-installer, branch `ci/install-test`); (3) final screenshots (agent ui-shots);
-(4) pictures on the website, which is already live, on `main`; check its claims (automatic login, choosing the desktop at login)
-against the install results; (5) merge to `main`, then `deploy` with a release-style commit message. The owner asked for the deploy.
+**Now (2026-12-22, 18:15 local):** release candidate aba5616. arm64 run 51090105270 all green, Bors included. amd64 run
+51090105559: all green except Bors Secure Boot, whose runner hung while installing QEMU; that job was restarted.
+**All five install scenarios pass** on its unpatched ISOs (runs 51099113001 bors, 51099121394 bors-polonic, 51099849955 polonic with
+2 GB, 51099858497 polonic-bors, 51099866026 polonic-autologin): login, automatic login, DNS, apt, no failed units.
+Memory at the empty desktop: Polonic 627 MB, Bors 985 MB.
+Running: real 1.0.0 -> 2.0.0 package upgrade (agent upgrade-test, branch `ci/upgrade-test`), final screenshots (agent ui-shots),
+empty installer slides + black boot background (visuals agent, uncommitted in the main tree).
+Next: commit those, push `feature/polonic` for one last build, pictures on the website, refresh README/AGENTS section 1, merge to
+`main`, then `deploy` with a release-style message (the owner asked for the deploy).
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
