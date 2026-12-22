@@ -8,7 +8,8 @@ Usage: generate.py <output-root>
 
 Where the pixels come from:
   assets/logo.svg           the vector brand logo           -> full-colour logo variants below
-  assets/wallpaper-*.webp   the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
+  assets/wallpaper-*.webp   photo wallpapers (supplied)      -> desktop wallpapers, GRUB background
+                            (the newest release pair from releases.py, if present, is the default)
   everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
 Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
@@ -23,6 +24,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import appicons  # noqa: E402  (stock-app icon set)
+import releases  # noqa: E402  (per-release default wallpapers)
 import sounds  # noqa: E402  (kitchen sound theme, stdlib only)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -347,7 +349,12 @@ def main(out):
     wdir = os.path.join(out, sh, "backgrounds/ciorba")
     xml = ['<?xml version="1.0"?>', '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">', "<wallpapers>"]
     sound_theme(os.path.join(out, sh))
-    images = {name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()}
+    try:
+        images, defaults = releases.release_wallpapers(ASSETS)
+    except ValueError as e:
+        sys.exit(str(e))
+    images.update({name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()})
+    default_dark_source = images[defaults["dark"]][0]
     for name, (title, *colors) in SEASONS.items():
         svg = os.path.join(tmp, name + ".svg")
         write(svg, landscape(*colors))
@@ -361,6 +368,13 @@ def main(out):
     <filename>/usr/share/backgrounds/ciorba/{name}.jpg</filename><options>zoom</options>
     <shade_type>solid</shade_type><pcolor>#2B1810</pcolor><scolor>#2B1810</scolor></wallpaper>""")
     xml.append("</wallpapers>")
+    # default-dark/-light.jpg: what the defaults point at, so a new release changes nothing outside artwork/
+    for folder in (wdir, os.path.join(out, sh, "ciorba-welcome/previews")):
+        for variant, alias in releases.ALIASES.items():
+            link = os.path.join(folder, alias + ".jpg")
+            if os.path.lexists(link):
+                os.remove(link)
+            os.symlink(defaults[variant] + ".jpg", link)
     write(os.path.join(out, sh, "gnome-background-properties/ciorba-wallpapers.xml"), "\n".join(xml))
 
     # --- logo, icon theme -----------------------------------------------------------------
@@ -418,7 +432,7 @@ def main(out):
         render(p, os.path.join(ply, f"spinner-{i}.png"), w=64, h=64)
 
     # --- GRUB (ISO menu) background, 1920x1080, from the dark wallpaper -----------------------
-    grub_background(os.path.join(ASSETS, "wallpaper-dark.webp"), os.path.join(out, "grub-bg.png"))
+    grub_background(default_dark_source, os.path.join(out, "grub-bg.png"))
 
     # --- Calamares branding: logo from the SVG, welcome art + slides drawn from code -----------
     cal = os.path.join(out, sh, "calamares/branding/ciorba")
