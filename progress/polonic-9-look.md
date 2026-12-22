@@ -1,7 +1,7 @@
 # Task 9: look library and Gusturi (Polonic)
-Status: code written in ciorba_look.py, ciorba-gusturi, look-sync; tests being written.
-Half-done: tests/gusturi-test.py and tests/look-followers-test.py cases for DESKTOP_SESSION=polonic.
-Next: run what runs without GTK, then report.
+Status: DONE, not committed by this agent; files are in the working tree.
+Done: ciorba_look.py, ciorba-gusturi, look-sync, new Polonic cases in both test files. look-followers-test 13/13 on macOS; Polonic logic also checked with stubbed gi.
+Next: run tests/gusturi-test.py under Xvfb (CI) and look at the gusturi-polonic-*.png screenshots.
 Key facts
 - On Polonic gsettings remembers the light/dark wallpaper pair, xfconf shows the image of the current look. xfconf is written before gsettings.
 - xfce4-terminal 1.1.3 keeps colours in the xfconf channel "xfce4-terminal"; terminalrc is imported only while that channel does not exist
