@@ -5,3 +5,4 @@ Polonic, run 51074436244: 2 pictures worth keeping as evidence, none for the sit
 Fixed on ci/ui-shots: no Alt+F4 after a failed scene (11 unit tests pass). Not run on an ISO yet.
 Clue for fix-polonic-look: Xsession.d/55xfce4-session passes only XDG_DATA_DIRS to D-Bus and systemd, not XDG_CONFIG_DIRS, so xfconfd would never see /etc/xdg/xdg-polonic. Read in the noble packages, not proven on a booted system.
 Next: new Polonic ISO, run the screenshots again, look at every picture, then the website. Bring ui-shots.py into feature/polonic.
+The Bors terminal picture (07) had the browser over it (ciorbafetch opens gov.ciorba.me); fixed, and a new Bors run was started.
