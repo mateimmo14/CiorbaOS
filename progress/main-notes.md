@@ -9,9 +9,18 @@ First v2 ISOs (branch `feature/v2` at c8f85fc, Bors only, before Polonic): both 
 The amd64 one is about 1843 MiB; the split limit is 1900 MiB.
 
 Reviewed and committed on local branch `feature/polonic` (pushed): wallpapers, tasks 1-15.
-First CI run of both editions started 2026-12-22. Running: 16 (docs), ui-shots.
-Website (17) is reviewed, uncommitted in its worktree, waiting for the real screenshots.
-Next: 18 (review and CI).
+First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7f69): all four ISOs built. Sizes:
+Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
+the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
+
+RELEASE BLOCKERS found by looking at the pictures:
+1. Installer says "no internet" although online: the check URL (archive.ubuntu.com) answers 403. Agent fix-installer.
+2. Polonic shows stock XFCE instead of our look. Agent fix-polonic-look (also makes the boot test catch this).
+Done after that run, committed locally, not pushed: docs (16), fixed checks, website merged from main, visual fixes.
+The website (17) is LIVE since 4e57eaf; it still needs the real screenshots.
+Screenshots: tool on branch `ci/ui-shots`; Bors pictures exist, Polonic ones wait for blocker 2.
+Next: commit both fixes, push `feature/polonic`, look at the pictures again, run the install test for both editions,
+then main, then deploy.
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
