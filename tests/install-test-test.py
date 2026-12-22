@@ -43,22 +43,24 @@ except ValueError:
 
 
 # finding the page and the check box
-def page(top, box):
+def draw(left, top, box, height=620):
     rows = []
     for y in range(1080):
         row = bytearray(bytes((43, 24, 16)) * it.WIDTH)
-        if top <= y < top + 620:
-            row[638 * 3:1472 * 3] = bytes(it.CREAM) * (1472 - 638)
+        if top <= y < top + height:
+            row[left * 3:(left + 834) * 3] = bytes(it.CREAM) * 834
             if abs(y - top - box) < 7:
-                row[647 * 3:661 * 3] = b"\xff" * 3 * 14
+                row[(left + 9) * 3:(left + 23) * 3] = b"\xff" * 3 * 14
         rows.append(bytes(row))
     return it.WIDTH, 1080, b"".join(rows)
 
 
-for top, box in ((248, 356), (240, 329)):
-    frame = page(top, box)
-    assert it.page_top(frame) == top and it.autologin_box(frame, top) == top + box
-assert it.changed(page(248, 356), page(248, 356)) == 0 < it.changed(page(248, 356), page(260, 356))
+for left, top, box in ((638, 248, 356), (643, 241, 329)):   # Bors, Polonic
+    frame = draw(left, top, box)
+    assert it.page(frame) == (left, top, top + 620) and it.autologin_box(frame, left, top) == top + box
+assert it.page(draw(638, 190, 0, 819)) == (638, 190, 1009)   # the summary
+a, b = draw(638, 248, 356), draw(638, 260, 356)
+assert it.changed(a, a) == 0 < it.changed(a, b)
 
 subprocess.run(["bash", "-n", ROOT / "build/ci/install-check.sh"], check=True)
 print("install-test-test: OK")

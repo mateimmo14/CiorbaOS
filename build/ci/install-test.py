@@ -98,21 +98,29 @@ def changed(a, b, step=6, tolerance=12):
     return different / total
 
 
-def page_top(frame):
-    """The y where the installer's page starts: its left margin is an unbroken cream strip, 620 pixels high.
-    The window is centred, but its title bar has another height on each desktop."""
+def page(frame):
+    """(left, top, bottom) of the installer's page, found by its cream left margin. The window is centred, but its
+    frame has another size on each desktop, and the summary makes the window higher."""
     run = 0
     for y in range(frame[1]):
-        run = run + 1 if close_to(pixel(frame, 642, y), CREAM) else 0
-        if run == 500:
-            return y - 499
-    raise RuntimeError("no installer page on the screen")
+        if close_to(pixel(frame, 645, y), CREAM):
+            run += 1
+            continue
+        if run >= 500:
+            break
+        run = 0
+    else:
+        raise RuntimeError("no installer page on the screen")
+    left = 645
+    while close_to(pixel(frame, left - 1, y - 10), CREAM):
+        left -= 1
+    return left, y - run, y
 
 
-def autologin_box(frame, top):
+def autologin_box(frame, left, top):
     """The y of the check box for automatic login. ISOs before 2.0 final have "Require strong passwords." above it."""
     for offset in (356, 329):
-        if close_to(pixel(frame, 654, top + offset), (255, 255, 255), 2):
+        if close_to(pixel(frame, left + 16, top + offset), (255, 255, 255), 2):
             return top + offset
     raise RuntimeError("no empty check box for automatic login on the users page")
 
@@ -275,7 +283,7 @@ class Guest:
         for down in (True, False):
             self.ask("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
             time.sleep(0.15)
-        time.sleep(0.5)
+        time.sleep(1.5)   # a slow page takes the focus late, and the first letters would go elsewhere
 
     def park(self):
         self.move(WIDTH - 2, HEIGHT // 2)
@@ -373,7 +381,7 @@ def install(g, scenario, patch):
     g.wait_change(before, 0.1, 90)
     time.sleep(10)   # the welcome page checks the network first
     frame = g.settle(60)
-    top = page_top(frame)
+    left, top, _ = page(frame)
 
     def forward(name, key="alt-u"):
         nonlocal frame
@@ -390,7 +398,7 @@ def install(g, scenario, patch):
     for name in ("01-welcome", "02-locale", "03-keyboard"):
         forward(name)
     for offset in (78, 64, 92, 50):   # "Șterge discul"; all above the row for manual partitioning
-        g.click(654, top + offset)
+        g.click(left + 16, top + offset)
         g.park()
         time.sleep(3)
         if changed(frame, g.frame()) >= 0.004:
@@ -400,30 +408,31 @@ def install(g, scenario, patch):
     frame = g.settle(20)
     forward("04-partition")
 
-    g.click(747, top + 60)
+    g.click(left + 109, top + 60)
     g.type(USER)
-    for x in (747, 953):
-        g.click(x, top + 288)
+    for x in (109, 315):
+        g.click(left + x, top + 288)
         g.type(PASSWORD)
     if scenario["autologin"]:
-        g.click(654, autologin_box(g.frame(), top))
+        g.click(left + 16, autologin_box(g.frame(), left, top))
     g.park()
     frame = g.settle(20)
     forward("05-users")
     forward("06-presets")
     if scenario["add"]:
-        g.click(800, top + 129)
+        g.click(left + 162, top + 129)
         g.park()
         frame = g.settle(20)
     forward("07-desktops")
     if scenario["app"]:
-        g.click(800, top + 429)
+        g.click(left + 162, top + 429)
         g.park()
         frame = g.settle(20)
     forward("08-apps")
 
     g.shot("09-summary", frame)
-    g.click(1286, top + 596)
+    left, _, bottom = page(frame)
+    g.click(left + 648, bottom - 24)
     g.wait_change(frame, 0.003, 20)
     g.shot("10-confirm", g.settle(10))
     g.key("ret", 1)
@@ -450,7 +459,7 @@ def install(g, scenario, patch):
         time.sleep(5)
     time.sleep(15)
     print(f"    installation took {time.time() - started:.0f}s; last job: {state}")
-    g.shot("12-finished", g.settle(30))
+    frame = g.shot("12-finished", g.settle(30))
     for name, command in (("calamares-session.log", f"base64 {log}"),
                           ("disk-after-install.txt", "(lsblk -f; free -m; df -h / /cdrom) | base64")):
         with open(os.path.join(g.out, name), "wb") as f:
@@ -458,7 +467,8 @@ def install(g, scenario, patch):
     if "Installation failed" in state:
         raise RuntimeError("Calamares says that the installation failed (12-finished.png, calamares-session.log)")
     # "Repornește acum" is ticked: the last button restarts, and QEMU leaves instead (-no-reboot).
-    g.click(1413, top + 596)
+    left, _, bottom = page(frame)
+    g.click(left + 775, bottom - 24)
     for _ in range(40):
         try:
             g.proc.wait(5)
