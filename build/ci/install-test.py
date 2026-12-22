@@ -10,15 +10,20 @@ Phase 1 boots the ISO, starts "Instalează CiorbaOS" and goes through the real C
 mouse, presses the install button, waits for the job sequence, and restarts from the last page.
 Phase 2 boots the disk alone, with nothing changed on it. On a text console it logs in as the new user and starts a
 serial login (`systemctl start serial-getty@ttyS0`); build/ci/install-check.sh then checks the system from there.
-Finally somebody logs in (automatically, or by typing the password at the login screen) and the desktop is checked.
+Then somebody logs in (automatically, or by typing the password at the login screen) and the desktop is checked.
+A unit that failed at any time since the start is a FAIL, also when it runs again by now.
+Phase 3, in one scenario per edition: restart the installed system `restarts` times and look for failed units each time,
+because some faults come and go.
 
-DIR gets a PNG of every page and login step, the serial logs, Calamares' session.log and report.txt.
+DIR gets a PNG of every page and login step, the serial logs, Calamares' session.log, the whole journal of every start
+of the installed system (journal-0.txt is the first) and report.txt.
 Left out: a disk that already has another system, manual partitioning, encryption, Wi-Fi, real hardware.
 --patch-live copies the installer files of this checkout (LIVE_FILES, the .ts files, the QML modules of packages.list)
 over those of the ISO, to test a fix in them without a new ISO. It needs lrelease. Standard library only.
 """
 import argparse
 import base64
+import gzip
 import hashlib
 import importlib.util
 import io
@@ -52,13 +57,15 @@ def _load_boot_test():
 
 bt = _load_boot_test()
 
-# edition: the ISO; add: tick the other desktop; app: tick Gufw; memory: of both phases, in MB.
+# edition: the ISO; add: tick the other desktop; app: tick Gufw; memory: of all phases, in MB;
+# restarts: how often the installed system starts again after the checks (none if missing).
 SCENARIOS = {
-    "bors": dict(edition="bors", add=False, app=False, autologin=True, mode="uefi", memory=4096),
+    "bors": dict(edition="bors", add=False, app=False, autologin=True, mode="uefi", memory=4096, restarts=5),
     "polonic": dict(edition="polonic", add=False, app=False, autologin=False, mode="bios", memory=2048),
     "bors-polonic": dict(edition="bors", add=True, app=True, autologin=False, mode="uefi", memory=4096),
     "polonic-bors": dict(edition="polonic", add=True, app=False, autologin=True, mode="bios", memory=4096),
-    "polonic-autologin": dict(edition="polonic", add=False, app=False, autologin=True, mode="uefi", memory=2048),
+    "polonic-autologin": dict(edition="polonic", add=False, app=False, autologin=True, mode="uefi", memory=2048,
+                              restarts=5),
 }
 WIDTH, HEIGHT = 1920, 1080
 LIVE_USER = "ciorba"
@@ -518,6 +525,57 @@ def install(g, scenario, patch):
     return lines + ["OK restarted from the last page"]
 
 
+def text_login(g, name=None):
+    """From the text console of the installed system to a root shell on the serial console, with install-check.sh."""
+    g.key("ctrl-alt-f3", 4)
+    g.type(USER)
+    g.key("ret", 3)
+    g.type(PASSWORD)
+    g.key("ret", 5)
+    g.type("sudo systemctl start serial-getty@ttyS0")
+    g.key("ret", 3)
+    g.type(PASSWORD)
+    g.key("ret", 5)
+    if name:
+        g.shot(name)
+    g.type("exit")
+    g.key("ret", 1)
+    g.serial.login(USER, PASSWORD)
+    with open(os.path.join(HERE, "install-check.sh"), "rb") as f:
+        g.serial.put(f.read(), "/run/install-check.sh")
+
+
+def script(g, arguments, timeout):
+    return g.serial.run("bash /run/install-check.sh " + arguments, timeout)[1].splitlines()
+
+
+def save_journal(g, number):
+    data = g.serial.run("journalctl -b -o short-precise --no-pager | gzip | base64", 180)[1]
+    with open(os.path.join(g.out, f"journal-{number}.txt"), "wb") as f:
+        f.write(gzip.decompress(base64.b64decode(data)))
+
+
+def restart_check(g, scenario, number):
+    """One more start of the installed disk: which units failed?"""
+    time.sleep(75)
+    g.park()
+    g.shot(f"3{number}-restart", g.settle(120, quiet=5))
+    text_login(g)
+    lines = script(g, f"restart {'yes' if scenario['autologin'] else 'no'}", 500)
+    save_journal(g, number)
+    # "FAIL what" becomes "FAIL restart 2: what"
+    return [re.sub(r"^(OK|FAIL|INFO) ", rf"\1 restart {number}: ", line) for line in lines]
+
+
+def restart(g):
+    """Restart the installed system as a user would; QEMU leaves instead (-no-reboot)."""
+    g.serial.send("systemctl reboot\n")
+    try:
+        g.proc.wait(150)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("the installed system did not restart within 150s") from None
+
+
 def check(g, scenario):
     """Boot the installed disk and return the lines of install-check.sh."""
     edition = scenario["edition"]
@@ -535,27 +593,10 @@ def check(g, scenario):
     screen = g.shot("21-first-screen", g.settle(120, quiet=5))
     if bt.near_black(*screen):
         raise RuntimeError("the installed system shows only a black screen (21-first-screen.png)")
-    g.key("ctrl-alt-f3", 4)
-    g.type(USER)
-    g.key("ret", 3)
-    g.type(PASSWORD)
-    g.key("ret", 5)
-    g.type("sudo systemctl start serial-getty@ttyS0")
-    g.key("ret", 3)
-    g.type(PASSWORD)
-    g.key("ret", 5)
-    g.shot("22-text-console")
-    g.type("exit")
-    g.key("ret", 1)
-    g.serial.login(USER, PASSWORD)
-    with open(os.path.join(HERE, "install-check.sh"), "rb") as f:
-        g.serial.put(f.read(), "/run/install-check.sh")
-
-    def script(arguments, timeout):
-        return g.serial.run("bash /run/install-check.sh " + arguments, timeout)[1].splitlines()
+    text_login(g, "22-text-console")
 
     lines = [f"INFO text login after {time.time() - start:.0f}s"]
-    lines += script(f"boot {edition} '{' '.join(desktops)}' {'yes' if scenario['autologin'] else 'no'} "
+    lines += script(g, f"boot {edition} '{' '.join(desktops)}' {'yes' if scenario['autologin'] else 'no'} "
                     f"'{'gufw' if scenario['app'] else ''}'", 900)
     # Back to the login screen or the desktop.
     g.serial.run("for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do "
@@ -572,10 +613,10 @@ def check(g, scenario):
         time.sleep(50)
     g.park()
     g.shot("25-desktop", g.settle(120, quiet=5))
-    lines += script(f"session {edition}", 200)
+    lines += script(g, f"session {edition}", 200)
     g.shot("26-empty-desktop", g.settle(30))
-    with open(os.path.join(g.out, "journal-warnings.txt"), "wb") as f:
-        f.write(base64.b64decode(g.serial.run("journalctl -b -p warning --no-pager | tail -c 200000 | base64", 120)[1]))
+    lines += script(g, "journal", 60)
+    save_journal(g, 0)
     return lines
 
 
@@ -585,7 +626,7 @@ def main():
     ap.add_argument("--scenario", choices=list(SCENARIOS), required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--patch-live", action="store_true")
-    ap.add_argument("--dry-run", action="store_true", help="print both QEMU commands and stop")
+    ap.add_argument("--dry-run", action="store_true", help="print the QEMU commands and stop")
     a = ap.parse_args()
     scenario = SCENARIOS[a.scenario]
     os.makedirs(a.out, exist_ok=True)
@@ -595,7 +636,9 @@ def main():
         disk = os.path.join(os.path.dirname(os.path.abspath(a.iso)), "install-disk.qcow2")
         if not a.dry_run:
             subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "40G"], check=True)
-        for phase, iso in (("install", a.iso), ("check", None)):
+        phases = ["install", "check"] + [f"restart-{n + 1}" for n in range(scenario.get("restarts", 0))]
+        for phase in phases:
+            iso = a.iso if phase == "install" else None
             cmd, kvm = qemu_cmd(iso, scenario, tmp, disk, os.path.join(a.out, f"serial-{phase}.log"))
             print(f"--- {phase} ({a.scenario}, KVM={'yes' if kvm else 'NO'})\n   ", " ".join(cmd), flush=True)
             if a.dry_run:
@@ -605,7 +648,12 @@ def main():
                 if iso:
                     report += install(g, scenario, a.patch_live)
                 else:
-                    report += check(g, scenario)
+                    if phase == "check":
+                        report += check(g, scenario)
+                    else:
+                        report += restart_check(g, scenario, int(phase.split("-")[1]))
+                    if phase != phases[-1]:
+                        restart(g)
             except Exception as e:
                 report.append(f"FAIL {phase}: {e}")
                 try:

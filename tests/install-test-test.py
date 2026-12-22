@@ -5,8 +5,10 @@
 are those of settings.conf, it finds its way on a drawn page, and it types nothing that depends on the keyboard layout.
 The installation itself runs only in .github/workflows/install-test.yml."""
 import importlib.util
+import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +22,7 @@ options = re.search(r"options: \[(.+)\]", workflow)[1].split(", ")
 matrix = re.findall(r'"([a-z-]+)"', re.search(r"'(\[.+?\])'", workflow)[1])
 assert options == ["all", *it.SCENARIOS] and matrix == list(it.SCENARIOS)
 assert all(s["edition"] == name.split("-")[0] for name, s in it.SCENARIOS.items())
+assert sorted(s["edition"] for s in it.SCENARIOS.values() if s.get("restarts")) == ["bors", "polonic"]
 assert {s["mode"] for s in it.SCENARIOS.values()} == {"bios", "uefi"}
 
 # the pages: a new or moved one breaks the script, so say it here
@@ -62,5 +65,29 @@ assert it.page(draw(638, 190, 0, 819)) == (638, 190, 1009)   # the summary
 a, b = draw(638, 248, 356), draw(638, 260, 356)
 assert it.changed(a, a) == 0 < it.changed(a, b)
 
-subprocess.run(["bash", "-n", ROOT / "build/ci/install-check.sh"], check=True)
+# a unit that failed and runs again is still reported, by name and once
+CHECK = ROOT / "build/ci/install-check.sh"
+subprocess.run(["bash", "-n", CHECK], check=True)
+GOOD = "Starting accounts-daemon.service - Accounts Service...\nStarted accounts-daemon.service - Accounts Service.\n"
+BAD = """accounts-daemon.service: Main process exited, code=exited, status=226/NAMESPACE
+accounts-daemon.service: Failed with result 'exit-code'.
+Failed to start accounts-daemon.service - Accounts Service.
+"""
+WHY = "[    5.1] ciorba (s-daemon)[446]: accounts-daemon.service: Failed to set up mount namespacing: /run/systemd/seats"
+
+
+def journal(text):
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, body in (("journalctl", f"case \"$*\" in *_PID=1*) cat <<'END'\n{text}END\n;; *) echo \"{WHY}\" ;; esac"),
+                           ("systemctl", "echo active")):
+            Path(tmp, name).write_text("#!/bin/bash\n" + body + "\n")
+            Path(tmp, name).chmod(0o755)
+        env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}"}
+        return subprocess.run(["bash", CHECK, "journal"], env=env, check=True, capture_output=True, text=True).stdout
+
+
+assert journal(GOOD) == "OK no unit failed since the start\n"
+assert journal(GOOD + BAD + GOOD) == f"FAIL accounts-daemon.service failed since the start (now active): {WHY}\n"
+assert journal(GOOD + "Failed to start a.service.\nb@1.service: Failed with result 'timeout'.\n").count("FAIL ") == 2
+assert journal("").startswith("FAIL ")
 print("install-test-test: OK")

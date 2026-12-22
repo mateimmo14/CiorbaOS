@@ -5,6 +5,8 @@
 #
 #   install-check.sh boot EDITION "DESKTOPS" AUTOLOGIN "PACKAGES"   before anybody types a password
 #   install-check.sh session EDITION                                once somebody is logged in
+#   install-check.sh restart AUTOLOGIN                              after one more restart, before anybody logs in
+#   install-check.sh journal                                        units that failed at any time since the start
 #
 # One line per check: "OK name", "FAIL name: why" or "INFO name: value". install-test.py counts the FAIL lines.
 export LC_ALL=C.UTF-8
@@ -23,12 +25,38 @@ graphical() {  # the user's graphical login session, or nothing
   done
 }
 
+started() {  # wait for the end of the start, then look for units that are failed now
+  local text
+  info "system state: $(timeout 240 systemctl is-system-running --wait)"
+  text=$(systemctl --failed --no-legend --plain | awk '{print $1}' | xargs)
+  if [ -z "$text" ]; then ok "no failed systemd units"; else fail "failed systemd units: $text"; fi
+}
+
+automatic_login() {  # yes|no: what the installer was told
+  local text=no
+  for _ in $(seq 40); do [ -n "$(graphical)" ] && break; [ "$1" = yes ] || break; sleep 3; done
+  if [ -n "$(graphical)" ]; then text=yes; fi
+  same "automatic login" "$text" "$1"
+}
+
+# A unit that failed and was started again is not in `systemctl --failed`, but the user saw the failure on the
+# boot screen. Only messages of the system's own systemd (PID 1) count.
+journal() {
+  local log unit units why
+  log=$(journalctl -b _PID=1 -o cat --no-pager)
+  if [ -z "$log" ]; then fail "the journal of this start is empty"; return; fi
+  units=$(sed -nE -e 's/^([^ ]+): Failed with result .*/\1/p' -e '/^Failed to start /{s///;s/ - .*//;s/\.$//;p;}' <<<"$log" | sort -u)
+  if [ -z "$units" ]; then ok "no unit failed since the start"; return; fi
+  while read -r unit; do
+    why=$(journalctl -b -u "$unit" -o short-monotonic --no-pager | grep -m1 -iE 'fail|error|cannot|denied')
+    fail "$unit failed since the start (now $(systemctl is-active "$unit")): $why"
+  done <<<"$units"
+}
+
 boot() {
   local edition=$1 desktops=$2 autologin=$3 packages=$4 dm=lightdm d f p text
   case " $desktops " in *" bors "*) dm=gdm3 ;; esac
-  state=$(timeout 240 systemctl is-system-running --wait); info "system state: $state"
-  text=$(systemctl --failed --no-legend --plain | awk '{print $1}' | xargs)
-  if [ -z "$text" ]; then ok "no failed systemd units"; else fail "failed systemd units: $text"; fi
+  started
 
   same "login manager chosen" "$(xargs basename < /etc/X11/default-display-manager)" "$dm"
   same "login manager link" "$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service | sed 's/^gdm$/gdm3/')" "$dm"
@@ -53,9 +81,7 @@ boot() {
     if [ "$(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null)" = installed ]; then ok "package $p"; else fail "package $p is not installed"; fi
   done
 
-  for _ in $(seq 40); do [ -n "$(graphical)" ] && break; [ "$autologin" = yes ] || break; sleep 3; done
-  if [ -n "$(graphical)" ]; then text=yes; else text=no; fi
-  same "automatic login" "$text" "$autologin"
+  automatic_login "$autologin"
   info "gdm: $(grep -hiE '^ *(Automatic|DefaultSession)' /etc/gdm3/custom.conf 2>/dev/null | xargs)"
   info "lightdm: $(grep -rhE '^ *(autologin|user-session)' /etc/lightdm 2>/dev/null | xargs)"
   info "accounts: $(xargs < /var/lib/AccountsService/users/$USER_NAME 2>/dev/null)"
@@ -124,5 +150,11 @@ session() {
 case "$1" in
   boot) shift; boot "$@" ;;
   session) shift; session "$@" ;;
-  *) echo "usage: install-check.sh boot|session ..." >&2; exit 2 ;;
+  restart)
+    started
+    if systemctl is-active -q display-manager; then ok "login manager runs"; else fail "login manager does not run"; fi
+    automatic_login "$2"
+    journal ;;
+  journal) journal ;;
+  *) echo "usage: install-check.sh boot|session|restart|journal ..." >&2; exit 2 ;;
 esac
