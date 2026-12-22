@@ -5,6 +5,7 @@ name: Build CiorbaOS ISO
 # Releases: every push to the `deploy` branch builds, boot-tests and publishes a release named after the
 # commit message (tags v0.2.0, v0.2.1, ... see build/ci/release.sh). You can also tick "release" when
 # running the workflow by hand.
+# Both editions (bors, polonic) are built on their own runners and released together or not at all.
 on:
   workflow_dispatch:
     inputs:
@@ -38,12 +39,17 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/deploy' }}
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   build:
-    name: Build ISO
+    name: Build ISO (${{ matrix.desktop }})
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    outputs:
-      iso: ${{ steps.find.outputs.iso }}
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [bors, polonic]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,23 +67,22 @@ jobs:
           df -h /
 
       - name: Build
-        run: sudo env MIRROR=http://azure.archive.ubuntu.com/ubuntu bash ./build/build.sh
+        run: sudo env ARCH=amd64 DESKTOP=${{ matrix.desktop }} MIRROR=http://azure.archive.ubuntu.com/ubuntu bash ./build/build.sh
 
+      # The packages of both editions are the same from every build: publish them once.
       - uses: actions/upload-artifact@v4
+        if: matrix.desktop == 'bors'
         with:
           name: ciorba-debs
           path: apt-debs/*.deb
           if-no-files-found: error
           retention-days: 14
 
-      - name: Locate ISO
-        id: find
+      - name: List the output
         run: |
-          ISO=$(ls out/*.iso)
-          echo "iso=$(basename "$ISO")" >> "$GITHUB_OUTPUT"
           ls -lh out/
           {
-            echo "### CiorbaOS ISO"
+            echo "### CiorbaOS ISO (${{ matrix.desktop }})"
             echo
             echo "| File | Size |"
             echo "|---|---|"
@@ -90,28 +95,34 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ciorbaos-iso
+          name: ciorbaos-iso-${{ matrix.desktop }}
           path: out/
           compression-level: 0     # the ISO is already xz-compressed
           retention-days: 14
           if-no-files-found: error
 
   boot-test:
-    name: Boot test (${{ matrix.mode }})
+    name: Boot test (${{ matrix.desktop }}, ${{ matrix.mode }}, ${{ matrix.memory }} MB)
     needs: build
-    if: ${{ github.event_name == 'push' || github.event.inputs.boot_tests != 'false' }}
+    # !cancelled(): when one edition does not build, still test the other. The release needs both anyway.
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.inputs.boot_tests != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        desktop: [bors, polonic]
         mode: [bios, uefi, uefi-secureboot]
+        memory: [4096]
+        include:
+          # Polonic is for weak PCs: it also has to start with 2 GB
+          - { desktop: polonic, mode: bios, memory: 2048 }
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: ciorbaos-iso
+          name: ciorbaos-iso-${{ matrix.desktop }}
           path: out/
 
       - name: Install QEMU + OVMF
@@ -127,7 +138,7 @@ jobs:
           ls -l /dev/kvm || echo "No /dev/kvm: the test falls back to slow emulation"
 
       - name: Boot the ISO
-        run: python3 build/ci/boot-test.py out/*.iso --mode ${{ matrix.mode }} --out shots
+        run: python3 build/ci/boot-test.py out/*.iso --mode ${{ matrix.mode }} --memory ${{ matrix.memory }} --out shots
 
       - name: Show the last lines of the serial console
         if: always()
@@ -136,16 +147,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boot-${{ matrix.mode }}
+          name: boot-${{ matrix.desktop }}-${{ matrix.mode }}${{ matrix.memory != 4096 && format('-{0}mb', matrix.memory) || '' }}
           path: shots/
           retention-days: 14
 
   release:
     name: Publish release
-    needs: [build, boot-test]
+    needs: [checks, build, boot-test]     # each result covers the whole matrix, so both editions
     concurrency: release-${{ github.sha }}
-    # run even if boot tests were skipped, but not if they failed
-    if: ${{ always() && needs.build.result == 'success' && needs.boot-test.result != 'failure'
+    # run even if boot tests were skipped by hand, but not if they failed or timed out
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.build.result == 'success'
+            && (needs.boot-test.result == 'success' || needs.boot-test.result == 'skipped')
             && (github.ref == 'refs/heads/deploy' || github.event.inputs.release == 'true') }}
     runs-on: ubuntu-24.04
     permissions:
@@ -155,7 +167,8 @@ jobs:
       - uses: actions/checkout@v4     # for the commit message (release title/description) and release.sh
       - uses: actions/download-artifact@v4
         with:
-          name: ciorbaos-iso
+          pattern: ciorbaos-iso-*
+          merge-multiple: true
           path: out/
 
       - uses: actions/download-artifact@v4

@@ -6,6 +6,7 @@ name: Build CiorbaOS ISO (arm64)
 # Releases: like build-iso.yml, every push to the `deploy` branch builds, boot-tests and publishes; both
 # workflows attach their ISO to the SAME release (see build/ci/release.sh). You can also tick "release"
 # when running the workflow by hand.
+# Both editions (bors, polonic) are built on their own runners and released together or not at all.
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +15,7 @@ on:
         type: boolean
         default: false
       boot_test:
-        description: "Boot the ISO in QEMU (UEFI, arm64 'virt' machine) and save screenshots (best effort, can be slow)"
+        description: "Boot the ISO in QEMU (UEFI, arm64 'virt' machine) and save screenshots (can be slow)"
         type: boolean
         default: true
   push:
@@ -40,12 +41,17 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/deploy' }}
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
   build:
-    name: Build ISO (arm64)
+    name: Build ISO (arm64, ${{ matrix.desktop }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
-    outputs:
-      iso: ${{ steps.find.outputs.iso }}
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [bors, polonic]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,16 +84,13 @@ jobs:
           echo "WORK_DIR=$WORK_DIR" >> "$GITHUB_ENV"
 
       - name: Build
-        run: sudo env ARCH=arm64 MIRROR=http://ports.ubuntu.com/ubuntu-ports WORK="$WORK_DIR" bash ./build/build.sh
+        run: sudo env ARCH=arm64 DESKTOP=${{ matrix.desktop }} MIRROR=http://ports.ubuntu.com/ubuntu-ports WORK="$WORK_DIR" bash ./build/build.sh
 
-      - name: Locate ISO
-        id: find
+      - name: List the output
         run: |
-          ISO=$(ls out/*.iso)
-          echo "iso=$(basename "$ISO")" >> "$GITHUB_OUTPUT"
           ls -lh out/
           {
-            echo "### CiorbaOS ISO (arm64, UEFI only)"
+            echo "### CiorbaOS ISO (arm64, UEFI only, ${{ matrix.desktop }})"
             echo
             echo "| File | Size |"
             echo "|---|---|"
@@ -100,27 +103,29 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ciorbaos-iso-arm64
+          name: ciorbaos-iso-arm64-${{ matrix.desktop }}
           path: out/
           compression-level: 0     # the ISO is already xz-compressed
           retention-days: 14
           if-no-files-found: error
 
   boot-test:
-    name: Boot test (uefi-arm64)
+    name: Boot test (${{ matrix.desktop }}, uefi-arm64)
     needs: build
-    if: ${{ github.event_name == 'push' || github.event.inputs.boot_test != 'false' }}
+    # !cancelled(): when one edition does not build, still test the other. The release needs both anyway.
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.inputs.boot_test != 'false') }}
     runs-on: ubuntu-24.04-arm
-    # Best effort: GitHub's arm runners may have no KVM, and a desktop under pure emulation is slow.
-    # A failure here never fails the workflow run (and does not block the release job).
-    continue-on-error: true
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [bors, polonic]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: ciorbaos-iso-arm64
+          name: ciorbaos-iso-arm64-${{ matrix.desktop }}
           path: out/
 
       - name: Install QEMU + AAVMF (arm64 UEFI firmware)
@@ -136,26 +141,34 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "No /dev/kvm: the test falls back to slow emulation (TCG)"
 
+      # GitHub's arm runners have no KVM. Under emulation a good boot needs 2.5 to 4.5 minutes, but now and
+      # then the machine hangs forever. So give up after 20 minutes and try once more before failing.
       - name: Boot the ISO
-        run: python3 build/ci/boot-test.py out/*.iso --mode uefi-arm64 --out shots
+        run: |
+          for try in 1 2; do
+            python3 build/ci/boot-test.py out/*.iso --mode uefi-arm64 --timeout 1200 --out "shots/try-$try" && exit 0
+            echo "::warning::${{ matrix.desktop }}: boot attempt $try failed"
+          done
+          exit 1
 
       - name: Show the last lines of the serial console
         if: always()
-        run: tail -n 60 shots/serial-uefi-arm64.log || true
+        run: tail -n 60 shots/try-*/serial-uefi-arm64.log || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boot-uefi-arm64
+          name: boot-${{ matrix.desktop }}-uefi-arm64
           path: shots/
           retention-days: 14
 
   release:
     name: Publish release (arm64)
-    needs: [build, boot-test]
+    needs: [checks, build, boot-test]     # each result covers the whole matrix, so both editions
     concurrency: release-${{ github.sha }}
-    # The arm64 boot test is best effort, so only the build has to succeed. (Waits for the boot test anyway.)
-    if: ${{ always() && needs.build.result == 'success'
+    # run even if boot tests were skipped by hand, but not if they failed or timed out
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.build.result == 'success'
+            && (needs.boot-test.result == 'success' || needs.boot-test.result == 'skipped')
             && (github.ref == 'refs/heads/deploy' || github.event.inputs.release == 'true') }}
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -165,7 +178,8 @@ jobs:
       - uses: actions/checkout@v4     # for the commit message (release title/description) and release.sh
       - uses: actions/download-artifact@v4
         with:
-          name: ciorbaos-iso-arm64
+          pattern: ciorbaos-iso-arm64-*
+          merge-multiple: true
           path: out/
 
       - name: Publish release
