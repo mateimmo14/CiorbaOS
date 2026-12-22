@@ -8,3 +8,5 @@ Next: new Polonic ISO, run the screenshots again, look at every picture, then th
 The Bors terminal picture (07) had the browser over it (ciorbafetch opens gov.ciorba.me); fixed, and a new Bors run was started.
 
 Owner of ci/ui-shots again. Rewrote control: apps started/closed from the serial console, desktop checked before every scene; new .github/workflows/ui-shots.yml. Running on Bors (ISO run 51070729946); needs 2 clean runs.
+
+Bors run 51087431281: 8 of 9 scenes ok with serial-console control; installer failed only because apps ran in English (fixed: whole session environment). Next: final pictures from ISO run 51090105559 (both editions) into shots/final/.
