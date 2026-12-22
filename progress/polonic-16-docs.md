@@ -9,3 +9,5 @@ Next: edit tests/README.md, then CUSTOMIZING, README, AGENTS.
 Done: tests/README.md (added "The other tests" + CI paragraph, gauge Linux note), docs/CUSTOMIZING.md (recipes rewritten to the real schema, previews path, Polonic table in section 5, Bors-only notes). Next: README.md, then AGENTS.md.
 Done: README.md (status, 2.0 section, names row, ISO names, RAM lines, arm64 artifacts, CI paragraph, repo map, Polonic untested). Next: AGENTS.md sections 0-2 names, 1 (v2 entry), 5, 7.
 Done: AGENTS.md (v2 entry, names, Polonic names, wallpaper status, §4 item 6, §5, §7 rows). Next: final checks (links, paths), then report.
+
+FINISHED (task 16). Uncommitted in repo: README.md, AGENTS.md, tests/README.md, docs/CUSTOMIZING.md. Nothing committed or pushed to the repo branch. Code issues noted for the main session: see final report.
