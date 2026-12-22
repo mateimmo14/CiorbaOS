@@ -20,8 +20,8 @@
 <meta property="og:description" content="CiorbaOS este un sistem de operare românesc, gratuit și fără reclame. Din versiunea 2.0 „Perișoare” are două ediții: Bors Desktop și Polonic Desktop, cea ușoară.">
 <meta property="og:image" content="https://os.ciorba.me/img/desktop.jpg">
 <meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="800">
-<meta property="og:image:alt" content="Desktopul CiorbaOS cu Bors Desktop">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Desktopul CiorbaOS 2.0 cu Bors Desktop">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="CiorbaOS — sistem de operare românesc gratuit, bazat pe Ubuntu">
 <meta name="twitter:description" content="CiorbaOS este un sistem de operare românesc, gratuit și fără reclame. Din versiunea 2.0 „Perișoare” are două ediții: Bors Desktop și Polonic Desktop, cea ușoară.">
@@ -34,7 +34,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://os.ciorba.me/#site", "url": "https://os.ciorba.me/", "name": "CiorbaOS", "alternateName": ["Ciorba OS", "Sistem de operare Ciorba", "CiorbaOS Linux"], "inLanguage": "ro"}, {"@type": "SoftwareApplication", "@id": "https://os.ciorba.me/#os", "name": "CiorbaOS", "alternateName": "Ciorba OS", "applicationCategory": "OperatingSystem", "operatingSystem": "Linux (Ubuntu 24.04), amd64, arm64", "description": "CiorbaOS este un sistem de operare românesc, gratuit și fără reclame. Din versiunea 2.0 „Perișoare” are două ediții: Bors Desktop și Polonic Desktop, cea ușoară.", "url": "https://os.ciorba.me/", "inLanguage": "ro", "image": "https://os.ciorba.me/img/desktop.jpg", "downloadUrl": "https://github.com/mateimmo14/CiorbaOS/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "RON"}}, {"@type": "Organization", "name": "Guvernul Ciorbei", "url": "https://gov.ciorba.me", "logo": "https://os.ciorba.me/img/icon-512.png"}]}</script>
-<link rel="preload" as="image" type="image/webp" href="img/wallpaper-dark.webp">
+<link rel="preload" as="image" type="image/webp" href="img/wallpaper-perisoare-dark.webp">
 <script>
 (function(){var t='dark';try{var s=localStorage.getItem('ciorbaos-theme');if(s==='light'||s==='dark')t=s;else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)t='light'}catch(e){}document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='light'?'#FFF4DE':'#2B1810')})();
 </script>
@@ -86,7 +86,7 @@ a:hover{color:var(--highlight-text)}
 .section-head h2{margin:0 0 6px;font-size:clamp(1.55rem,3vw,2.15rem);font-weight:800;line-height:1.2;letter-spacing:-0.02em;color:var(--text)}
 .section-head p{margin:0;color:var(--text-muted);font-size:1rem}
 .hero-section{padding-top:18px;padding-bottom:30px}
-.hero-banner{position:relative;overflow:hidden;border-radius:var(--radius-card);background-color:var(--broth);background-image:linear-gradient(125deg,rgba(43,24,16,0.92) 0%,rgba(43,24,16,0.82) 52%,rgba(184,50,30,0.46) 100%),url("img/wallpaper-dark.webp");background-size:cover;background-position:center;border:1px solid rgba(255,244,222,0.18);box-shadow:0 20px 46px -18px var(--shadow);color:var(--smantana)}
+.hero-banner{position:relative;overflow:hidden;border-radius:var(--radius-card);background-color:var(--broth);background-image:linear-gradient(125deg,rgba(43,24,16,0.92) 0%,rgba(43,24,16,0.82) 52%,rgba(184,50,30,0.46) 100%),url("img/wallpaper-perisoare-dark.webp");background-size:cover;background-position:center;border:1px solid rgba(255,244,222,0.18);box-shadow:0 20px 46px -18px var(--shadow);color:var(--smantana)}
 .hero-banner::before,.hero-banner::after{content:"";display:block;width:100%;height:12px;background-image:var(--folk-hero);background-repeat:repeat-x;background-size:auto 100%;background-position:center}
 .hero-grid{display:grid;grid-template-columns:1fr;gap:22px;padding:24px 16px 26px;align-items:center}
 .hero-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
@@ -106,7 +106,7 @@ a:hover{color:var(--highlight-text)}
 .gov-credit strong{color:var(--smantana)}
 .hero-preview-btn{display:block;width:100%;padding:0;margin:0;border:1px solid rgba(255,244,222,0.28);border-radius:16px;overflow:hidden;background-color:#1F110B;color:var(--smantana);font:inherit;text-align:left;cursor:zoom-in;box-shadow:0 18px 36px -14px rgba(24,11,6,0.8);transition:border-color 150ms ease,transform 150ms ease}
 .hero-preview-btn:hover{border-color:var(--lemon);transform:translateY(-2px)}
-.hero-preview-btn img{display:block;width:100%;height:auto;aspect-ratio:16 / 10;object-fit:cover}
+.hero-preview-btn img{display:block;width:100%;height:auto;aspect-ratio:16 / 9;object-fit:cover}
 .hero-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background-color:rgba(43,24,16,0.96);border-top:1px solid rgba(255,244,222,0.14);font-size:0.82rem;color:#E4CEB0}
 .hero-preview-bar strong{color:var(--smantana)}
 .hero-preview-hint{color:var(--lemon);font-weight:700;white-space:nowrap}
@@ -195,6 +195,7 @@ dialog.lightbox::backdrop{background-color:rgba(24,11,6,0.88);backdrop-filter:bl
 .edition-block > p.req-box{margin:0;color:var(--text)}
 .edition-block > .edition-title{margin-bottom:2px}
 .assets-note{font-size:0.9rem;color:var(--text-muted)}
+.installer-shot{max-width:640px;margin:0 auto 16px}
 .wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 0}
 .wall-grid figure{margin:0}
 .wall-grid img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--border)}
@@ -290,10 +291,9 @@ html[data-theme="light"] .newsletter-status.is-ok{color:#2F6B1E}
 </a>
 </div>
 <div class="hero-media">
-<!-- Poza v2: când există img/bors-desktop.webp, pune-o în locul img/desktop.webp (aici și în galerie), actualizează width/height, alt și textul „versiune anterioară”. -->
 <button type="button" class="hero-preview-btn gallery-trigger" aria-label="Deschide captura Bors Desktop mărită">
-<img src="img/desktop.webp" width="1280" height="800" decoding="async" alt="Desktopul CiorbaOS cu Bors Desktop, bara superioară și aplicația Bun venit">
-<span class="hero-preview-bar"><span><strong>Bors Desktop</strong> — captură dintr-o versiune anterioară</span><span class="hero-preview-hint">Mărește</span></span>
+<img src="img/bors-desktop.webp" width="1280" height="720" decoding="async" alt="Desktopul Bors Desktop 2.0: bara de sus, pictogramele de pe ecran, dock-ul și fundalul cu ciorbă de perișoare">
+<span class="hero-preview-bar"><span><strong>Bors Desktop</strong> — captură din 2.0</span><span class="hero-preview-hint">Mărește</span></span>
 </button>
 </div>
 </div>
@@ -324,10 +324,19 @@ html[data-theme="light"] .newsletter-status.is-ok{color:#2F6B1E}
 <h3>Polonic Desktop</h3>
 <p class="edition-for">Pentru calculatoare vechi și slabe.</p>
 <p>Un desktop simplu, care cere mai puțin de la calculator, cu același Ciorba Store, Bun venit și Gusturi.</p>
+<p>La desktopul gol folosește cam 630 MB de memorie pe un calculator cu 2 GB; Bors Desktop folosește cam 1 GB pe unul cu 4 GB (măsurat într-un calculator virtual).</p>
 <p><strong>Polonic e nou:</strong> apare prima dată în 2.0.0. Încearcă sesiunea live pe calculatorul tău înainte de instalare.</p>
 <a id="polonic-cta" class="btn btn-secondary" href="#descarca-polonic">Despre descărcarea Polonic</a>
 </article>
 </div>
+<figure class="gallery-item installer-shot reveal"><button type="button" class="gallery-btn" aria-label="Mărește captura: Pagina Alt desktop din instalator">
+<span class="gallery-stage">
+<img src="img/installer-alt-desktop.webp" width="1025" height="659" loading="lazy" decoding="async" alt="Pagina „Alt desktop” din instalator, care întreabă „Mai vrei un desktop în oală?” și oferă Polonic Desktop">
+<span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
+</span>
+<span class="gallery-caption"><span><strong>Alt desktop</strong> — pagina din instalator de unde îl adaugi pe celălalt</span><span class="gallery-zoom-hint">Mărește</span></span>
+</button>
+</figure>
 <p class="req-box reveal">Poți avea amândouă desktopurile: instalatorul îl poate adăuga și pe celălalt (ai nevoie de internet), iar la autentificare alegi cu care intri. <strong>Calculatoarele pe 32 de biți nu sunt suportate:</strong> ambele ediții cer un procesor pe 64 de biți.</p>
 </div>
 </section>
@@ -459,12 +468,12 @@ html[data-theme="light"] .newsletter-status.is-ok{color:#2F6B1E}
 </div>
 <div class="zeama-grid" role="group" aria-label="Alege tema paginii">
 <button type="button" class="zeama-btn" data-set-theme="dark" aria-pressed="true">
-<img src="img/wallpaper-dark.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="Fundal întunecat Ciorbă caldă">
+<img src="img/wallpaper-perisoare-dark.webp" width="640" height="360" loading="lazy" decoding="async" alt="Fundal întunecat Ciorbă caldă">
 <strong>Ciorbă caldă</strong>
 <span>Întunecată, implicită</span>
 </button>
 <button type="button" class="zeama-btn" data-set-theme="light" aria-pressed="false">
-<img src="img/wallpaper-light.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="Fundal luminos Smântână">
+<img src="img/wallpaper-perisoare-light.webp" width="640" height="360" loading="lazy" decoding="async" alt="Fundal luminos Smântână">
 <strong>Smântână</strong>
 <span>Luminoasă și cremoasă</span>
 </button>
@@ -479,63 +488,61 @@ html[data-theme="light"] .newsletter-status.is-ok{color:#2F6B1E}
 <div class="container">
 <div class="section-head">
 <h2 id="imagini-heading">Imagini</h2>
-<p>Capturi dintr-o versiune anterioară a desktopului, aplicațiilor și meniului de pornire; aspectul actual poate fi diferit. Apasă pe orice imagine ca să o vezi mai mare.</p>
+<p>Capturi din CiorbaOS 2.0, pornit într-un calculator virtual. Apasă pe orice imagine ca să o vezi mai mare.</p>
 </div>
 <div class="gallery-grid">
 <figure class="gallery-item is-lead reveal">
 <button type="button" class="gallery-btn" aria-label="Mărește captura: Desktopul Bors Desktop">
 <span class="gallery-stage">
-<img src="img/desktop.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Desktopul CiorbaOS cu Bors Desktop, bara superioară și aplicația Bun venit pe fundal întunecat">
+<img src="img/bors-desktop.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Desktopul Bors Desktop 2.0: bara de sus, pictogramele de pe ecran, dock-ul și fundalul cu ciorbă de perișoare">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Bors Desktop</strong> — ecranul principal al sesiunii</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Bors Desktop</strong> — ediția completă</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
-<!-- Poza Polonic: când există img/polonic-desktop.webp, scoate comentariul (și pune width/height reale).
 <figure class="gallery-item is-lead reveal">
 <button type="button" class="gallery-btn" aria-label="Mărește captura: Desktopul Polonic Desktop">
 <span class="gallery-stage">
-<img src="img/polonic-desktop.webp" width="1280" height="800" loading="lazy" decoding="async" alt="Desktopul CiorbaOS cu Polonic Desktop">
+<img src="img/polonic-desktop.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Desktopul Polonic Desktop 2.0 cu meniul de aplicații deschis: Cămara, Gustă, Oala, Lingura, Ciorba Store, Gusturi, Bun venit și Condimente">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Polonic Desktop</strong> — ediția ușoară</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Polonic Desktop</strong> — ediția ușoară, cu meniul deschis</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
--->
 <figure class="gallery-item reveal">
 <button type="button" class="gallery-btn" aria-label="Mărește captura: Aplicația Bun venit">
 <span class="gallery-stage">
-<img src="img/welcome.webp" width="720" height="800" loading="lazy" decoding="async" alt="Fereastra aplicației Bun venit din CiorbaOS cu opțiunile de instalare și scurtături">
+<img src="img/welcome.webp" width="719" height="779" loading="lazy" decoding="async" alt="Fereastra Bun venit în CiorbaOS, cu butonul de instalare și alegerea între tema întunecată și cea luminoasă">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Bun venit</strong> — pornire rapidă și instalare</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Bun venit</strong> — instalare și primii pași</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 <figure class="gallery-item reveal">
 <button type="button" class="gallery-btn" aria-label="Mărește captura: Ciorba Store">
 <span class="gallery-stage">
-<img src="img/store.webp" width="1000" height="720" loading="lazy" decoding="async" alt="Magazinul de aplicații Ciorba Store cu categorii, căutare și instalare dintr-un singur clic">
+<img src="img/store.webp" width="999" height="719" loading="lazy" decoding="async" alt="Ciorba Store cu categorii de aplicații și recomandările zilei">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Ciorba Store</strong> — mii de aplicații la un clic</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Ciorba Store</strong> — aplicații din Ubuntu și Flathub</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 <figure class="gallery-item reveal">
-<button type="button" class="gallery-btn" aria-label="Mărește captura: Ecranul de pornire">
+<button type="button" class="gallery-btn" aria-label="Mărește captura: Aplicația Gusturi">
 <span class="gallery-stage">
-<img src="img/grub.webp" width="800" height="600" loading="lazy" decoding="async" alt="Ecranul de pornire al CiorbaOS în limba română pe fundalul întunecat">
+<img src="img/gusturi.webp" width="779" height="599" loading="lazy" decoding="async" alt="Fereastra Gusturi, cu alegerea temei și rețete de aspect">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Ecranul de pornire</strong> — totul în română din prima secundă</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Gusturi</strong> — teme, culori și fundaluri</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 <figure class="gallery-item reveal">
-<button type="button" class="gallery-btn" aria-label="Mărește captura: Pictogramele aplicațiilor">
+<button type="button" class="gallery-btn" aria-label="Mărește captura: Terminalul Oala">
 <span class="gallery-stage">
-<img src="img/icons.webp" width="1200" height="732" loading="lazy" decoding="async" alt="Setul de pictograme desenate pentru aplicațiile implicite din CiorbaOS">
+<img src="img/oala.webp" width="1019" height="705" loading="lazy" decoding="async" alt="Terminalul Oala afișând ciorbafetch: o poză cu ciorbă și detaliile sistemului">
 <span class="gallery-fallback">Captura nu este disponibilă momentan.</span>
 </span>
-<span class="gallery-caption"><span><strong>Pictograme</strong> — desenate pentru aplicațiile implicite</span><span class="gallery-zoom-hint">Mărește</span></span>
+<span class="gallery-caption"><span><strong>Oala</strong> — terminalul, cu ciorbafetch</span><span class="gallery-zoom-hint">Mărește</span></span>
 </button>
 </figure>
 </div>
@@ -636,7 +643,7 @@ html[data-theme="light"] .newsletter-status.is-ok{color:#2F6B1E}
 <p>Alege „Încearcă sau instalează CiorbaOS”. În fereastra Bun venit apasă „Continuă să o încerc” sau „Instalează CiorbaOS”.</p>
 </li>
 </ol>
-<p class="req-box reveal"><strong>Cerințe:</strong> procesor pe 64 de biți și minimum 10 GB spațiu pe disc. Bors Desktop: 4 GB de memorie sau mai mult. Pentru Polonic Desktop încă nu am măsurat un minim de memorie.</p>
+<p class="req-box reveal"><strong>Cerințe:</strong> procesor pe 64 de biți și minimum 10 GB spațiu pe disc. Instalatorul cere cel puțin 2 GB de memorie, iar Bors Desktop e gândit pentru 4 GB sau mai mult.</p>
 </div>
 </section>
 <div class="folk-divider" role="presentation" aria-hidden="true"></div>
