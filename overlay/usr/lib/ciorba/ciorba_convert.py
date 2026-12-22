@@ -1,32 +1,51 @@
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Offline unit, currency, kitchen measure and colour converter for CiorbaOS (stdlib only).
+"""Unit, currency, kitchen measure and colour converter for CiorbaOS (stdlib only).
 
 Used by both the GNOME Shell search provider (`ciorba-converter-provider`) and the Pipeta app
 (`ciorba-pipeta`). Every user-visible string is in Romanian with comma-below ș/ț.
 """
 import colorsys
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_UP
 import math
 import re
 
-# Reference rates relative to RON (offline fallback values)
+# Offline fallback: BNR reference rates (RON per unit) of FALLBACK_DATE
+FALLBACK_DATE = "2026-12-22"
 CURRENCY_TO_RON = {
     "RON": Decimal("1"),
-    "EUR": Decimal("4.97"),
-    "USD": Decimal("4.60"),
+    "EUR": Decimal("5.3492"),
+    "USD": Decimal("4.9988"),
 }
 
-CURRENCY_ALIASES = {
-    "ron": "RON",
+# Codes published by BNR, plus RON
+CURRENCY_CODES = frozenset(
+    "RON AED AUD BRL CAD CHF CNY CZK DKK EGP EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MDL MXN MYR "
+    "NOK NZD PHP PLN RSD RUB SEK SGD THB TRY UAH USD XAU XDR ZAR".split()
+)
+
+CURRENCY_ALIASES = {code.lower(): code for code in CURRENCY_CODES}
+CURRENCY_ALIASES.update({
     "leu": "RON",
     "lei": "RON",
-    "eur": "EUR",
     "euro": "EUR",
-    "usd": "USD",
+    "€": "EUR",
     "dolar": "USD",
     "dolari": "USD",
-}
+    "$": "USD",
+    "liră": "GBP",
+    "lira": "GBP",
+    "lire": "GBP",
+    "£": "GBP",
+    "franc": "CHF",
+    "franci": "CHF",
+    "forint": "HUF",
+    "forinți": "HUF",
+    "forinti": "HUF",
+    "zlot": "PLN",
+    "zloți": "PLN",
+    "zloti": "PLN",
+})
 
 TEMP_ALIASES = {
     "c": "°C",
@@ -138,6 +157,72 @@ _UNIT_QUERY_RE = re.compile(
 )
 
 
+# "1.000" and "1.234,56" are thousands in Romanian; "0.500" and "1.5" stay decimals.
+_CURRENCY_QUERY_RE = re.compile(
+    r"^\s*([€$£])?\s*([+-]?(?:[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?))\s*([^\s\d]+?)?"
+    r"(?:(?:\s+(?:in|în|to)\s+|\s*->\s*)([^\s\d]+))?\s*$",
+    re.IGNORECASE,
+)
+
+
+_THOUSANDS_RE = re.compile(r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$")
+
+
+def _parse_currency(text):
+    """Return (amount_text, source_code, target_code) for a currency query, else None."""
+    if not isinstance(text, str):
+        return None
+    m = _CURRENCY_QUERY_RE.match(text)
+    if not m:
+        return None
+    prefix, amount, suffix, target = m.groups()
+    if bool(prefix) == bool(suffix):
+        return None
+    src = CURRENCY_ALIASES.get((prefix or suffix).lower())
+    if src is None:
+        return None
+    if target is None:
+        dst = "EUR" if src == "RON" else "RON"
+    else:
+        dst = CURRENCY_ALIASES.get(target.lower())
+        if dst is None:
+            return None
+    if _THOUSANDS_RE.match(amount):
+        amount = amount.replace(".", "")
+    return amount.replace(",", "."), src, dst
+
+
+def is_currency_query(text):
+    """True if `text` asks for a currency conversion (the only case worth fetching rates for)."""
+    return _parse_currency(text) is not None
+
+
+def _convert_currency(amount_text, src, dst, rates):
+    if rates is None:
+        table, date, source = CURRENCY_TO_RON, FALLBACK_DATE, "curs orientativ offline"
+    else:
+        table, date, source = {**rates["rates"], "RON": Decimal("1")}, rates["date"], "curs BNR"
+    if src not in table or dst not in table:
+        return []
+    try:
+        amount = Decimal(amount_text)
+        exact = amount * table[src] / table[dst]
+        result = exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if exact and not result:
+            result = exact.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+    except ArithmeticError:
+        return []
+    value_str = f"{result:f} {dst}".replace(".", ",")
+    amount_str = f"{amount:f}".replace(".", ",")
+    day = ".".join(reversed(date.split("-")))
+    return [{
+        "id": f"currency:{src}:{dst}:{amount}",
+        "title": value_str,
+        "subtitle": f"{amount_str} {src} = {value_str} · {source} din {day}",
+        "value": value_str,
+    }]
+
+
 def _format_ro_number(value, decimals=None):
     """Format a float using Romanian decimal comma without ugly float noise."""
     if abs(value) < 1e-12:
@@ -222,8 +307,11 @@ def _convert_temperature(value, src, dst):
     return celsius + 273.15
 
 
-def convert_query(text):
-    """Parse a conversion query and return matching conversion result dicts."""
+def convert_query(text, rates=None):
+    """Parse a conversion query and return matching conversion result dicts.
+
+    `rates` is a `ciorba_bnr` rates dict; without it the offline fallback rates are used.
+    """
     if not isinstance(text, str):
         return []
     stripped = text.strip()
@@ -251,6 +339,10 @@ def convert_query(text):
             r, g, b, f"rgb({r}, {g}, {b})", target=target, include_hex=True, include_rgb=False
         )
 
+    currency = _parse_currency(stripped)
+    if currency:
+        return _convert_currency(*currency, rates)
+
     normalized = _DEGREE_SPACE_RE.sub(r"°\1", stripped)
     m = _UNIT_QUERY_RE.match(normalized)
     if not m:
@@ -265,26 +357,7 @@ def convert_query(text):
     if not math.isfinite(amount):
         return []
 
-    # 1. Currency
-    if raw_src in CURRENCY_ALIASES and raw_dst in CURRENCY_ALIASES:
-        src = CURRENCY_ALIASES[raw_src]
-        dst = CURRENCY_ALIASES[raw_dst]
-        try:
-            dec_amount = Decimal(raw_num.replace(",", "."))
-        except InvalidOperation:
-            return []
-        dec_res = (dec_amount * CURRENCY_TO_RON[src] / CURRENCY_TO_RON[dst]).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
-        value_str = f"{str(dec_res).replace('.', ',')} {dst}"
-        return [{
-            "id": f"currency:{src}:{dst}:{amount}",
-            "title": value_str,
-            "subtitle": f"{_format_ro_number(amount)} {src} = {value_str} · curs orientativ offline",
-            "value": value_str,
-        }]
-
-    # 2. Temperature
+    # 1. Temperature
     if raw_src in TEMP_ALIASES and raw_dst in TEMP_ALIASES:
         src = TEMP_ALIASES[raw_src]
         dst = TEMP_ALIASES[raw_dst]
@@ -297,7 +370,7 @@ def convert_query(text):
             "value": value_str,
         }]
 
-    # 3. Mass (checked before Kitchen when both sides are pure mass, e.g. g <-> kg)
+    # 2. Mass (checked before Kitchen when both sides are pure mass, e.g. g <-> kg)
     if raw_src in MASS_ALIASES and raw_dst in MASS_ALIASES:
         src = MASS_ALIASES[raw_src]
         dst = MASS_ALIASES[raw_dst]
@@ -310,7 +383,7 @@ def convert_query(text):
             "value": value_str,
         }]
 
-    # 4. Kitchen measures (including ml <-> g water equivalent)
+    # 3. Kitchen measures (including ml <-> g water equivalent)
     if raw_src in KITCHEN_ALIASES and raw_dst in KITCHEN_ALIASES:
         src = KITCHEN_ALIASES[raw_src]
         dst = KITCHEN_ALIASES[raw_dst]
@@ -326,7 +399,7 @@ def convert_query(text):
             "value": value_str,
         }]
 
-    # 5. Length
+    # 4. Length
     if raw_src in LENGTH_ALIASES and raw_dst in LENGTH_ALIASES:
         src = LENGTH_ALIASES[raw_src]
         dst = LENGTH_ALIASES[raw_dst]

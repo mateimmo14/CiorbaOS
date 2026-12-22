@@ -28,6 +28,9 @@ its own app store and an installer. The jokes live in the names, never in the er
   **Poză la oală** (quick screenshot & screencast menu), **Împarte la masă** (window tiling presets with accent preview),
   **Volum pe oale** (per-app volume mixer), power profiles, lock-screen weather + Radio pill, 4-stage automatic theme schedule,
   and customizable top-bar/menu visibility toggles.
+- **In development for 1.1:** **Citește eticheta** (`Super+Shift+T`, copy text from any part of the screen, offline),
+  **Calendarul bucătăriei** (Romanian holidays, name days and fasting days in the clock popup), **Cursul zilei** (live BNR
+  exchange rates in `Super+K`), and **Sunete de bucătărie** (kitchen sound theme).
 - **3-mode Layout Switcher & Mod ușor:** switch between **Bors Clasic**, **Masă tradițională**, and **Compact** in **Gusturi**
   (single ISO — no extra flavours; **v2** is planned to add a secondary desktop environment), plus **Mod ușor** to turn off
   animations, video screensavers, and widgets in one click.

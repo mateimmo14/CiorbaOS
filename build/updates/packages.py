@@ -38,7 +38,8 @@ FILES = {
         etc/xdg/kitty usr/bin/ciorba usr/bin/ciorbafetch usr/bin/ciorba-info usr/bin/ciorba-clean usr/bin/ciorba-welcome
         usr/bin/ciorba-radio usr/bin/ciorba-zilei usr/bin/ciorba-cheatsheet usr/bin/ciorba-pipeta
         usr/bin/ciorba-dex usr/bin/ciorba-startup usr/bin/ciorba-upgrade
-        usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba-converter-provider
+        usr/lib/ciorba/ciorba_convert.py usr/lib/ciorba/ciorba_bnr.py usr/lib/ciorba/ciorba_calendar.py
+        usr/lib/ciorba/ciorba-converter-provider
         usr/lib/ciorba/ciorba_radio_data.py usr/lib/ciorba/ciorba_dex.py
         usr/lib/ciorba/ciorba_diag.py usr/lib/ciorba/ciorba_upgrade.py
         usr/lib/ciorba/ciorba-battery-limit
@@ -65,7 +66,7 @@ ART = {
 }
 DEPS = {
     "screensavers": "mpv",
-    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store",
+    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store, tesseract-ocr, tesseract-ocr-ron",
     "store": "python3, python3-gi, gir1.2-adw-1, pkexec",
     "gusturi": "python3, python3-gi, gir1.2-adw-1",
     "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv",

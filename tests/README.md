@@ -6,6 +6,11 @@ Nothing here boots the OS (only CI can). These are the quick checks that catch m
 
 ```sh
 /usr/bin/python3 -I tests/piper-test.py              # menu, browser dispatch and safe cleanup fixtures
+node tests/ocr-logic.test.mjs                         # Citește eticheta: languages, text cleanup, preview
+node tests/calendar-logic.test.mjs                    # Easter, legal holidays, name days, fasting
+python3 -I tests/calendar-test.py                     # ciorba_calendar.py matches the JS; Ciorba zilei picks (needs node)
+python3 -I tests/bnr-test.py                          # BNR feed parser, cache, back-off (no network)
+python3 -I tests/sounds-test.py                       # kitchen sound theme: format, length, peaks, determinism
 node tests/gauge-logic.test.mjs                       # panel gauge thresholds/messages
 /usr/bin/python3.12 -I tests/store-protected-test.py   # Store never removes system packages (helper + GUI lock)
 /usr/bin/python3.12 -I tests/store-extras-test.py       # per-user Flatpak scope/jobs + Romanian apt extras (Store + helper)

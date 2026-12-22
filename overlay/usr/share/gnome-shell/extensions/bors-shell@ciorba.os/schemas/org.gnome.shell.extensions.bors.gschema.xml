@@ -166,6 +166,14 @@
       <default>true</default>
       <summary>Show the screenshot and screencast submenu (Poză la oală) in the Bors menu</summary>
     </key>
+    <key name="bors-read-label" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;t']</default>
+      <summary>Select a screen area and copy its text (Citește eticheta)</summary>
+    </key>
+    <key name="kitchen-calendar-enabled" type="b">
+      <default>true</default>
+      <summary>Show Romanian holidays, name days and fasting days in the calendar popup</summary>
+    </key>
     <key name="vm-screensaver-override" type="b">
       <default>false</default>
       <summary>Force video screensaver playback even in software-rendered virtual machines</summary>

@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Unit and smoke tests for CiorbaOS offline converter, search provider, and Pipeta metadata."""
+"""Unit and smoke tests for CiorbaOS converter, search provider, and Pipeta metadata."""
 import configparser
+from decimal import Decimal
 import importlib.machinery
 import importlib.util
 import os
@@ -32,24 +33,31 @@ def assert_shape(items):
 
 def test_currency():
     res = assert_shape(conv.convert_query("1 eur in ron"))
-    assert res[0]["value"] == "4,97 RON"
+    assert res[0]["value"] == "5,35 RON"
     assert "curs orientativ offline" in res[0]["subtitle"]
 
     res = assert_shape(conv.convert_query("3,5 eur în ron"))
-    assert res[0]["value"] == "17,40 RON"
+    assert res[0]["value"] == "18,72 RON"
     assert "curs orientativ offline" in res[0]["subtitle"]
 
     res = assert_shape(conv.convert_query("10 USD TO RON"))
-    assert res[0]["value"] == "46,00 RON"
+    assert res[0]["value"] == "49,99 RON"
     assert "curs orientativ offline" in res[0]["subtitle"]
 
-    res = assert_shape(conv.convert_query("49,7 RON -> EUR"))
+    res = assert_shape(conv.convert_query("53,492 RON -> EUR"))
     assert res[0]["value"] == "10,00 EUR"
     assert "curs orientativ offline" in res[0]["subtitle"]
 
     res = assert_shape(conv.convert_query("100 eur in usd"))
-    assert res[0]["value"] == "108,04 USD"
+    assert res[0]["value"] == "107,01 USD"
     assert "curs orientativ offline" in res[0]["subtitle"]
+
+
+def test_currency_thousands():
+    for query, value in (("1.000 eur", "5349,20 RON"), ("1.234,56 eur in ron", "6603,91 RON"),
+                         ("1.000.000 eur", "5349200,00 RON"), ("0.500 eur", "2,67 RON"),
+                         ("1.5 eur", "8,02 RON"), ("1000 eur", "5349,20 RON")):
+        assert assert_shape(conv.convert_query(query))[0]["value"] == value, query
 
 
 def test_temperature():
@@ -138,7 +146,13 @@ def test_non_matching():
         "salut",
         "ciorbă de burtă",
         "123",
-        "100 eur",
+        "5 m",
+        "5",
+        "eur",
+        "$20 eur",
+        "100 eur in",
+        "10 eur in xyz",
+        "1000000000000000000000000000000 eur",
         "10 abc in xyz",
         "10 eur in kg",
         "10 m in kg",
@@ -148,6 +162,47 @@ def test_non_matching():
         "3,5,2 eur in ron",
     ):
         assert conv.convert_query(bad) == [], f"Expected empty for {bad!r}"
+
+
+def test_currency_forms():
+    rates = {"date": "2026-01-05", "rates": {
+        "EUR": Decimal("5"), "USD": Decimal("4"), "GBP": Decimal("6"), "CHF": Decimal("5.5"),
+        "HUF": Decimal("0.0125"), "PLN": Decimal("1.2"), "IDR": Decimal("0.000271"),
+    }}
+    for query, value in (
+        ("50 eur", "250,00 RON"),
+        ("50eur", "250,00 RON"),
+        ("50 lei", "10,00 EUR"),
+        ("50 RON", "10,00 EUR"),
+        ("50 €", "250,00 RON"),
+        ("50€", "250,00 RON"),
+        ("$20", "80,00 RON"),
+        ("£5", "30,00 RON"),
+        ("$20 in eur", "16,00 EUR"),
+        ("2 lire", "12,00 RON"),
+        ("1 liră", "6,00 RON"),
+        ("2 franci", "11,00 RON"),
+        ("1000 forinți", "12,50 RON"),
+        ("10 zloți", "12,00 RON"),
+        ("12 lei->gbp", "2,00 GBP"),
+        ("8 usd în euro", "6,40 EUR"),
+        ("1 idr", "0,000271 RON"),
+    ):
+        res = assert_shape(conv.convert_query(query, rates=rates))
+        assert res[0]["value"] == value, (query, res[0]["value"])
+        assert "curs BNR din 05.01.2026" in res[0]["subtitle"]
+        assert conv.is_currency_query(query)
+
+    offline = assert_shape(conv.convert_query("100 eur"))[0]
+    assert offline["value"] == "534,92 RON"
+    assert "curs orientativ offline din 22.12.2026" in offline["subtitle"]
+    assert conv.convert_query("$20")[0]["value"] == "99,98 RON"
+    # No made-up offline values for other currencies, but they still count as currency queries.
+    assert conv.convert_query("5 gbp") == []
+    assert conv.is_currency_query("5 gbp")
+    assert conv.convert_query("5 nok", rates=rates) == []
+    for other in ("5 m", "10 in in cm", "2 linguri in ml", "#E2552B", "salut", None):
+        assert not conv.is_currency_query(other), other
 
 
 def test_provider_and_metadata():
@@ -182,30 +237,41 @@ def test_provider_and_metadata():
     assert desk_cp["Desktop Entry"]["Exec"] == "ciorba-pipeta"
     assert desk_cp["Desktop Entry"]["StartupWMClass"] == "os.ciorba.Pipeta"
 
+    if importlib.util.find_spec("gi") is None:
+        print("SKIP: provider D-Bus checks (no gi on this machine)")
+        return
+
     loader = importlib.machinery.SourceFileLoader("ciorba_converter_provider", str(prov_path))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
 
     provider = mod.ConverterProvider()
-    ids = provider._query(["3,5", "eur", "in", "ron"])
+    with patch.object(mod.bnr, "load_cache", return_value=None), \
+            patch.object(mod.bnr, "refresh_async") as refresh_mock:
+        provider._query(["salut"])
+        refresh_mock.assert_not_called()
+        ids = provider._query(["3,5", "eur", "in", "ron"])
+        refresh_mock.assert_called_once_with()
     assert len(ids) == 1
     metas = provider._metas(ids)
-    assert metas[0]["name"].unpack() == "17,40 RON"
+    assert metas[0]["name"].unpack() == "18,72 RON"
     assert "curs orientativ offline" in metas[0]["description"].unpack()
     with patch.object(mod, "copy_to_clipboard", return_value=True) as copy_mock:
         provider._activate(ids[0], ["3,5", "eur", "in", "ron"])
-        copy_mock.assert_called_once_with("17,40 RON")
+        copy_mock.assert_called_once_with("18,72 RON")
 
 
 def main():
     test_currency()
+    test_currency_thousands()
     test_temperature()
     test_kitchen_measures()
     test_length()
     test_mass()
     test_colors()
     test_non_matching()
+    test_currency_forms()
     test_provider_and_metadata()
     print("All convert-test.py checks passed!")
     return 0

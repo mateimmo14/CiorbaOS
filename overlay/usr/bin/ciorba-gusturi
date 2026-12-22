@@ -731,6 +731,14 @@ class GusturiWindow(Adw.ApplicationWindow):
             group.add(spin)
             if look.has_key(self.bors, "break-reminder-enabled"):
                 self.bors.bind("break-reminder-enabled", spin, "sensitive", Gio.SettingsBindFlags.GET)
+        kitchen = Adw.PreferencesGroup(title="Calendar și sunete")
+        self.sound = look.schema_settings("org.gnome.desktop.sound")
+        kitchen_n = add_rows(kitchen, [
+            switch_row(self.bors, "kitchen-calendar-enabled", "Calendarul bucătăriei",
+                       "Sărbători legale, onomastici și zile de post în calendarul din bara de sus"),
+            switch_row(self.sound, "event-sounds", "Sunete de bucătărie",
+                       "Capac, clocot și lingură. Oprit: toate sunetele de sistem tac"),
+        ])
         widgets = Adw.PreferencesGroup(title="Widgeturi pe desktop")
         add_rows(widgets, [
             switch_row(self.bors, "widget-clock", "Ceas", None),
@@ -802,7 +810,7 @@ class GusturiWindow(Adw.ApplicationWindow):
 
         power_group = self._power_group()
 
-        return self._page(group, weather, widgets, power_group, profile_group, shortcuts)
+        return self._page(group, kitchen if kitchen_n else None, weather, widgets, power_group, profile_group, shortcuts)
 
     @staticmethod
     def _read_power_profiles():

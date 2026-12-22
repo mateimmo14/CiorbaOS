@@ -233,3 +233,12 @@ StScrollBar StButton#vhandle,
 StScrollBar StButton#hhandle { background-color: rgba(43, 24, 16, 0.25); }
 StScrollBar StButton#vhandle:hover,
 StScrollBar StButton#hhandle:hover { background-color: rgba(43, 24, 16, 0.45); }
+
+/* ---- Calendarul bucătăriei ------------------------------------------------------------------ */
+.ciorba-calendar { background-color: rgba(43, 24, 16, 0.06); color: #2B1810; border: 1px solid rgba(43, 24, 16, 0.12); }
+.ciorba-calendar-title,
+.ciorba-calendar-next { color: rgba(43, 24, 16, 0.70); }
+.ciorba-calendar-holiday { color: #B8321E; }
+.ciorba-calendar-fasting { background-color: rgba(43, 24, 16, 0.08); color: #2B1810; }
+.ciorba-calendar-fasting:hover,
+.ciorba-calendar-fasting:focus { background-color: rgba(43, 24, 16, 0.16); }

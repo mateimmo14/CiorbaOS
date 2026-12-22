@@ -235,6 +235,11 @@ sshfs
 gir1.2-gsound-1.0
 gir1.2-upowerglib-1.0
 
+# Citește eticheta: offline text recognition (Romanian + English)
+tesseract-ocr
+tesseract-ocr-eng
+tesseract-ocr-ron
+
 # Native Wine on both architectures. Steam adds i386 on amd64.
 wine
 wine64

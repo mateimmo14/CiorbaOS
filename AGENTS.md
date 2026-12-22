@@ -37,6 +37,22 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
+**2026-12-22 (feature branch `feature/v1.1-bucatarie`, for v1.1, NOT released; version strings still 1.0.0).**
+Owner picked four features. None has run in a live GNOME 46 session yet.
+- **Citește eticheta** (`ocr.js`, `ocr-logic.js`; `Super+Shift+T` or „Poză la oală"): select an area, Tesseract (`ron+eng`,
+  offline) puts the text in the clipboard. The picture stays in memory and the text is never logged. Uses the private
+  `SelectArea._grabHelper`/`_lastX`/`_lastY` of Shell 46.
+- **Calendarul bucătăriei** (`kitchen-calendar.js`, `calendar-logic.js`; key `kitchen-calendar-enabled`): legal holidays, name
+  days and Orthodox fasting in the clock popup. Ciorba zilei picks a fasting soup on fasting days. `ciorba_calendar.py` mirrors
+  the fasting rules and `tests/calendar-test.py` compares both. Sources are listed in `calendar-logic.js`. The Apostles' Fast
+  minimum of 7 days comes from a secondary source.
+- **Cursul zilei** (`ciorba_bnr.py`): live BNR rates in `Super+K` and Pipeta, from `https://curs.bnr.ro/nbrfxrates.xml` (the old
+  `www.bnr.ro` address is a 404). Cached 6 h in `~/.cache/ciorba/bnr.json`, fetched only for currency queries, never blocking.
+- **Sunete de bucătărie** (`artwork/sounds.py`): ten synthesised kitchen sounds; the timer plays `ciorba-timer`. The Gusturi switch
+  is the system `event-sounds` key. Nobody has judged them by ear yet.
+Known gap: `docs/CUSTOMIZING.md` promises custom soups in `~/.local/share/ciorba/recipes/`, but `ciorba-zilei` never loads them
+(Gusturi reads that folder for look recipes).
+
 **2026-12-21 (feature branch `feature/bors-awake-and-mute`).** Foc continuu shows the
 GNOME session inhibitors that block idle or suspend under **Cine a lăsat focul aprins?**.
 **Fără ceapă** adds a button to app notifications that hides their banners and silences their

@@ -21,6 +21,7 @@ except ImportError:
 SHORTCUTS = [
     ("Super+K", "Căutare rapidă + convertor", "Deschide meniul de căutare rapidă și convertor din colțul ecranului."),
     ("Super+V", "Tava — istoric clipboard", "Deschide istoricul de clipboard (tava cu de toate)."),
+    ("Super+Shift+T", "Citește eticheta", "Alege o zonă de pe ecran și copiază textul din ea."),
     ("Super+/", "Cartea de bucate", "Deschide acest manual de scurtături și dicționar de nume."),
     ("Super", "Prezentare generală", "Arată toate ferestrele deschise și spațiile de lucru."),
     ("Super+L", "Blocare ecran", "Blochează ecranul imediat."),

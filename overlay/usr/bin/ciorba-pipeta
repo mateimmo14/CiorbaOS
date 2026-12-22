@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Pipetă și Convertor - screen colour picker, Gusturi accent setter, and offline converter."""
+"""Pipetă și Convertor - screen colour picker, Gusturi accent setter, and converter."""
 import os
 import re
 import sys
@@ -16,6 +16,7 @@ _LIB_DIR = os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba"
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
+import ciorba_bnr as bnr  # noqa: E402
 import ciorba_convert as conv  # noqa: E402
 import ciorba_look as look  # noqa: E402
 import ciorba_theme as theme  # noqa: E402
@@ -185,6 +186,8 @@ class PipetaWindow(Adw.ApplicationWindow):
         self._portal_bus = None
         self._current_rgb = (226, 85, 43)
         self._swatch_guard = False
+        self._closed = False
+        self.connect("close-request", self._on_close_request)
 
         self.toasts = Adw.ToastOverlay()
         self.set_content(self.toasts)
@@ -487,7 +490,8 @@ class PipetaWindow(Adw.ApplicationWindow):
         box.append(self.conv_entry)
 
         self.conv_hint = Gtk.Label(
-            label="Poți converti monede (RON, EUR, USD), temperaturi (°C, °F, K), măsuri de bucătărie "
+            label="Poți converti monede la cursul BNR (50 eur, $20, 100 lei în gbp; fără țintă, în lei, "
+                  "iar leii în euro), temperaturi (°C, °F, K), măsuri de bucătărie "
                   "(lingură, linguriță, cană, ml, g), lungimi, mase și culori (#RRGGBB / rgb).",
             xalign=0,
             wrap=True,
@@ -529,6 +533,10 @@ class PipetaWindow(Adw.ApplicationWindow):
 
     def _on_query_changed(self, entry):
         query = entry.get_text().strip()
+        rates = None
+        if conv.is_currency_query(query):
+            rates = bnr.load_cache()
+            bnr.refresh_async(lambda: GLib.idle_add(self._on_rates_updated))
         while (child := self.conv_list.get_first_child()) is not None:
             self.conv_list.remove(child)
 
@@ -539,7 +547,7 @@ class PipetaWindow(Adw.ApplicationWindow):
             self.conv_empty.set_visible(True)
             return
 
-        results = conv.convert_query(query)
+        results = conv.convert_query(query, rates=rates)
         if not results:
             self.conv_list.set_visible(False)
             self.conv_empty.set_title("Nicio conversie recunoscută")
@@ -565,6 +573,15 @@ class PipetaWindow(Adw.ApplicationWindow):
             row.add_suffix(copy_btn)
             copy_btn.connect("clicked", lambda _b, val=item["value"]: self._copy_text(val))
             self.conv_list.append(row)
+
+    def _on_rates_updated(self):
+        if not self._closed:
+            self._on_query_changed(self.conv_entry)
+        return GLib.SOURCE_REMOVE
+
+    def _on_close_request(self, _window):
+        self._closed = True
+        return False
 
     def _on_result_activated(self, _listbox, row):
         val = getattr(row, "_conv_value", "")

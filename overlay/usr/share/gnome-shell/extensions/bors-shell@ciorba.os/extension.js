@@ -51,6 +51,8 @@ import {TarhonDesktop} from './tarhon-desktop.js';
 import {ClipboardManager} from './clipboard.js';
 import {CaffeineController, listAwakeInhibitors} from './caffeine.js';
 import {NotificationMute} from './notification-mute.js';
+import {KitchenCalendar} from './kitchen-calendar.js';
+import {LabelReader} from './ocr.js';
 import {FocusModeController} from './focus-mode.js';
 import {AppVolumeMixer} from './app-volume.js';
 import {PowerProfileHelper, PROFILE_LABELS} from './power-profile.js';
@@ -140,12 +142,13 @@ function getStringSetting(settings, key, fallback = '') {
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings, board, timerState, startScreensaver, {caffeine = null, powerProfile = null} = {}) {
+    _init(extension, settings, board, timerState, startScreensaver, {caffeine = null, powerProfile = null, readLabel = null} = {}) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
         this._board = board;
         this._caffeine = caffeine;
         this._powerProfile = powerProfile;
+        this._readLabel = readLabel;
         this._settingsIds = [];
         this._menuOpenId = 0;
 
@@ -367,6 +370,11 @@ class BorsButton extends PanelMenu.Button {
                     // ignore
                 }
             }
+        });
+
+        submenu.menu.addAction('Citește eticheta (copiază textul)', () => {
+            this.menu.close(BoxPointer.PopupAnimation.NONE);
+            this._readLabel?.();
         });
 
         submenu.menu.addAction('Înregistrare ecran', () => {
@@ -664,10 +672,10 @@ class BorsButton extends PanelMenu.Button {
                 this._timerState.active = next;
                 if (next.phase === 'break') {
                     this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
-                        'Pauză de 5 minute!', `Sesiunea de ${Break.minutesPhrase(POMODORO_WORK_MIN)} s-a încheiat.`);
+                        'Pauză de 5 minute!', `Sesiunea de ${Break.minutesPhrase(POMODORO_WORK_MIN)} s-a încheiat.`, 'ciorba-timer');
                 } else {
                     this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
-                        'Înapoi la oală!', `Pauza de ${Break.minutesPhrase(POMODORO_BREAK_MIN)} s-a încheiat. Începem ${Break.minutesPhrase(POMODORO_WORK_MIN)}.`);
+                        'Înapoi la oală!', `Pauza de ${Break.minutesPhrase(POMODORO_BREAK_MIN)} s-a încheiat. Începem ${Break.minutesPhrase(POMODORO_WORK_MIN)}.`, 'ciorba-timer');
                 }
                 this._runTimer();
                 return GLib.SOURCE_REMOVE;
@@ -675,7 +683,7 @@ class BorsButton extends PanelMenu.Button {
             const minutes = Math.max(1, Math.round((state.durationSec ?? 0) / 60));
             this._stopTimer();
             this._board?.post('timer', 'La foc mic', 'alarm-symbolic',
-                'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`);
+                'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`, 'ciorba-timer');
             return GLib.SOURCE_REMOVE;
         };
         if (tick() === GLib.SOURCE_REMOVE)
@@ -960,7 +968,7 @@ class NoticeBoard {
         this._sources = new Map();
     }
 
-    post(key, sourceTitle, iconName, title, body) {
+    post(key, sourceTitle, iconName, title, body, sound = 'message') {
         this._sources.get(key)?.destroy();
         const source = new MessageTray.Source({title: sourceTitle, iconName});
         source.connect('destroy', () => {
@@ -969,7 +977,7 @@ class NoticeBoard {
         });
         this._sources.set(key, source);
         Main.messageTray.add(source);
-        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')}));
+        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, sound)}));
     }
 
     destroy() {
@@ -1445,6 +1453,12 @@ export default class BorsShellExtension extends Extension {
             this._powerProfile = null;
         }
         this._board = new NoticeBoard();
+        try {
+            this._labelReader = new LabelReader();
+        } catch (e) {
+            logError(e, 'bors-shell: label reader failed to start');
+            this._labelReader = null;
+        }
         // Shell can disable our extension on lock and re-enable the same
         // instance at unlock. Keep the deadline when the panel actor goes away.
         this._timerState ??= {active: null};
@@ -1452,6 +1466,7 @@ export default class BorsShellExtension extends Extension {
             () => this._screensaver?.startManually(), {
                 caffeine: this._caffeine,
                 powerProfile: this._powerProfile,
+                readLabel: () => this._labelReader?.read(),
             });
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
@@ -1510,6 +1525,14 @@ export default class BorsShellExtension extends Extension {
                 this._tarhon = null;
             }
         }
+        if (this._settings && hasSchemaKey(this._settings, 'kitchen-calendar-enabled')) {
+            try {
+                this._kitchenCalendar = new KitchenCalendar(this._settings);
+            } catch (e) {
+                logError(e, 'bors-shell: kitchen calendar failed to start');
+                this._kitchenCalendar = null;
+            }
+        }
         try {
             this._focusMode = new FocusModeController(this._settings, {
                 onChanged: active => this._tarhon?.setSuppressed(active),
@@ -1518,6 +1541,21 @@ export default class BorsShellExtension extends Extension {
         } catch (e) {
             logError(e, 'bors-shell: focus mode controller failed to start');
             this._focusMode = null;
+        }
+        this._labelKeybinding = false;
+        if (this._settings && hasSchemaKey(this._settings, 'bors-read-label')) {
+            try {
+                Main.wm.addKeybinding(
+                    'bors-read-label',
+                    this._settings,
+                    Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                    Shell.ActionMode.NORMAL,
+                    () => this._labelReader?.read()
+                );
+                this._labelKeybinding = true;
+            } catch (e) {
+                logError(e, 'bors-shell: could not register the label reader keybinding');
+            }
         }
         this._cheatsheetKeybinding = false;
         if (this._settings && hasSchemaKey(this._settings, 'bors-cheatsheet')) {
@@ -1546,6 +1584,14 @@ export default class BorsShellExtension extends Extension {
     disable() {
         this._removeScreenshotSearchKeywords?.();
         this._removeScreenshotSearchKeywords = null;
+        if (this._labelKeybinding) {
+            try {
+                Main.wm.removeKeybinding('bors-read-label');
+            } catch (e) {
+                logError(e, 'bors-shell: could not remove the label reader keybinding');
+            }
+            this._labelKeybinding = false;
+        }
         if (this._cheatsheetKeybinding) {
             try {
                 Main.wm.removeKeybinding('bors-cheatsheet');
@@ -1563,7 +1609,7 @@ export default class BorsShellExtension extends Extension {
             this._gaugeVisibleId = 0;
         }
         for (const key of [
-            '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine', '_notificationMute',
+            '_labelReader', '_kitchenCalendar', '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine', '_notificationMute',
             '_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed',
         ]) {
             try {

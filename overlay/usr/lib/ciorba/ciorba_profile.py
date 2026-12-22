@@ -110,6 +110,7 @@ BORS_KEY_TYPES = {
     "animation-speed": "d",
     "bors-clipboard": "as",
     "bors-cheatsheet": "as",
+    "bors-read-label": "as",
     "clipboard-history-enabled": "b",
     "caffeine-enabled": "b",
     "focus-mode-enabled": "b",
@@ -123,6 +124,7 @@ BORS_KEY_TYPES = {
     "show-caffeine-menu": "b",
     "show-workspaces-menu": "b",
     "show-timer-menu": "b",
+    "kitchen-calendar-enabled": "b",
     "show-screenshot-menu": "b",
     "vm-screensaver-override": "b",
 }

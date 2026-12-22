@@ -23,6 +23,7 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import appicons  # noqa: E402  (stock-app icon set)
+import sounds  # noqa: E402  (kitchen sound theme, stdlib only)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(REPO, "assets")
@@ -329,27 +330,8 @@ def landscape(sky, horizon, far, near, ink):
 
 
 def sound_theme(root):
-    import struct
-    import wave
-    base = os.path.join(root, "sounds", "Ciorba")
-    os.makedirs(os.path.join(base, "stereo"), exist_ok=True)
-    write(os.path.join(base, "index.theme"),
-          "[Sound Theme]\nName=Ciorba\nInherits=Yaru,freedesktop\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n")
-    # Two inharmonic partials give each strike a ceramic ring.
-    for event, notes in {"desktop-login": (523, 659, 784), "message": (880, 659),
-                         "power-plug": (587, 880), "dialog-error": (440, 330)}.items():
-        with wave.open(os.path.join(base, "stereo", event + ".wav"), "wb") as stream:
-            stream.setparams((1, 2, 24000, 0, "NONE", ""))
-            samples = []
-            for i in range(24000):
-                value = 0
-                for j, hz in enumerate(notes):
-                    t = i / 24000 - j * .135
-                    if t >= 0:
-                        phase = math.tau * hz * t
-                        value += min(1, t * 500) * math.exp(-10*t) * (math.sin(phase) + .27*math.sin(2.71*phase))
-                samples.append(round(6700 * value))
-            stream.writeframes(struct.pack("<24000h", *samples))
+    # The kitchen sound theme is synthesised in artwork/sounds.py (stdlib only, deterministic).
+    sounds.write_theme(os.path.join(root, "sounds", "Ciorba"))
 
 
 def main(out):
