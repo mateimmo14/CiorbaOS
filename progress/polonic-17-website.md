@@ -1,6 +1,7 @@
 # polonic-17-website
-status: in progress
-done: worktree site/v2 from origin/main; index.html (edition chooser, v2 news, downloads grouped by edition), docs.html, sitemap, manifest, wallpaper previews
-next: headless browser check of today and made-up v2 API answers
-files: .github/pages/** in the worktree (not committed; main session reviews and publishes)
-untested: browser rendering
+status: finished, waiting for main session review
+done: site edits in a worktree on local branch site/v2 (from origin/main), not committed or pushed; headless Chrome checks with today and made-up v2 release answers
+half-done: none
+next: review, commit, publish to main BEFORE the v2 release; add real screenshots (img/bors-desktop.webp, img/polonic-desktop.webp) per HTML comments
+files: .github/pages/{index.html,docs.html,site.webmanifest,sitemap.xml,img/wallpaper-perisoare-*.webp}
+untested: live site, real v2 release, join/checksum commands on Windows, login session menu wording on a booted system
