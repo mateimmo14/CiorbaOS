@@ -2,7 +2,7 @@
 
 Reviewed and committed on local branch `feature/polonic` (NOT pushed: the build scripts do not read the split lists
 until task 14, and a push cancels running CI): wallpapers, all of wave 1 (tasks 1-7), 9, 10, 11, 13.
-Running: 8 (packages), 12 (names), 13 follow-up (retry for both desktops, GDM leftovers, preset text).
+Running: 8 (packages), 12 (names). The installer follow-up is committed (`store-helper desktop-install <id>`).
 Next: 14 (needs 8, 12), then 15, 16, 17, then 18.
 
 ## For task 8 (package split)
