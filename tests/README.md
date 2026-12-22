@@ -112,6 +112,20 @@ bash tests/release-test.sh                 # build/ci/release.sh with a fake gh:
 QT_QPA_PLATFORM=offscreen /usr/lib/qt5/bin/qmltestrunner -input tests/tst_extras.qml   # installer extras page. Needs qml-module-qttest, qtdeclarative5-dev-tools
 ```
 
+### Manual CI workflows (never run on a push)
+
+- **`.github/workflows/install-test.yml`** (Actions → "Install Test (QEMU)" → Run workflow, amd64 only). It installs
+  CiorbaOS from a finished ISO onto an empty virtual disk through the real installer (`build/ci/install-test.py`), then
+  boots the installed disk and checks it with `build/ci/install-check.sh`: failed units (also ones that come and go),
+  login, automatic login, DNS and apt. Inputs: `run_id` (a `build-iso` run of this repository, whose artifacts
+  `ciorbaos-iso-bors` and `ciorbaos-iso-polonic` are tested) or `iso_url`, plus `scenario`: `all`, `bors`, `polonic`,
+  `bors-polonic`, `polonic-bors` or `polonic-autologin`. It uploads screenshots, serial logs and the journal, and it
+  publishes nothing. Locally: `python3 -I build/ci/install-test.py --iso ISO --scenario NAME --out DIR --dry-run` lists
+  the steps without a virtual machine (`tests/install-test-test.py` covers the parts that need no machine).
+- **`.github/workflows/upgrade-test.yml`** (Actions → "Upgrade test" → Run workflow). It upgrades a published release
+  (`from_tag`, default `v1.0.0`) to the `ciorba-debs` packages of a `build-iso` run (`run_id`) in a chroot, maintainer
+  scripts included (`build/ci/upgrade-test.sh`). It needs root, so it runs only on GitHub Actions.
+
 ### What CI runs
 
 `.github/workflows/checks.yml` is called by both ISO workflows, and a release waits for it (`needs: [checks, build, boot-test]`).

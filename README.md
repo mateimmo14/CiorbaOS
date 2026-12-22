@@ -17,20 +17,20 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 2.0.0 „Perișoare” is in development, not released.** The
+> **Status: 2.0.0 „Perișoare” is ready for release, but not released yet.** The
 > [Releases page](https://github.com/mateimmo14/CiorbaOS/releases) has the latest published ISOs, from before 2.0.
-> Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot; arm64: UEFI).
-> Polonic Desktop has never been built or booted yet.
+> Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot, both editions; arm64: UEFI, both editions).
+> The 2.0 ISOs have passed real installs in QEMU through the installer; see [What is and isn't tested](#what-is-and-isnt-tested).
 > Read [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
 
 ## What's new in 2.0 „Perișoare” (in development)
 
 CiorbaOS 2.0 comes in **two editions**. Each has its own ISO for amd64 and arm64:
 
-- **Bors Desktop**, the full edition (GNOME, as before). It needs **4 GB of memory or more**.
+- **Bors Desktop**, the full edition (GNOME, as before). It is meant for **4 GB of memory or more**.
   ISO: `ciorbaos-2.0.0-amd64.iso` and `ciorbaos-2.0.0-arm64.iso`.
 - **Polonic Desktop**, the light edition for old and weak PCs (new). It is built on XFCE, but the
-  name you see is always Polonic Desktop. No minimum memory is given yet: it has not been measured.
+  name you see is always Polonic Desktop. Its only memory rule is the installer's: 1.7 GB (see [Install](#install)).
   ISO: `ciorbaos-polonic-2.0.0-amd64.iso` and `ciorbaos-polonic-2.0.0-arm64.iso`.
 
 - The installer can add the other desktop. This needs internet, and the installation never fails because of it.
@@ -215,8 +215,8 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 partitions in Frigider and restart the installer. Calamares hides it on mounted disks and inactive RAID.
 Leave the installation media mounted. For a copy failure, check `/var/log/ciorba-rsync.log` in the live session.
 
-Minimum: 10 GB disk, 64-bit PC, BIOS or UEFI (amd64). Bors Desktop needs 4 GB of memory or more. For Polonic Desktop
-no memory minimum has been measured yet. Secure Boot uses Ubuntu's signed shim and GRUB.
+Minimum: 10 GB disk, 64-bit PC, BIOS or UEFI (amd64). The installer refuses to run with less than 1.7 GB of memory (a
+2 GB PC passes). Bors Desktop is meant for 4 GB of memory or more. Secure Boot uses Ubuntu's signed shim and GRUB.
 
 ## arm64 (ARM computers and VMs)
 
@@ -227,11 +227,11 @@ Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is me
 UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
 boot standard UEFI ISOs.
 
-**Untested:** nothing about arm64 has been verified until a CI run of that workflow exists. Its QEMU boot test is
-best effort (GitHub's arm runners may have no KVM, so it can be slow and is allowed to fail). The package lists are
-`build/packages.list`, `build/packages-arm64.list` and the edition's list (`build/packages-bors.list` or
-`build/packages-polonic.list`); the Bors set was checked to exist for arm64 on Noble. The Polonic set was only resolved against Noble's package
-indexes, not installed, and it has never been built.
+**Status:** both arm64 editions are built, and their UEFI boot tests pass in CI. The boot test runs under emulation
+(the arm runners have no KVM, so it is slow: up to 20 minutes per attempt, one retry) and it is required: a release
+waits for it. The package lists are `build/packages.list`, `build/packages-arm64.list` and the edition's list
+(`build/packages-bors.list` or `build/packages-polonic.list`). **Untested:** installing on arm64 (the real installer
+has only run on amd64), and real arm hardware.
 Some apps (for example proprietary builds on Flathub) may not have arm64 versions.
 
 ## Raspberry Pi 5
@@ -308,11 +308,15 @@ Ciorba Store and Bun venit running under a virtual display, the gauge logic with
 **Covered by CI on every push (amd64 and arm64):** the whole build, GRUB menu, casper live boot, GDM auto-login, the
 Bors session reaching a desktop (screenshots are saved as artifacts), BIOS + UEFI + Secure Boot on amd64 and UEFI on arm64.
 
-**Polonic Desktop (2.0) has never been built or booted.** Nothing about it is tested until CI has built it and its boot tests
-have passed. **Not tested until real hardware or a hand-run VM exists:** a complete Calamares install to disk (including the app
-presets and the proprietary-driver option), the installed system's first boot, installing apps from Ciorba Store
-(apt through pkexec, Flatpak through Flathub), printing, VMware/VirtualBox guest integration, the update
-notification inside a real GNOME Shell, the Plymouth logo position on VMware, and anything arm64 beyond the QEMU boot.
+**Covered by CI for both 2.0 editions:** the boot tests above, and the manual `install-test.yml` (a real install through the
+installer in QEMU, amd64, five scenarios, then the installed system is booted and checked) and `upgrade-test.yml` (a real APT
+upgrade of the 1.0.0 release to the 2.0 packages). They found an accounts-daemon ordering problem (fixed in the unit, not yet proven on a boot)
+and a black boot background (a workaround only; its cause is unknown).
+
+**Still not tested:** installing on arm64, real hardware, Wi-Fi, disks that already hold another system, manual
+partitioning, encryption, booting an upgraded 1.0.0 system, printing, VMware/VirtualBox guest integration, the update
+notification inside a real GNOME Shell, the Plymouth logo position on VMware, and installing apps from Ciorba Store
+(apt through pkexec, Flatpak through Flathub).
 
 ## Repo map
 

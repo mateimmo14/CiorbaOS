@@ -37,13 +37,13 @@ Instructions for any AI model (or human) working in this repo. Read this first.
 
 > **Workflow (updated 2026-12-19, owner rule):** always push to `main` (preserving `.github/pages/` and `.github/workflows/static.yml`), and when the owner asks to release, merge `main` into `deploy` (details: §4 item 10).
 
-**2026-12-22 — v2 „Perișoare” (IN PROGRESS on branch `feature/polonic`; Polonic has never been built or booted; nothing released).**
-- Owner decisions (details in §6): v2.0.0 „Perișoare” (the name was used for 0.2 too; the owner chose it knowing that). No 1.2 release. Two editions, each with its own ISO for amd64 and arm64: **Bors Desktop** (GNOME, `ciorbaos-2.0.0-<arch>.iso`, 4 GB of memory or more) and **Polonic Desktop** (XFCE-based, light, for old PCs, `ciorbaos-polonic-2.0.0-<arch>.iso`; the word XFCE never appears in the UI; no memory minimum until measured). No 32-bit. The installer can add the other desktop (needs internet, never fails the install). KDE is a later candidate. v2 also carries performance work for all ISOs (zram, earlyoom, a lighter Mod ușor, fewer boot services, a weak-PC suggestion in Bun venit). Each major version gets its own dark and light wallpaper (§3).
-- Owner's order (2026-12-22): real UI screenshots, then the website, then deploy. The owner asked for the v2 deploy on 2026-12-22; it waits for green builds and boot tests of both editions. Nothing is deployed.
-- Committed on `feature/polonic` (HEAD `c9c7f69`; `origin/feature/polonic` points there too): the package split (`packages-<desktop>.list`, the file-owner table in `build/updates/packages.py`), the Polonic session files, `ciorba_session.py`, Polonic support in Gusturi, Bun venit and the Store, names and translations, the installer's desktop page and job, the per-edition image build, and the workflows with `checks.yml` (both editions built, boot-tested and released). The v2 wallpapers are committed (`assets/wallpaper-perisoare-{dark,light}.webp`).
-- Not on `feature/polonic`: the UI screenshot tool (branch `ci/ui-shots`), the website (branch `site/v2`, own worktree, waiting for the real screenshots), and the docs (README, AGENTS, tests/README, docs/CUSTOMIZING), which were uncommitted when this was written.
-- Verified: local tests only (the `tests/` list in `tests/README.md`), nothing on a booted system. Untested until CI runs: the apt and dpkg steps in the chroot, the Polonic theme build, LightDM and its automatic login, the Polonic session and both boots, the installer's desktop option, installs from both editions, and an upgrade of a 1.1 install. The zram, earlyoom and boot-service changes are untested on a booted system. The 2.0.0 version is in `build/config.env`.
-- Next, in the owner's order: (1) real UI screenshots from CI for `feature/polonic` (`ci/ui-shots`); (2) the website on `main`, with those screenshots; (3) merge to `main`, keeping `.github/pages/` and `static.yml`; (4) `deploy` only when the owner asks and every CI build and boot test of both editions is green.
+**2026-12-22 (evening) — v2.0.0 „Perișoare”: ready for release, NOT released (branch `feature/polonic`, HEAD `ee9a862`).**
+- Two editions, each with its own ISO for amd64 and arm64: **Bors Desktop** (GNOME, `ciorbaos-2.0.0-<arch>.iso`) and **Polonic Desktop** (XFCE-based, light, `ciorbaos-polonic-2.0.0-<arch>.iso`; "XFCE" never in the UI). No 32-bit. The installer can add the other desktop (needs internet, never fails the install). Memory: the installer refuses below 1.7 GB (`requiredRam` in `welcome.conf`). Measured at the empty desktop in CI: Polonic 627 MB on a 2 GB PC, Bors 985 MB on a 4 GB PC. Bors is meant for 4 GB or more.
+- Proven on build 51090105559 (amd64) and 51090105270 (arm64), commit `aba5616`: all checks and live boot tests green (BIOS, UEFI, Secure Boot for both editions; Polonic also with 2 GB; both editions on arm64 under emulation). Real installs through the real installer in QEMU passed in five scenarios (bors, polonic, bors-polonic, polonic-bors, polonic-autologin): the installed disk boots, login and automatic login work, DNS and apt work. A real 1.0.0 → 2.0 APT upgrade in a chroot passed (run 51105435848).
+- Found by those tests and fixed in `ee9a862`, not yet proven on a boot: an ordering cycle through `mnt-hgfs.mount` that sometimes failed `accounts-daemon` at startup; empty installer slides; a black boot background (a workaround only, cause unknown).
+- Untested, stated plainly: installing on arm64; real hardware; Wi-Fi; disks that already hold another system; manual partitioning; encryption; booting an upgraded 1.0.0 system.
+- Website: the v2 pages are live from `origin/main` (`4e57eaf`) and merged into `feature/polonic`. Still missing there: the real screenshots. Its download buttons switch to 2.x by themselves once a release exists. The UI screenshot tool is on `ci/ui-shots`.
+- Owner's order (2026-12-22): UI screenshots, then the website, then deploy. Deploy to `deploy` only when the owner asks, and only with green builds and boot tests of both editions. Nothing is deployed.
 
 **2026-12-22 (feature branch `feature/v1.1-bucatarie`, merged to `main`, v1.1.0).**
 Owner picked four features. None has run in a live GNOME 46 session yet.
@@ -435,9 +435,13 @@ overlay/      files copied over / in the image (mirrors the rootfs), incl. all a
   usr/lib/ciorba/ciorba_session.py (Bors or Polonic session and edition, xfconf for Polonic), set-display-manager (login manager),
     calamares-modules/ciorbaapps/ (installer app and desktop job), usr/share/calamares/branding/ciorba/Desktops.js (the installer's desktop page)
 .github/workflows/build-iso.yml   build + QEMU boot tests (BIOS/UEFI/Secure Boot) per desktop + opt-in release
-.github/workflows/build-iso-arm64.yml   arm64 twin (native arm runner, UEFI only, best-effort QEMU boot test, shares build/ci/release.sh)
+.github/workflows/build-iso-arm64.yml   arm64 twin (native arm runner, UEFI only, required QEMU boot test under emulation, shares build/ci/release.sh)
 .github/workflows/checks.yml      local tests (APT smoke test, every tests/ file); a build and a release wait for it
+.github/workflows/install-test.yml   MANUAL only (workflow_dispatch): real install through the installer in QEMU (amd64, scenarios), then boots and checks the installed disk; publishes nothing
+.github/workflows/upgrade-test.yml   MANUAL only: real APT upgrade of a published release (default v1.0.0) to the packages of a build run, in a chroot; needs root, GitHub only
 build/ci/boot-test.py             QEMU smoke test used by the workflows (modes bios, uefi, uefi-secureboot, uefi-arm64)
+build/ci/install-test.py          drives the real installer over QEMU; build/ci/install-check.sh checks the installed system over the serial console
+build/ci/upgrade-test.sh          the chroot upgrade used by upgrade-test.yml
 tests/                            local checks; every test, what it needs and how to run it: tests/README.md
 ```
 
