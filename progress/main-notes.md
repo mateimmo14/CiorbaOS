@@ -8,10 +8,10 @@ editions must build and boot in CI; 3. take final screenshots from those ISOs an
 First v2 ISOs (branch `feature/v2` at c8f85fc, Bors only, before Polonic): both arches built, every boot test passed.
 The amd64 one is about 1843 MiB; the split limit is 1900 MiB.
 
-Reviewed and committed on local branch `feature/polonic` (NOT pushed until task 15 lands): wallpapers, tasks 1-14.
-Running: 15 (workflows), 16 (docs), ui-shots.
+Reviewed and committed on local branch `feature/polonic` (pushed): wallpapers, tasks 1-15.
+First CI run of both editions started 2026-12-22. Running: 16 (docs), ui-shots.
 Website (17) is reviewed, uncommitted in its worktree, waiting for the real screenshots.
-Next: push `feature/polonic` once 15 is committed, then 18 (review and CI).
+Next: 18 (review and CI).
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
