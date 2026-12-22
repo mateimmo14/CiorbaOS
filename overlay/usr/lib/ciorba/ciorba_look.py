@@ -25,8 +25,8 @@ ICON_THEME = "Ciorba"
 
 # (title, subtitle, colour-scheme, gtk-theme, preview file)
 LOOKS = [
-    ("Ciorbă caldă", "Întunecat", "prefer-dark", "Ciorba-dark", "ciorba-de-seara.jpg"),
-    ("Smântână", "Luminos", "prefer-light", "Ciorba", "smantana.jpg"),
+    ("Ciorbă caldă", "Întunecat", "prefer-dark", "Ciorba-dark", "default-dark.jpg"),
+    ("Smântână", "Luminos", "prefer-light", "Ciorba", "default-light.jpg"),
 ]
 AUTO_LOOK = ("Automat", "Zi și noapte")
 
@@ -208,6 +208,7 @@ def wallpapers():
     seen = set()
     wdir = wallpaper_dir()
     for title, name in (
+        ("Perișoare de Seară", "perisoare-de-seara.jpg"), ("Perișoare de Zi", "perisoare-de-zi.jpg"),
         ("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
         ("Pătrunjel de Seară", "patrunjel-de-seara.jpg"), ("Pătrunjel de Zi", "patrunjel-de-zi.jpg"),
         ("Lămâie de Seară", "lamaie-de-seara.jpg"), ("Lămâie de Zi", "lamaie-de-zi.jpg"),
@@ -389,6 +390,14 @@ def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
     return all(settings.set_string(key, Gio.File.new_for_path(path).get_uri()) for key, path in pictures.items())
 
 
+def same_file(a, b):
+    """True when two paths name the same file, following symlinks (default-*.jpg -> the release pair).
+    None on either side never matches."""
+    if not a or not b:
+        return False
+    return os.path.realpath(a) == os.path.realpath(b)
+
+
 def current_wallpaper_path(settings, dark):
     """The file the desktop currently shows (None when unknown / not a local file)."""
     if settings is None:
@@ -501,7 +510,7 @@ class LookPicker(Gtk.FlowBox):
             btn.connect("toggled", self._look_toggled, scheme, theme)
         if self._with_auto:
             half = Gtk.Box(homogeneous=True)
-            for preview in ("smantana.jpg", "ciorba-de-seara.jpg"):  # day on the left, night on the right
+            for preview in ("default-light.jpg", "default-dark.jpg"):  # day on the left, night on the right
                 half.append(_preview_picture(os.path.join(preview_dir, preview), 76, 60))
             over = Gtk.Overlay(child=half)
             for icon, align in (("weather-clear-symbolic", Gtk.Align.START), ("weather-clear-night-symbolic", Gtk.Align.END)):
@@ -769,11 +778,11 @@ class AccentPicker(Gtk.Box):
             return
         light_path, dark_path = pair
         if has_key(self.background, "picture-uri-dark"):
-            applied = (current_wallpaper_path(self.background, False) == light_path
-                       and current_wallpaper_path(self.background, True) == dark_path)
+            applied = (same_file(current_wallpaper_path(self.background, False), light_path)
+                       and same_file(current_wallpaper_path(self.background, True), dark_path))
         else:
             path = dark_path if desktop_is_dark() else light_path
-            applied = current_wallpaper_path(self.background, False) == path
+            applied = same_file(current_wallpaper_path(self.background, False), path)
         name = accent_by_id(self._saved_accent)[1]
         self.wallpaper_row.set_subtitle(f"{name} · fundalurile de zi și de seară")
         self.wallpaper_button.set_label("Aplicate" if applied else "Aplică fundalurile")
@@ -937,7 +946,7 @@ class WallpaperPicker(Gtk.FlowBox):
         self._guard = True
         try:
             for path, btn in self.buttons.items():
-                btn.set_active(path == shown)
+                btn.set_active(same_file(shown, path))
         finally:
             self._guard = False
 

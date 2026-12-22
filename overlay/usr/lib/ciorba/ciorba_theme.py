@@ -33,7 +33,7 @@ DEFAULT_ACCENT = "tomato"
 
 # accent_id -> (light/day filename, dark/night filename)
 ACCENT_WALLPAPERS = {
-    "tomato": ("smantana.jpg", "ciorba-de-seara.jpg"),
+    "tomato": ("default-light.jpg", "default-dark.jpg"),
     "parsley": ("patrunjel-de-zi.jpg", "patrunjel-de-seara.jpg"),
     "lemon": ("lamaie-de-zi.jpg", "lamaie-de-seara.jpg"),
     "beet": ("sfecla-de-zi.jpg", "sfecla-de-seara.jpg"),

@@ -11,7 +11,7 @@ an in-memory gsettings backend, so nothing ever touches the real dconf or ~/.con
 Optional environment:
   CIORBA_TEST_SCHEMAS=/dir/with/*.gschema.xml   real GNOME schemas (desktop, dash-to-dock, ...); without it the
                                                 test compiles small stand-ins with the same key names and types
-  CIORBA_TEST_PREVIEWS=/dir                     Welcome's previews/ (ciorba-de-seara.jpg, smantana.jpg) for screenshots
+  CIORBA_TEST_PREVIEWS=/dir                     Welcome's previews/ (default-dark.jpg, default-light.jpg) for screenshots
   CIORBA_TEST_SHOTS=/dir                        write screenshots of the pages (dark + light + narrow) there
 """
 import glob
@@ -199,6 +199,10 @@ def make_jpeg(path, rgb):
 
 make_jpeg(os.path.join(WALLS, "ciorba-de-seara.jpg"), 0x2B1810FF)
 make_jpeg(os.path.join(WALLS, "smantana.jpg"), 0xFFF4DEFF)
+# Like artwork/generate.py: default-*.jpg are symlinks to the newest release pair, here the classic one.
+for _link, _target in (("default-dark.jpg", "ciorba-de-seara.jpg"), ("default-light.jpg", "smantana.jpg")):
+    if not os.path.lexists(os.path.join(WALLS, _link)):
+        os.symlink(_target, os.path.join(WALLS, _link))
 for _name, _rgb in (
     ("patrunjel-de-seara.jpg", 0x1E3A1EFF),
     ("patrunjel-de-zi.jpg", 0xDCEFD4FF),
@@ -505,11 +509,32 @@ def wallpaper_cards_and_custom_picture():
 
 
 @test
+def default_symlinks_check_the_matching_card():
+    bg = look.background_settings()
+    look.apply_look(iface(), "prefer-dark", "Ciorba-dark")
+    # Fresh install: the desktop holds default-*.jpg, which is the classic pair here; the card with the real file checks.
+    look.set_wallpaper_pair(bg, os.path.join(WALLS, "default-light.jpg"), os.path.join(WALLS, "default-dark.jpg"))
+    app, win = gusturi_window("fundal")
+    pick = win.wallpaper_picker
+    assert pick.buttons[os.path.join(WALLS, "ciorba-de-seara.jpg")].get_active()
+    assert not pick.buttons[os.path.join(WALLS, "smantana.jpg")].get_active()
+    assert look.same_file(None, None) is False and look.same_file("", os.path.join(WALLS, "smantana.jpg")) is False
+    # Upgraded system: the setting names the classic file directly and still checks the classic card.
+    look.set_wallpaper_pair(bg, os.path.join(WALLS, "smantana.jpg"), os.path.join(WALLS, "ciorba-de-seara.jpg"))
+    pump()
+    assert pick.buttons[os.path.join(WALLS, "ciorba-de-seara.jpg")].get_active()
+    # A picture that is not in the list checks no card.
+    assert win.use_wallpaper(OWN_PICTURE) is True
+    assert not any(b.get_active() for b in pick.buttons.values())
+    win.close()
+
+
+@test
 def accent_picker_applies_the_current_matching_wallpaper_pair():
     s = iface()
     bg = look.background_settings()
-    default_light = os.path.join(WALLS, "smantana.jpg")
-    default_dark = os.path.join(WALLS, "ciorba-de-seara.jpg")
+    default_light = os.path.join(WALLS, "default-light.jpg")
+    default_dark = os.path.join(WALLS, "default-dark.jpg")
     look.set_wallpaper_pair(bg, default_light, default_dark)
     look.apply_look(s, "prefer-dark", "Ciorba-dark")
     look.write_accent("tomato")

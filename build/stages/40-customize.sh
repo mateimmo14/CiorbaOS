@@ -46,7 +46,8 @@ install -D -m 0644 "$ROOT/NOTICE.md" "$CHROOT/usr/share/doc/ciorbaos/NOTICE.md"
 
 # Fail early if something we depend on is missing.
 for f in usr/share/ciorba/ciorbafetch.png etc/skel/.face usr/share/backgrounds/ciorba/ciorba-de-seara.jpg \
-         usr/share/backgrounds/ciorba/smantana.jpg usr/share/icons/hicolor/scalable/apps/ciorba-logo.svg \
+         usr/share/backgrounds/ciorba/smantana.jpg usr/share/backgrounds/ciorba/default-dark.jpg \
+         usr/share/backgrounds/ciorba/default-light.jpg usr/share/icons/hicolor/scalable/apps/ciorba-logo.svg \
          usr/lib/ciorba/rebrand.sh usr/share/plymouth/themes/ciorba/logo.png; do
   [ -e "$CHROOT/$f" ] || { echo "MISSING in image: /$f" >&2; exit 1; }
 done

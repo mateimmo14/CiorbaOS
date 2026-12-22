@@ -23,6 +23,10 @@ xvfb-run -a /usr/bin/python3.12 -I tests/gusturi-test.py  # Gusturi + ciorba_loo
 #   optional: CIORBA_TEST_SCHEMAS=<dir with real GNOME *.gschema.xml> CIORBA_TEST_PREVIEWS=<previews dir> CIORBA_TEST_SHOTS=<dir for PNGs>
 for t in soup break theme; do node tests/$t-logic.test.mjs; done   # Bors extension: soup events, Pauza de ciorbă, day/night look
 node tests/look-logic.test.mjs                        # Bors extension: gtk-theme follows color-scheme, Yaru revert, dock colours
+python3 -I tests/wallpaper-test.py                    # release wallpapers: 16:9 crop, folk border, size, default pair (needs python3-pil, skips without it)
+python3 -I tests/lowend-test.py                       # Bun venit "Mod ușor" suggestion: disk/RAM detection on a fake /proc, /sys and /dev
+python3 -I tests/memory-test.py                       # zram generator, its sysctls and the earlyoom options (stdlib only, macOS and Linux)
+python3 -I tests/services-test.py                     # setup.sh service lines replayed in a model of systemd: CUPS on demand, avahi, earlyoom
 glib-compile-schemas --strict --dry-run overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas   # extension settings schema
 python3 -I -m py_compile overlay/usr/bin/ciorba-store overlay/usr/bin/ciorba-welcome \
         overlay/usr/bin/ciorba-gusturi overlay/usr/lib/ciorba/*.py artwork/*.py build/ci/boot-test.py

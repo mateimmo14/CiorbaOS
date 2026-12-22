@@ -6,7 +6,7 @@ export const MANUAL_MODAL_RETRY_MS = 100;
 export const MANUAL_MODAL_MAX_TRIES = 15;
 export const MANUAL_ACTIVE_GRACE_MS = 1000;
 export const IDLE_ACTIVE_GRACE_MS = 400;
-export const BACKDROP_PATH = '/usr/share/backgrounds/ciorba/ciorba-de-seara.jpg';
+export const BACKDROP_PATH = '/usr/share/backgrounds/ciorba/default-dark.jpg';
 
 export function videoPath(choice) {
     const name = choice === 'carpati' ? 'carpati' : 'maramures';

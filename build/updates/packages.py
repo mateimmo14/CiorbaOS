@@ -68,7 +68,7 @@ ART = {
 }
 DEPS = {
     "screensavers": "mpv",
-    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store, tesseract-ocr, tesseract-ocr-ron",
+    "desktop": "gnome-shell, gnome-control-center, libglib2.0-bin, gir1.2-soup-3.0, ciorba-store, tesseract-ocr, tesseract-ocr-ron, ciorba-default-wallpapers",
     "store": "python3, python3-gi, gir1.2-adw-1, pkexec",
     "gusturi": "python3, python3-gi, gir1.2-adw-1",
     "tools": "ciorba-gusturi, python3, xdg-utils, gnome-shell-extension-gsconnect, mpv",
@@ -77,6 +77,11 @@ DEPS = {
 }
 RECOMMENDS = {
     "desktop": "ciorba-screensavers",
+}
+# Virtual packages: ciorba-desktop needs the default wallpapers that ciorba-themes ships. An old themes package
+# does not provide the name, so apt must upgrade it together with the desktop.
+PROVIDES = {
+    "themes": "ciorba-default-wallpapers",
 }
 POST = {
     "desktop": """glib-compile-schemas --strict /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas
@@ -177,6 +182,7 @@ def build(name, root, args):
     revision = git("rev-list", "--count", "HEAD", "--", *inputs)
     version = (args.version + "+" if name == "release" else "1.") + revision
     recommends = f"Recommends: {RECOMMENDS[name]}\n" if name in RECOMMENDS else ""
+    provides = f"Provides: {PROVIDES[name]}\n" if name in PROVIDES else ""
     put(root, "DEBIAN/control", f"""Package: ciorba-{name}
 Version: {version}
 Architecture: all
@@ -184,7 +190,7 @@ Maintainer: CiorbaOS <maintainers@ciorba.me>
 Section: misc
 Priority: optional
 Depends: {DEPS[name]}
-{recommends}Description: CiorbaOS {name} component
+{recommends}{provides}Description: CiorbaOS {name} component
 """)
     if name in POST:
         put(root, "DEBIAN/postinst", "#!/bin/sh\nset -e\n" + POST[name], 0o755)
