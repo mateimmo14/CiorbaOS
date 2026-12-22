@@ -1,9 +1,16 @@
 # Notes from the main session (review results for later tasks)
 
-Reviewed and committed on local branch `feature/polonic` (NOT pushed: the build scripts do not read the split lists
-until task 14, and a push cancels running CI): wallpapers, all of wave 1 (tasks 1-7), 9, 10, 11, 13.
-Running: 8 (packages), 12 (names). The installer follow-up is committed (`store-helper desktop-install <id>`).
-Next: 14 (needs 8, 12), then 15, 16, 17, then 18.
+**Owner instruction (2026-12-22): get real UI screenshots, then finish the website, then deploy v2.** Order to follow:
+1. screenshots tool (branch `ci/ui-shots`, commits with [skip ci]); 2. tasks 14 and 15, push `feature/polonic`, both
+editions must build and boot in CI; 3. take final screenshots from those ISOs and put them on the site; 4. website to
+`main`; 5. merge to `main` (keep `.github/pages/`, `static.yml`), then `deploy`. Do not deploy anything that fails CI.
+
+First v2 ISOs (branch `feature/v2` at c8f85fc, Bors only, before Polonic): both arches built, every boot test passed.
+The amd64 one is about 1843 MiB; the split limit is 1900 MiB.
+
+Reviewed and committed on local branch `feature/polonic` (NOT pushed until task 14 lands): wallpapers, tasks 1-13.
+Running: 14 (image build), 15 (workflows), 17 (website, worktree on main), ui-shots.
+Next: 16 (docs), 18 (review and CI).
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
