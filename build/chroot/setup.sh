@@ -23,8 +23,10 @@ apt-get -y dist-upgrade
 say "apt: installing packages"
 # Pins are already in /etc/apt/preferences.d (from the overlay): snapd and the
 # Firefox *snap stub* are blocked so nothing drags them back in.
-# common list + the per-architecture one (microcode, GRUB/shim flavour)
-mapfile -t PKGS < <(grep -vhE '^\s*(#|$)' /build/packages.list "/build/packages-$ARCH.list")
+# common list + the per-architecture one (microcode, GRUB/shim flavour) + this edition's desktop
+LISTS=(/build/packages.list "/build/packages-$ARCH.list" "/build/packages-$DESKTOP.list")
+if [ -f "/build/packages-$DESKTOP-$ARCH.list" ]; then LISTS+=("/build/packages-$DESKTOP-$ARCH.list"); fi
+mapfile -t PKGS < <(grep -vhE '^\s*(#|$)' "${LISTS[@]}")
 apt-get install -y --no-install-recommends "${PKGS[@]}"
 
 say "patching Calamares bootloader for missing /dev/disk/by-id"
@@ -98,27 +100,14 @@ done
 say "dconf system defaults"
 dconf update
 
+# What only this edition needs (login manager, session defaults); before the schemas are compiled.
+# shellcheck source=/dev/null
+source "/build/desktop-$DESKTOP.sh"
+
 say "icon theme + schemas + caches"
 gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
 gtk-update-icon-cache -f -t /usr/share/icons/Ciorba || true
-# Our gsettings overrides: duplicate each section for the ':ubuntu' desktop so they
-# win over Ubuntu's own ':ubuntu' sections no matter which session is running.
-OV=/usr/share/glib-2.0/schemas/90_ciorba.gschema.override
-# (sections that already carry a ':desktop' suffix, like the greeter ones, are left alone)
-{ cat "$OV"; echo
-  awk '/^\[/ { keep = ($0 !~ /:/) } keep { if ($0 ~ /^\[.*\]$/) { sub(/\]$/, ":ubuntu]") } print }' "$OV"
-} > "$OV.tmp" && mv "$OV.tmp" "$OV"
 glib-compile-schemas /usr/share/glib-2.0/schemas
-
-say "sessions: Bors Desktop becomes the default"
-# GDM ignores sessions marked Hidden/NoDisplay. Hiding Ubuntu's and stock GNOME's
-# session entries leaves Bors as the only (and therefore default) session.
-# (/usr/lib/ciorba/rebrand.sh repeats this after every dpkg run.)
-
-say "enabling Bors shell extension for new users + the greeter"
-# (also listed in the gsettings override; this makes sure the files are readable)
-chmod -R a+rX /usr/share/gnome-shell/extensions/bors-shell@ciorba.os
-glib-compile-schemas /usr/share/gnome-shell/extensions/bors-shell@ciorba.os/schemas 2>/dev/null || true
 
 # ---------------------------------------------------------------- plymouth --
 say "plymouth splash"
@@ -139,7 +128,7 @@ EOF
 
 # ---------------------------------------------------------------- services --
 say "systemd units"
-systemctl enable systemd-resolved.service NetworkManager.service gdm3.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
+systemctl enable systemd-resolved.service NetworkManager.service bluetooth.service power-profiles-daemon.service 2>/dev/null || true
 systemctl set-default graphical.target
 # Automatic security updates (unattended-upgrades via apt-daily*.timer) belong to the INSTALLED system.
 # The timers used to be masked here for the live ISO, which would have carried over to every install;
@@ -218,6 +207,8 @@ find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true
 : > /etc/machine-id
 rm -f /var/lib/dbus/machine-id
 ln -sf /etc/machine-id /var/lib/dbus/machine-id
+# our own scripts just ran as root: no Python caches next to them (no package would ever remove those)
+find /usr/lib/ciorba /usr/share/ciorba /usr/share/nautilus-python -depth -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
 # no stale update count from the build machine
 rm -f /var/lib/ciorba/updates-count

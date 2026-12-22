@@ -37,7 +37,7 @@ ISO_ONLY = """
     usr/lib/systemd/system/apt-daily*.d/* usr/lib/systemd/system/unattended-upgrades.service.d/*
     usr/lib/systemd/system/ciorba-boot-status.service usr/lib/systemd/system/*/20-ciorba-boot-status.conf
     usr/lib/systemd/system/ciorba-update-check.* usr/lib/systemd/system/mnt-hgfs.mount
-    usr/share/calamares/* usr/share/nautilus-python/extensions/ciorba-oala.py
+    usr/share/calamares/*
     usr/share/pixmaps/faces/ciorba-bowl.png usr/share/plymouth/themes/ciorba/*""".split()
 
 # The table of the last v1 (1.1.0 plus the performance work). Never edit it: installed systems have these owners.
@@ -97,6 +97,7 @@ MOVED = {  # path: (v1 owner, v2 owner)
 }
 ADDED = {  # files a Bors system gets from a package for the first time in v2
     "usr/lib/systemd/user/gnome-session@bors.target.d/bors.session.conf": "desktop",
+    "usr/share/nautilus-python/extensions/ciorba-oala.py": "desktop",
     "usr/lib/ciorba/ciorba_session.py": "gusturi",
     "usr/lib/ciorba/set-display-manager": "release",
 }
@@ -230,7 +231,7 @@ assert "gnome-shell-extension-gsconnect" in pk.DEPS["desktop"]  # autoremove mus
 assert "python3-gi" in pk.DEPS["themes"]
 
 # The image installs our .debs with plain dpkg, so the lists must bring every dependency.
-pulled_in = {"libglib2.0-bin", "xinput"}  # by desktop packages and by xorg
+pulled_in = {"libglib2.0-bin"}  # by desktop packages
 for desktop in pk.EDITIONS:
     listed = {line for part in ("", "-" + desktop) for line in
               (ROOT / f"build/packages{part}.list").read_text().split("\n") if line and line[0] != "#"}

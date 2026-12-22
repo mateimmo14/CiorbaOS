@@ -22,6 +22,7 @@ FILES = {
         usr/lib/systemd/user/gnome-session@bors.target.d/bors.session.conf
         usr/bin/ciorba-settings usr/lib/ciorba/settings
         usr/share/applications/os.ciorba.Connect.desktop
+        usr/share/nautilus-python/extensions/ciorba-oala.py
         usr/share/glib-2.0/schemas/90_ciorba.gschema.override""",
     "desktop-polonic": """
         usr/share/xsessions/polonic.desktop etc/xdg/xdg-polonic etc/X11/Xsession.d/56ciorba-polonic
