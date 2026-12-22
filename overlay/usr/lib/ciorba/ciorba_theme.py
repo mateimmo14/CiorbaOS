@@ -55,6 +55,23 @@ KITTY_LIGHT = "ciorba-light.conf"
 KITTY_BG = {True: "#1B100C", False: "#FFF4DE"}
 
 
+def wallpaper_dir():
+    return os.environ.get("CIORBA_WALLPAPER_DIR") or "/usr/share/backgrounds/ciorba"
+
+
+def accent_wallpaper_pair(accent_id):
+    """(light_path, dark_path) for an accent when both wallpapers exist on disk, else None."""
+    pair = ACCENT_WALLPAPERS.get(accent_id)
+    if pair is None:
+        return None
+    wdir = wallpaper_dir()
+    light_path = os.path.join(wdir, pair[0])
+    dark_path = os.path.join(wdir, pair[1])
+    if os.path.isfile(light_path) and os.path.isfile(dark_path):
+        return (light_path, dark_path)
+    return None
+
+
 # --- colours --------------------------------------------------------------------------------------------------
 def accent_by_id(accent_id):
     for a in ACCENTS:

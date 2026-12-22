@@ -22,6 +22,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import ciorba_session  # noqa: E402
+from ciorba_session import same_file  # noqa: E402,F401
 
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 ICON_THEME = "Ciorba"
@@ -45,9 +46,9 @@ AUTO_LOOK = ("Automat", "Zi și noapte")
 # the insertion order). So one managed block in those two files recolours all of them the next time they start.
 from ciorba_theme import (  # noqa: E402,F401
     ACCENT_END, ACCENT_START, ACCENT_WALLPAPERS, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id,
-    accent_css, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
+    accent_css, accent_wallpaper_pair, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
     gtk4_user_dir, kitty_look_conf, kitty_preview_colours, normalize_custom_hex,
-    read_accent, read_accent_id, resolve_accent, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
+    read_accent, read_accent_id, resolve_accent, sync_followers, wallpaper_dir, write_accent, write_gtk3_accent, write_kitty_look)
 from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
 
@@ -212,10 +213,6 @@ def _readable_stem_title(stem):
     return cleaned[0].upper() + cleaned[1:]
 
 
-def wallpaper_dir():
-    return os.environ.get("CIORBA_WALLPAPER_DIR") or "/usr/share/backgrounds/ciorba"
-
-
 def wallpapers():
     """[(title, absolute path, preview file name)] of the shipped and custom user wallpapers."""
     out = []
@@ -367,19 +364,6 @@ def list_user_screensavers(screensavers_dir=None):
     return out
 
 
-def accent_wallpaper_pair(accent_id):
-    """(light_path, dark_path) for an accent when both wallpapers exist on disk, else None."""
-    pair = ACCENT_WALLPAPERS.get(accent_id)
-    if pair is None:
-        return None
-    wdir = wallpaper_dir()
-    light_path = os.path.join(wdir, pair[0])
-    dark_path = os.path.join(wdir, pair[1])
-    if os.path.isfile(light_path) and os.path.isfile(dark_path):
-        return (light_path, dark_path)
-    return None
-
-
 def background_settings():
     return schema_settings("org.gnome.desktop.background")
 
@@ -390,14 +374,10 @@ def _picture_path(settings, key):
 
 
 def _show_wallpaper_of_look(dark):
-    """Polonic shows a single wallpaper and gsettings remembers the light/dark pair: show the one for `dark`.
-    A picture chosen elsewhere (the desktop's own settings) is in neither pair and stays."""
     settings = background_settings()
-    pair = [_picture_path(settings, "picture-uri"), _picture_path(settings, "picture-uri-dark")]
-    shown = ciorba_session.current_wallpaper()
-    known = pair + list(accent_wallpaper_pair(DEFAULT_ACCENT) or ())  # a new profile shows the default one
-    if shown is None or any(same_file(shown, path) for path in known):
-        ciorba_session.apply_wallpaper(pair[1 if dark else 0])
+    ciorba_session.apply_wallpaper_of_look(dark, _picture_path(settings, "picture-uri"),
+                                           _picture_path(settings, "picture-uri-dark"),
+                                           accent_wallpaper_pair(DEFAULT_ACCENT) or ())
 
 
 def set_wallpaper(settings, path):
@@ -422,14 +402,6 @@ def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
         if not ciorba_session.apply_wallpaper(dark_path if is_dark else light_path):
             return False
     return all(settings.set_string(key, Gio.File.new_for_path(path).get_uri()) for key, path in pictures.items())
-
-
-def same_file(a, b):
-    """True when two paths name the same file, following symlinks (default-*.jpg -> the release pair).
-    None on either side never matches."""
-    if not a or not b:
-        return False
-    return os.path.realpath(a) == os.path.realpath(b)
 
 
 def current_wallpaper_path(settings, dark):

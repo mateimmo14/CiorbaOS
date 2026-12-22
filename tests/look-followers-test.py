@@ -350,6 +350,40 @@ def polonic_terminal_follows_the_look():
             assert helper.sync_terminal(False) is False, "no xfconf-query: no crash"
 
 
+@test
+def polonic_start_follows_the_saved_look():
+    helper = load_look_sync()
+    cs = helper.ciorba_session
+    pair = ["/zi.jpg", "/seara.jpg"]
+
+    def start(session, dark, xfconf_theme):
+        with mock.patch.dict(os.environ, {"DESKTOP_SESSION": session}), \
+                mock.patch.object(cs, "current_theme", return_value=xfconf_theme) as read_theme, \
+                mock.patch.object(helper, "wallpaper_pair", return_value=pair), \
+                mock.patch.object(cs, "apply_theme") as set_theme, \
+                mock.patch.object(cs, "apply_wallpaper_of_look") as set_wallpaper:
+            done = helper.align_desktop(dark)
+        if session != "polonic":
+            assert not read_theme.called, "Bors: xfconf is not even read"
+        assert done is set_theme.called is set_wallpaper.called
+        return done and (set_theme.call_args.args, set_wallpaper.call_args.args[:3])
+
+    assert start("polonic", False, "Ciorba-dark") == (("Ciorba", "Ciorba", False), (False, *pair))
+    assert start("polonic", True, "Ciorba") == (("Ciorba-dark", "Ciorba", True), (True, *pair))
+    for session, dark, theme in (("polonic", True, "Ciorba-dark"), ("polonic", False, "Ciorba"),
+                                 ("polonic", False, "Greybird"), ("polonic", False, None),
+                                 ("bors", False, "Ciorba-dark"), ("ubuntu", False, "Ciorba-dark")):
+        assert start(session, dark, theme) is False, (session, dark, theme)
+    # at start only: once in main(), never from sync()
+    with mock.patch.object(helper, "interface", return_value=types.SimpleNamespace(get_string=lambda _k: "prefer-dark")), \
+            mock.patch.object(helper, "align_desktop") as align, \
+            mock.patch.object(helper.theme, "sync_followers", return_value=[]), \
+            mock.patch.dict(os.environ, {"DESKTOP_SESSION": "bors"}):
+        assert helper.main(["--once"]) == 0
+        helper.sync(helper.interface())
+    align.assert_called_once_with(True)
+
+
 def main():
     failed = 0
     for fn in TESTS:

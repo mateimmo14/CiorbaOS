@@ -970,6 +970,11 @@ def polonic_gusturi_shows_only_what_works_there():
             pump(50)
         assert os.path.exists(SETTINGS_MARK), "the settings manager was not launched"
         win.close()
+        # look-sync at login, with a real Gio: a fresh process has no saved scheme (= light), xfconf has the dark theme
+        look.ciorba_session.apply_theme("Ciorba-dark", "Ciorba", True)
+        r = subprocess.run([sys.executable, "-I", os.path.join(LIB, "look-sync"), "--once"], capture_output=True, text=True,
+                           timeout=30)
+        assert r.returncode == 0 and xfconf()["xfwm4"]["/general/theme"] == "Ciorba", r.stderr
     assert before == (dock.get_string("dock-position"), b.get_double("animation-speed"), b.get_string("accent-color"))
     os.unlink(XFCONF_STATE)
     look.write_accent("tomato")

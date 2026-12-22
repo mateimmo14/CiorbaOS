@@ -132,7 +132,7 @@ picture = str(image)
 # nothing installed
 assert cs.apply_theme("Ciorba", "Ciorba", False) is False
 assert cs.apply_wallpaper(picture) is False
-assert cs.current_wallpaper() is None
+assert cs.current_wallpaper() is None and cs.current_theme() is None
 
 fake("xfconf-query", FAKE_XFCONF)
 
@@ -141,6 +141,7 @@ reset({"xsettings": {"/Net/ThemeName": "Greybird"}})
 assert cs.apply_theme("Ciorba-dark", "Ciorba", True) is True
 assert channel("xsettings") == {"/Net/ThemeName": "Ciorba-dark", "/Net/IconThemeName": "Ciorba"}
 assert channel("xfwm4") == {"/general/theme": "Ciorba-dark"}
+assert cs.current_theme() == "Ciorba-dark"
 assert calls()[0] == ["-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Ciorba-dark"]
 assert cs.apply_theme("", "Ciorba", True) is False and cs.apply_theme("Ciorba", None, False) is False
 reset(readonly="/general/theme")
@@ -190,6 +191,19 @@ monitors("eDP-1", "HDMI-1")
 reset({"xfce4-desktop": {prefix + "monitorHDMI-1/workspace0/last-image": "/b.jpg",
                          prefix + "monitorDP-9/workspace0/last-image": "/c.jpg"}})
 assert cs.current_wallpaper() == "/b.jpg"
+
+# the wallpaper of a look: from the saved pair, unless the desktop shows a picture of the user's own
+light, dark, default, link = (base / name for name in ("zi.jpg", "seara.jpg", "implicit.jpg", "legatura.jpg"))
+for path in (light, dark, default):
+    path.write_bytes(b"x")
+link.symlink_to(dark)
+for shown, want_dark, expected in ((dark, False, light), (light, True, dark), (link, False, light),
+                                   (default, True, dark), (image, True, image)):
+    reset({"xfce4-desktop": {prefix + "monitor0/image-path": str(shown)}})
+    assert cs.apply_wallpaper_of_look(want_dark, str(light), str(dark), [str(default)]) is (expected != image)
+    assert set(channel("xfce4-desktop").values()) == {str(expected)}, shown
+assert cs.apply_wallpaper_of_look(True, None, None) is False
+assert cs.same_file(link, dark) and not cs.same_file(None, None)
 
 # only absolute paths of existing files; nothing is run otherwise
 reset()

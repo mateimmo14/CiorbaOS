@@ -10,7 +10,8 @@ first login after an upgrade (files written by older versions are brought up to 
 It watches org.gnome.desktop.interface color-scheme and the accent block in ~/.config/gtk-4.0/gtk.css, and on a
 change rewrites ~/.config/gtk-3.0/gtk.css (managed block) and ~/.config/kitty/ciorba-current.conf, then asks
 open kitty windows to reload (only when their file really changed). On Polonic Desktop, where Oala is
-xfce4-terminal, it also sets that terminal's colours in xfconf. Started from /etc/xdg/autostart.
+xfce4-terminal, it also sets that terminal's colours in xfconf, and at start it brings the theme and wallpaper in
+line with the saved look (which may have been changed in Bors Desktop). Started from /etc/xdg/autostart.
 
   look-sync            run (stays in the session)
   look-sync --once     sync once and exit
@@ -29,6 +30,9 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 SCHEMA = "org.gnome.desktop.interface"
+BACKGROUND = "org.gnome.desktop.background"
+THEMES = {True: "Ciorba-dark", False: "Ciorba"}
+ICON_THEME = "Ciorba"
 TERMINAL = "xfce4-terminal"  # xfconf channel (xfce4-terminal 1.1 reads terminalrc only once, to fill the channel)
 # color0..color15 of /etc/xdg/kitty/kitty.conf (dark) and ciorba-light.conf, so Oala looks the same on both desktops
 TERMINAL_PALETTE = {
@@ -112,11 +116,35 @@ def sync(settings):
     return changed
 
 
+def wallpaper_pair():
+    """[light, dark] picture paths saved in gsettings; None for one that is missing or not a local file."""
+    src = Gio.SettingsSchemaSource.get_default()
+    schema = src.lookup(BACKGROUND, True) if src is not None else None
+    if schema is None:
+        return [None, None]
+    settings = Gio.Settings.new(BACKGROUND)
+    uris = [settings.get_string(key) if schema.has_key(key) else "" for key in ("picture-uri", "picture-uri-dark")]
+    return [Gio.File.new_for_uri(uri).get_path() if uri else None for uri in uris]
+
+
+def align_desktop(dark):
+    """Polonic, at start: when xfconf has our theme of the other look, follow the saved one. True when it did.
+    Any other theme is the user's own choice and stays."""
+    if ciorba_session.session() != "polonic" or ciorba_session.current_theme() != THEMES[not dark]:
+        return False
+    ciorba_session.apply_theme(THEMES[dark], ICON_THEME, dark)
+    ciorba_session.apply_wallpaper_of_look(dark, *wallpaper_pair(),
+                                           theme.accent_wallpaper_pair(theme.DEFAULT_ACCENT) or ())
+    print("look-sync: brought the desktop in line with the saved look", file=sys.stderr)
+    return True
+
+
 def main(argv):
     settings = interface()
     if settings is None:
         print("look-sync: no org.gnome.desktop.interface color-scheme key, nothing to do", file=sys.stderr)
         return 0
+    align_desktop(is_dark(settings))
     sync(settings)
     if "--once" in argv:
         return 0

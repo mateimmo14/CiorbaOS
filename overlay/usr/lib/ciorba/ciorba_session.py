@@ -80,6 +80,11 @@ def apply_theme(gtk, icons, dark):
             and _set("xfwm4", "/general/theme", gtk))
 
 
+def current_theme():
+    """The GTK theme name xfconf has, or None when unknown."""
+    return (_run("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName") or "").strip() or None
+
+
 def _monitors():
     """[(index, name as xfdesktop spells it)] of the active monitors; [] when xrandr cannot say."""
     out = []
@@ -132,3 +137,21 @@ def current_wallpaper():
             value = value.removesuffix("\n") if value else ""
             return value if os.path.isabs(value) else None
     return None
+
+
+def same_file(a, b):
+    """True when two paths name the same file, following symlinks (default-*.jpg -> the release pair).
+    None on either side never matches."""
+    if not a or not b:
+        return False
+    return os.path.realpath(a) == os.path.realpath(b)
+
+
+def apply_wallpaper_of_look(dark, light_path, dark_path, defaults=()):
+    """Polonic shows a single wallpaper and gsettings remembers a light/dark pair: show the one for `dark`.
+    A picture that is neither in the pair nor in `defaults` (what a new profile shows) was chosen in the
+    desktop's own settings, and stays."""
+    shown = current_wallpaper()
+    if shown is not None and not any(same_file(shown, path) for path in (light_path, dark_path, *defaults)):
+        return False
+    return apply_wallpaper(dark_path if dark else light_path)
