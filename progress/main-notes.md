@@ -13,14 +13,14 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-RELEASE BLOCKERS found by looking at the pictures:
-1. Installer says "no internet" although online: the check URL (archive.ubuntu.com) answers 403. Agent fix-installer.
-2. Polonic shows stock XFCE instead of our look. Agent fix-polonic-look (also makes the boot test catch this).
-Done after that run, committed locally, not pushed: docs (16), fixed checks, website merged from main, visual fixes.
-The website (17) is LIVE since 4e57eaf; it still needs the real screenshots.
-Screenshots: tool on branch `ci/ui-shots`; Bors pictures exist, Polonic ones wait for blocker 2.
-Next: commit both fixes, push `feature/polonic`, look at the pictures again, run the install test for both editions,
-then main, then deploy.
+**Now (2026-12-22, 17:03 local): release candidate build running** from `feature/polonic` aba5616: amd64 51090105559,
+arm64 51090105270. It has all fixes so far: installer internet check, Romanian installer, slideshow, no screensaver
+during an install, Polonic look, ro keyboard, new icons. The first real installs (5 scenarios) all finished on the older ISOs;
+the installed systems were not checked yet.
+To do with these ISOs, in order: (1) all checks and boot tests green, arm64 Bors included; (2) the five install scenarios on
+run 51090105559 without patch_live (agent fix-installer, branch `ci/install-test`); (3) final screenshots (agent ui-shots);
+(4) pictures on the website, which is already live, on `main`; check its claims (automatic login, choosing the desktop at login)
+against the install results; (5) merge to `main`, then `deploy` with a release-style commit message. The owner asked for the deploy.
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
