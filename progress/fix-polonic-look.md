@@ -13,3 +13,6 @@ Untested: arm64/no-KVM wait, a really installed system, the setup.sh keyboard st
 Follow-ups DONE (run 51088167900): keyboard "ro" moved to build/chroot/setup.sh for both editions (no gsettings default:
 gsd-keyboard copies /etc/default/keyboard at the first login when the user has none; Bors live shows [('xkb','ro')]);
 every CiorbaOS GTK app sets its window icon; AGENTS.md path; dark Bun venit also confirmed on Bors + Polonic via GDM.
+
+IN PROGRESS: light look keeps the dark wallpaper on Polonic. Code reads right, cause not found yet; probing the ISO of run
+51090105559 on throwaway branch ci/polonic-light (prints xfconf before/after each switch). Delete that branch afterwards.
