@@ -342,7 +342,7 @@ Programul de instalare se va închide, iar toate modificările vor fi pierdute.<
     <message>
         <source>Keyboard model has been set to %1&lt;br/&gt;.</source>
         <comment>@label, %1 is keyboard model, as in Apple Magic Keyboard</comment>
-        <translation>Modelul tastaturii va fi %1&lt;br/&gt;.</translation>
+        <translation>Modelul tastaturii va fi %1.&lt;br/&gt;</translation>
     </message>
     <message>
         <source>Keyboard layout has been set to %1/%2.</source>
