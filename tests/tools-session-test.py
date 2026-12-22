@@ -155,7 +155,7 @@ def test_missing_file():
     window("polonic", missing="desktop:bors\nvlc\n")
     shown = texts()
     assert "Bors Desktop nu s-a instalat. Calculatorul funcționează normal fără el." in shown
-    assert "Am înțeles" in shown and "Încearcă din nou" not in shown, "no one-click retry for Bors"
+    assert "Încearcă din nou" in shown, "Bors can be retried too"
     assert [t for t in shown if apps in t and "(vlc)" in t]
     window("bors", missing="desktop:polonic\ndesktop:kde\n", installed=("polonic",))  # installed since, unknown id
     assert not [t for t in texts() if "nu s-a instalat" in t or apps in t]
@@ -164,16 +164,41 @@ def test_missing_file():
 
 
 def test_retry_runs_the_store_helper():
-    done = MagicMock(returncode=0)
-    with patch("subprocess.run", return_value=done) as run:
-        assert welcome.install_desktop("ciorba-desktop-polonic")
-    assert [c.args[0] for c in run.call_args_list] == [
-        ["pkexec", welcome.STORE_HELPER, "apt-update"],
-        ["pkexec", welcome.STORE_HELPER, "apt-install", "ciorba-desktop-polonic"]]
-    with patch("subprocess.run", return_value=MagicMock(returncode=126)) as run:
-        assert not welcome.install_desktop("ciorba-desktop-polonic") and run.call_count == 1
-    with patch("subprocess.run", side_effect=OSError):
-        assert not welcome.install_desktop("ciorba-desktop-polonic")
+    with tempfile.TemporaryDirectory() as tmp:
+        manager = os.path.join(tmp, "default-display-manager")
+
+        def answer(code, after="/usr/sbin/lightdm"):
+            def run(*_args, **_kwargs):
+                with open(manager, "w", encoding="utf-8") as f:
+                    f.write(after + "\n")
+                return MagicMock(returncode=code)
+            return run
+
+        with patch.object(welcome, "LOGIN_MANAGER_FILE", manager):
+            for code, after, want in ((0, "/usr/sbin/lightdm", "ok"), (0, "/usr/sbin/gdm3", "restart"),
+                                      (4, "/usr/sbin/lightdm", "login"), (1, "/usr/sbin/lightdm", "failed"),
+                                      (126, "/usr/sbin/lightdm", "failed")):
+                answer(0)()  # before
+                with patch("subprocess.run", side_effect=answer(code, after)) as run:
+                    assert welcome.install_desktop("bors") == want, (code, after)
+                assert [c.args[0] for c in run.call_args_list] == [
+                    ["pkexec", welcome.STORE_HELPER, "desktop-install", "bors"]]
+            with patch("subprocess.run", side_effect=OSError):
+                assert welcome.install_desktop("polonic") == "failed"
+
+
+def test_retry_tells_what_happens_next():
+    win, _bors, _entries = window("polonic")
+    for result, words, button in (("restart", "Repornește calculatorul", ""), ("login", "nu s-au putut actualiza", ""),
+                                  ("failed", "Bors Desktop nu s-a instalat", "Încearcă din nou")):
+        with patch.object(welcome, "SESSION_FILES", {"bors": "/no/such/file"}):
+            banner = win._desktop_banner("bors")
+        with patch.object(welcome, "install_desktop", return_value=result) as install, \
+                patch.object(welcome.GLib, "idle_add", side_effect=lambda call, *args: call(*args)), \
+                patch.object(welcome.threading, "Thread", side_effect=lambda target, daemon: MagicMock(start=target)):
+            win._retry_desktop(banner, "bors", "Bors Desktop")
+        install.assert_called_once_with("bors")
+        assert words in banner.kw["title"] and banner.kw["button_label"] == button, banner.kw
 
 
 def test_info_and_fetch():

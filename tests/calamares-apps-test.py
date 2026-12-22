@@ -43,7 +43,7 @@ assert text.count('\nvar current = "bors"\n') == 1, "the image build rewrites ex
 desktops = json.loads(text.split("var desktops = ", 1)[1])
 assert {d["id"] for d in desktops} == set(cfg["desktops"]) == {"bors", "polonic"} == set(cfg["editions"])
 for d in desktops:
-    assert d["name"] == cfg["desktops"][d["id"]]["name"] and " MB" in d["description"], d
+    assert d["name"] == cfg["desktops"][d["id"]] and " MB" in d["description"], d
 assert "XFCE" not in text and "4 GB" in next(d for d in desktops if d["id"] == "bors")["warning"]
 with open(os.path.join(REPO, "overlay/usr/share/calamares/branding/ciorba/Extras.js"), encoding="utf-8") as file:
     apps["items"] = json.loads(file.read().split("var apps = ", 1)[1])
@@ -187,25 +187,15 @@ from pathlib import Path  # noqa: E402
 
 target = Path(root)
 SETDM = "/usr/lib/ciorba/set-display-manager"
+HELPER = "/usr/lib/ciorba/store-helper"  # its own work is checked in tests/store-desktop-test.py
 note = target / "var/lib/ciorba/apps-not-installed"
 status = target / "var/lib/dpkg/status"
 status.parent.mkdir(parents=True)
 (target / "etc/ciorba").mkdir()
-for ident, names in (("polonic", "xfce4-session\n\nthunar\n# --- iso only ---   (note)\nlightdm\n"),
-                     ("bors", "gdm3\ngnome-shell\n# --- iso only ---\nwine\n")):
-    folder = target / "usr/share/ciorba/desktops" / ident
-    folder.mkdir(parents=True)
-    (folder / "packages.list").write_text("# comment\n" + names)
-    (folder / f"ciorba-desktop-{ident}_2.1_all.deb").touch()
 
 
-def dpkg_status(**states):
-    status.write_text("\n".join(f"Package: {n.replace('_', '-')}\nStatus: install ok {s}\nVersion: 1\n"
-                                for n, s in states.items()))
-
-
-def desktop(edition, chosen, internet=True, apps="", autologin=None, free=50 * 1024**3, run=None):
-    """Runs the job; returns (apt install calls, set-display-manager calls, note lines)."""
+def desktop(edition, chosen, internet=True, apps="", autologin=None, run=None):
+    """Runs the job; returns (ids given to the desktop helper, set-display-manager calls, note lines)."""
     calls.clear()
     gsdata.clear()
     gsdata.update({"rootMountPoint": root, "packagechooser_presets": "minim", "packagechooser_apps": apps,
@@ -213,76 +203,43 @@ def desktop(edition, chosen, internet=True, apps="", autologin=None, free=50 * 1
     if autologin:
         gsdata["autoLoginUser"] = autologin
     (target / "etc/ciorba/edition").write_text(f"DESKTOP={edition}\n")
-    dpkg_status(dpkg="installed", bash="installed", wine="installed")
+    status.write_text("Package: wine\nStatus: install ok installed\n\nPackage: gimp\nStatus: install ok unpacked\n")
     note.unlink(missing_ok=True)
     rc["value"], hook["run"] = 0, run
-    space = types.SimpleNamespace(f_bavail=free // 4096, f_frsize=4096)
-    with patch.object(job.os, "statvfs", return_value=space):
-        assert job.run() is None, "an extra desktop may never fail the installation"
+    assert job.run() is None, "an extra desktop may never fail the installation"
     hook["run"] = None
     assert os.path.islink(root + "/etc/resolv.conf"), "resolv.conf symlink not restored"
-    return ([c for c in calls if "apt-get" in c and "install" in c], [c for c in calls if c[0] == SETDM],
+    return ([c[2] for c in calls if c[:2] == [HELPER, "desktop-install"]], [c for c in calls if c[0] == SETDM],
             note.read_text().split() if note.exists() else [])
 
 
-# success: download, then one transaction with the .deb, nothing from the "iso only" part, apps afterwards
-inst, login, left = desktop("bors", "polonic", apps="vlc")
-deb = "/usr/share/ciorba/desktops/polonic/ciorba-desktop-polonic_2.1_all.deb"
-assert len(inst) == 3 and inst[0][0] == "timeout" and "--download-only" in inst[0], inst
-assert inst[1][-4:] == ["--no-remove", "xfce4-session", "thunar", deb] and "lightdm" not in inst[1], inst[1]
-assert inst[2][-2:] == ["vlc", "ciorba-screensavers"] and "--no-remove" not in inst[2]
-assert login == [[SETDM, "--session", "bors"]] and not left
-assert calls.index(login[0]) > calls.index(inst[2]), "login settings come last"
-# Bors on Polonic keeps the Polonic session; the screensavers belong to the Bors ISO only
-inst, login, left = desktop("polonic", "bors", autologin="ana")
-assert len(inst) == 2 and "gdm3" in inst[1] and "wine" not in inst[1]
-assert login == [[SETDM, "--session", "polonic", "--autologin", "ana"]] and not left
-# the ISO's own desktop and unknown ids are not extra desktops
+# desktops first, then apps, then the login; the helper sets the default session itself
+assert desktop("bors", "polonic", apps="vlc,gimp", autologin="ana") == (["polonic"], [[SETDM, "--autologin", "ana"]], [])
+names = [next(k for k in (HELPER, "update", "install", SETDM) if k in c) for c in calls]
+assert names == [HELPER, "update", "install", SETDM], names
+assert calls[2][-3:] == ["vlc", "gimp", "ciorba-screensavers"]
+# the screensavers belong to the Bors ISO only; the ISO's own desktop and unknown ids are not extra desktops
+assert desktop("polonic", "bors") == (["bors"], [], []) and not any("ciorba-screensavers" in c for c in calls)
 assert desktop("polonic", "polonic,kde") == ([], [], [])
 # automatic login works with nothing chosen and offline; without the tick nothing is touched
 assert desktop("polonic", "", internet=False, autologin="ana") == ([], [[SETDM, "--autologin", "ana"]], [])
 assert desktop("polonic", "", internet=False) == ([], [], [])
-# no internet, too little space, missing .deb: nothing is installed, the choice is noted
 assert desktop("polonic", "bors", internet=False) == ([], [], ["desktop:bors"])
-assert desktop("polonic", "bors", free=2 * 10**9) == ([], [], ["desktop:bors"])
-Path(root + deb).rename(root + "/hidden.deb")
-assert desktop("bors", "polonic")[2] == ["desktop:polonic"]
-assert not any("thunar" in c for c in calls), "a desktop without its session package is not started"
-Path(root + "/hidden.deb").rename(root + deb)
-# download failure: dpkg never starts, so there is nothing to undo, and apps still install
-inst, login, left = desktop("bors", "polonic", apps="vlc", run=lambda c: 100 if "--download-only" in c else None)
-assert left == ["desktop:polonic"] and not login and not any("dpkg" in c for c in calls) and "vlc" in inst[-1]
-
-
-# broken transaction: exactly the new packages go, the old ones stay, automatic login still works
-def broken(cmd):
-    if "gdm3" in cmd and "install" in cmd and "--download-only" not in cmd:
-        dpkg_status(dpkg="installed", bash="installed", wine="installed", gdm3="half-configured",
-                    gnome_shell="unpacked", never="not-installed")
-        return 100
-    return None
-
-
-inst, login, left = desktop("polonic", "bors", autologin="ana", run=broken)
-purge = [c for c in calls if "--purge" in c]
-assert len(purge) == 1 and purge[0][-3:] == ["--force-remove-reinstreq", "gdm3", "gnome-shell"], purge
-assert len(inst) == 2, "no package-by-package fallback for a desktop"
-assert left == ["desktop:bors"] and login == [[SETDM, "--autologin", "ana"]]
+# failure: noted, apps and automatic login still go on; "installed, login settings failed" (4) is not a retry
+fails = lambda code: lambda c: code if c[0] == HELPER else None  # noqa: E731
+got = desktop("bors", "polonic", apps="vlc", autologin="ana", run=fails(1))
+assert got == (["polonic"], [[SETDM, "--autologin", "ana"]], ["desktop:polonic"]) and any("vlc" in c for c in calls)
+assert desktop("bors", "polonic", run=fails(4))[2] == []
 
 
 # an exception anywhere is contained and everything unfinished is noted
 def explode(cmd):
-    if "apt-get" in cmd:
+    if cmd[0] == HELPER:
         raise RuntimeError("boom")
-    return None
 
 
-inst, login, left = desktop("bors", "polonic", apps="vlc,drivers", autologin="ana", run=explode)
-assert left == ["desktop:polonic", "vlc", "ciorba-screensavers", "drivere"] and len(login) == 1
-# an unreadable package database must never lead to a purge
-with patch.object(job, "_dpkg_packages", return_value={}):
-    assert desktop("bors", "polonic", run=broken)[2] == ["desktop:polonic"]
-assert not any("--purge" in c for c in calls)
+assert desktop("bors", "polonic", apps="vlc,drivers", autologin="ana", run=explode)[1:] == (
+    [[SETDM, "--autologin", "ana"]], ["desktop:polonic", "vlc", "ciorba-screensavers", "drivere"])
 # per-edition packages
 gsdata["packagechooser_presets"] = "birou"
 for edition, office in (("bors", "libreoffice-gnome"), ("polonic", "libreoffice-gtk3")):

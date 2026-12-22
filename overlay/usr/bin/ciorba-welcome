@@ -40,9 +40,7 @@ DRIVERS_MARK = "drivere"  # line in that file when the installer's proprietary-d
 DESKTOP_MARK = "desktop:"  # "desktop:<id>" line in that file when an extra desktop chosen in the installer failed
 DESKTOP_NAMES = {"bors": "Bors Desktop", "polonic": "Polonic Desktop"}
 SESSION_FILES = {"bors": "/usr/share/wayland-sessions/bors.desktop", "polonic": "/usr/share/xsessions/polonic.desktop"}
-# Only Polonic can be retried here: its package pulls in a whole desktop. Bors also needs a login manager change
-# that only the installer job does.
-DESKTOP_RETRY = {"polonic": "ciorba-desktop-polonic"}
+LOGIN_MANAGER_FILE = "/etc/X11/default-display-manager"  # which login screen starts at the next boot
 STORE_HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 DRIVERS_DESKTOP = "software-properties-drivers.desktop"  # "Additional Drivers", renamed Drivere
 DRIVERS_FALLBACK = ["software-properties-gtk", "--open-tab=4"]
@@ -99,14 +97,26 @@ def parse_missing(lines):
     return apps, DRIVERS_MARK in lines, desktops
 
 
-def install_desktop(package):
-    """Refresh the package lists, then install a desktop's package through pkexec. True on success."""
+def login_manager():
     try:
-        return all(subprocess.run(["pkexec", STORE_HELPER, *args], stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.DEVNULL, check=False).returncode == 0
-                   for args in (["apt-update"], ["apt-install", package]))
+        with open(LOGIN_MANAGER_FILE, encoding="utf-8") as f:
+            return f.read().strip()
     except OSError:
-        return False
+        return ""
+
+
+def install_desktop(desktop_id):
+    """Add the other desktop through pkexec. Returns "ok", "restart" (ok, but the login screen changes at the next
+    boot), "login" (ok, but the login settings could not be updated) or "failed"."""
+    before = login_manager()
+    try:
+        code = subprocess.run(["pkexec", STORE_HELPER, "desktop-install", desktop_id], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, check=False).returncode
+    except OSError:
+        return "failed"
+    if code == 0:
+        return "ok" if login_manager() == before else "restart"
+    return "login" if code == 4 else "failed"
 
 
 def is_live():
@@ -592,31 +602,33 @@ class WelcomeWindow(Adw.ApplicationWindow):
         name = DESKTOP_NAMES.get(desktop_id)
         if name is None or os.path.exists(SESSION_FILES[desktop_id]):
             return None
-        package = DESKTOP_RETRY.get(desktop_id)
         banner = Adw.Banner(title=f"{name} nu s-a instalat. Calculatorul funcționează normal fără el.",
-                            button_label="Încearcă din nou" if package else "Am înțeles", revealed=True)
-        if package:
-            banner.connect("button-clicked", self._retry_desktop, package, name)
-        else:
-            banner.connect("button-clicked", lambda b: b.set_revealed(False))
+                            button_label="Încearcă din nou", revealed=True)
+        banner.connect("button-clicked", self._retry_desktop, desktop_id, name)
         return banner
 
-    def _retry_desktop(self, banner, package, name):
+    def _retry_desktop(self, banner, desktop_id, name):
         title = banner.get_title()
         banner.set_title(f"Se instalează {name}. Are nevoie de internet și poate dura câteva minute.")
         banner.set_button_label("")
 
-        def finished(ok):
-            if ok:
+        def finished(result):
+            if result == "ok":
                 banner.set_revealed(False)
                 self.toasts.add_toast(Adw.Toast(title=f"{name} e pe masă! Îl alegi la autentificare."))
+            elif result == "restart":  # stays on screen: until then the old login screen is still the one running
+                banner.set_title(f"{name} s-a instalat. Repornește calculatorul ca să treci la noul ecran de "
+                                 "autentificare, apoi îl alegi acolo.")
+            elif result == "login":
+                banner.set_title(f"{name} s-a instalat, dar setările de autentificare nu s-au putut actualiza.")
             else:
                 banner.set_title(title)
                 banner.set_button_label("Încearcă din nou")
-                self.toasts.add_toast(Adw.Toast(title=f"Nu am putut instala {name}. Verifică internetul și încearcă din nou."))
+                self.toasts.add_toast(Adw.Toast(title=f"Nu am putut instala {name}. Verifică internetul și "
+                                                      "spațiul liber, apoi încearcă din nou."))
             return GLib.SOURCE_REMOVE
 
-        threading.Thread(target=lambda: GLib.idle_add(finished, install_desktop(package)), daemon=True).start()
+        threading.Thread(target=lambda: GLib.idle_add(finished, install_desktop(desktop_id)), daemon=True).start()
 
     def _ensure_visible(self):
         self.set_opacity(1.0)

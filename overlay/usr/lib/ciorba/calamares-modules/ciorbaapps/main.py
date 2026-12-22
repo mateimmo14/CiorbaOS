@@ -10,8 +10,8 @@
 # VLC. So here every failure is logged and skipped; the apps that did not make it are listed
 # in /var/lib/ciorba/apps-not-installed and "Bun venit" offers to retry them in Ciorba Store.
 #
-# An extra desktop is one all-or-nothing transaction: it may not remove any package, and if it fails its packages
-# are taken out again, so the ISO's own desktop is always there to log in to. It is noted as "desktop:<id>".
+# An extra desktop is added by store-helper, which works completely or puts the packages back, so the ISO's own
+# desktop is always there to log in to. A failed one is noted as "desktop:<id>"; Bun venit retries it the same way.
 #
 # Inputs (Calamares global storage, written by the packagechooser instances and the users page):
 #   packagechooser_presets  one preset id            e.g. "birou"
@@ -20,7 +20,6 @@
 #   autoLoginUser           login name, only when automatic login is ticked
 # The id -> apt packages tables live in /etc/calamares/modules/ciorbaapps.conf. An id can also carry a
 # `command` (the "drivers" choice runs `ubuntu-drivers install` in the target, after the packages).
-import glob
 import os
 import platform
 import shutil
@@ -29,8 +28,10 @@ import libcalamares
 from libcalamares.utils import debug, target_env_call, warning
 
 FALLBACK_DNS = ("1.1.1.1", "9.9.9.9")
-DESKTOPS = "/usr/share/ciorba/desktops"  # in the target: <id>/packages.list and <id>/*.deb, put there by the image build
-ISO_ONLY = "# --- iso only ---"  # packages below this line stay out when the desktop is an extra one
+# In the target. Adds a desktop completely or not at all, and keeps the ISO's own session as the default one.
+DESKTOP_INSTALL = ["/usr/lib/ciorba/store-helper", "desktop-install"]
+DESKTOP_DONE = (0, 4)  # 4: installed, but the login settings could not be updated
+SET_LOGIN = "/usr/lib/ciorba/set-display-manager"
 status = "Se adaugă aplicațiile alese…"
 
 
@@ -153,78 +154,19 @@ def chosen_desktops(gs, cfg, edition):
     return [i for i in dict.fromkeys(ids) if i in cfg.get("desktops", {}) and i != edition]
 
 
-def _dpkg_packages(root):
-    """{package: state} from the target's dpkg database, e.g. "installed" or "half-configured"."""
-    states, name = {}, None
-    with open(os.path.join(root, "var/lib/dpkg/status"), encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if line.startswith("Package: "):
-                name = line[9:].strip()
-            elif line.startswith("Status: ") and line.split()[-1] != "not-installed":
-                states[name] = line.split()[-1]
-    return states
-
-
 def _installed(root):
+    """Names of the packages that are completely installed in the target."""
+    names, name = set(), None
     try:
-        return {name for name, state in _dpkg_packages(root).items() if state == "installed"}
+        with open(os.path.join(root, "var/lib/dpkg/status"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Package: "):
+                    name = line[9:].strip()
+                elif line.startswith("Status: ") and line.split()[-1] == "installed":
+                    names.add(name)
     except OSError:
-        return set()
-
-
-def _add_desktop(root, ident, entry):
-    """Install one extra desktop completely, or put the packages back as they were. True = it is in."""
-    folder = f"{DESKTOPS}/{ident}"
-    with open(root + folder + "/packages.list", encoding="utf-8") as f:
-        lines = f.read().split(ISO_ONLY, 1)[0].splitlines()
-    pkgs = [ln.strip() for ln in lines if ln.strip() and not ln.strip().startswith("#")]
-    debs = [folder + "/" + os.path.basename(p) for p in sorted(glob.glob(glob.escape(root + folder) + "/*.deb"))]
-    if not pkgs or not debs:
-        warning(f"ciorbaapps: {folder} has no package list or no .deb")
-        return False
-    stats = os.statvfs(root)
-    free, needed = stats.f_bavail * stats.f_frsize, int(entry["disk_mb"]) * 10**6 + 1024**3
-    if free < needed:
-        warning(f"ciorbaapps: '{ident}' needs {needed} bytes free, there are {free}")
-        return False
-    before = _dpkg_packages(root)
-    if "dpkg" not in before:  # without a real "before" the clean-up below could remove the whole system
-        warning("ciorbaapps: cannot read the package database, no extra desktop")
-        return False
-    # Download first. Only this part has a time limit: stopping it is harmless, stopping dpkg is not.
-    # --no-remove: apt gives up if the ISO's own packages would have to go.
-    install = APT + ["--no-remove"] + pkgs + debs
-    if target_env_call(["timeout", "-k", "30", "7200"] + install + ["--download-only"]) != 0:
-        warning(f"ciorbaapps: could not download '{ident}'")
-        return False
-    if target_env_call(install) == 0:
-        return True
-    warning(f"ciorbaapps: could not install '{ident}', removing its packages")
-    _undo(root, before)
-    return False
-
-
-def _undo(root, before):
-    dpkg = ["env", "DEBIAN_FRONTEND=noninteractive", "dpkg"]
-    target_env_call(dpkg + ["--configure", "-a"])
-    added = [p for p in _dpkg_packages(root) if p not in before]
-    if added:
-        # No --force-depends: a package that something older now needs has to stay.
-        target_env_call(dpkg + ["--purge", "--force-remove-reinstreq"] + added)
-        target_env_call(dpkg + ["--configure", "-a"])
-    if target_env_call(["apt-get", "-q", "check"]) != 0:
-        target_env_call(APT + ["--no-remove", "--fix-broken"])
-
-
-def _set_login(gs, edition, desktop_added):
-    """A second desktop must not change what the user logs in to, so name the ISO's own session then."""
-    command = ["/usr/lib/ciorba/set-display-manager"]
-    if desktop_added:
-        command += ["--session", edition]
-    if gs.value("autoLoginUser"):
-        command += ["--autologin", str(gs.value("autoLoginUser"))]
-    if len(command) > 1 and target_env_call(command) != 0:
-        warning("ciorbaapps: could not set the login session or automatic login")
+        pass
+    return names
 
 
 def _say(text, progress):
@@ -233,7 +175,7 @@ def _say(text, progress):
     libcalamares.job.setprogress(progress)
 
 
-def _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing, added):
+def _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing):
     """Install everything chosen. `missing` starts full and loses each thing that made it."""
     if steam and target_env_call(["dpkg", "--add-architecture", "i386"]) != 0:
         warning("ciorbaapps: could not enable i386 for Steam")
@@ -242,18 +184,14 @@ def _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing, added):
         return
 
     with TargetDns(root):
-        target_env_call(["apt-get", "-q", "update"])
         for n, ident in enumerate(desktops):
-            entry = cfg["desktops"][ident]
-            _say(f"Se instalează {entry['name']}…", 0.05 + 0.35 * n / len(desktops))
-            try:
-                if _add_desktop(root, ident, entry):
-                    missing.remove("desktop:" + ident)
-                    added.append(ident)
-            except Exception as error:  # the apps still get their chance
-                warning(f"ciorbaapps: desktop '{ident}' failed: {error!r}")
-        if desktops:
-            target_env_call(["apt-get", "-q", "clean"])
+            _say(f"Se instalează {cfg['desktops'][ident]}…", 0.05 + 0.35 * n / len(desktops))
+            result = target_env_call(DESKTOP_INSTALL + [ident])
+            if result in DESKTOP_DONE:
+                missing.remove("desktop:" + ident)
+            if result != 0:
+                warning(f"ciorbaapps: desktop '{ident}': store-helper returned {result}")
+        target_env_call(["apt-get", "-q", "update"])
         # one big transaction first (fast); if it fails, fall back to one package at a time
         start = 0.4 if desktops else 0.1
         _say("Se adaugă aplicațiile alese…", start)
@@ -299,18 +237,19 @@ def run():
     cmds = chosen_commands(gs, cfg)
     desktops = chosen_desktops(gs, cfg, edition)
     missing = ["desktop:" + d for d in desktops] + pkgs + [marker for _i, _c, marker in cmds]
-    added = []
     # Calamares treats an exception here as a failed installation, so nothing below may escape.
     try:
         if missing:
-            _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing, added)
+            _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing)
         else:
             debug("ciorbaapps: nothing extra was chosen")
     except Exception as error:
         warning(f"ciorbaapps: stopped early: {error!r}")
     # Outside every early return above: automatic login must work offline and without extra apps.
+    user = gs.value("autoLoginUser")
     try:
-        _set_login(gs, edition, bool(added))
+        if user and target_env_call([SET_LOGIN, "--autologin", str(user)]) != 0:
+            warning("ciorbaapps: could not set automatic login")
     except Exception as error:
         warning(f"ciorbaapps: login settings failed: {error!r}")
     if missing:

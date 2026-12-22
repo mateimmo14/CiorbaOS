@@ -210,6 +210,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert result.returncode == 1 and "no login manager" in result.stderr
     assert snapshot(root) == state
 
+    # Leftovers of a login manager that dpkg does not call installed are never chosen.
+    status = "var/lib/dpkg/status"
+    entry = "Package: %s\nStatus: install ok %s\nPriority: optional\nDescription: x\n more\n\n"
+    for state in ("half-configured", "half-installed", "unpacked", "config-files", None):
+        root = fake(tmp, ["lightdm", "gdm3"], current="gdm3")
+        put(root, status, (entry % ("gdm3", state) if state else "") + entry % ("lightdm", "installed"))
+        ok(root, "--session", "polonic")
+        check_manager(root, "lightdm")
+    put(root, status, entry % ("gdm3", "installed") + entry % ("lightdm", "installed"))
+    ok(root)
+    check_manager(root, "gdm3")
+    for text in (None, ""):  # no usable database: decide by the files, as before
+        root = fake(tmp, ["lightdm", "gdm3"], current="lightdm")
+        if text is not None:
+            put(root, status, text)
+        ok(root)
+        check_manager(root, "gdm3")
+
     # A masked display manager stays masked.
     root = fake(tmp, ["gdm3"])
     (root / LINK).parent.mkdir(parents=True)

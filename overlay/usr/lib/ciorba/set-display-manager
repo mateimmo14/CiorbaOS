@@ -70,9 +70,20 @@ def set_keys(text, group, keys, drop=()):
     return "\n".join(lines[:start + 1] + body + lines[end:]) + "\n"
 
 
+def package_states():
+    """{package: state} from the dpkg database, e.g. "installed" or "half-configured"; {} if unreadable."""
+    try:
+        text = read("/var/lib/dpkg/status") or ""
+    except OSError:
+        return {}
+    return dict(re.findall(r"^Package: (\S+)\n(?:\S.*\n)*?Status: \S+ \S+ (\S+)$", text, re.M))
+
+
 def installed():
+    # Files alone are not enough: a failed installation or removal can leave them behind.
+    states = package_states()
     return [(name, daemon) for name, daemon in MANAGERS
-            if os.path.isfile(path(daemon))
+            if os.path.isfile(path(daemon)) and (not states or states.get(name) == "installed")
             and any(os.path.isfile(path("%s/systemd/system/%s.service" % (lib, name)))
                     for lib in ("/usr/lib", "/lib"))]
 
