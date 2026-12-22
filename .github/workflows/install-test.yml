@@ -2,13 +2,30 @@ name: Install Test (QEMU)
 
 # Manual-only QEMU two-phase install/boot test workflow.
 # Never runs automatically on push or pull request and never publishes releases.
+#
+# Give either iso_url (a direct link, as before) or run_id (a build-iso run in this repo). With run_id the
+# desktop picks the artifact: ciorbaos-iso-<desktop> (amd64) or ciorbaos-iso-arm64-<desktop> (arm64).
+# For bors the old names (ciorbaos-iso, ciorbaos-iso-arm64) are the fallback, so old runs still work.
 on:
   workflow_dispatch:
     inputs:
       iso_url:
-        description: "Direct HTTPS URL to a CiorbaOS ISO image to download and test"
+        description: "Direct HTTPS URL to a CiorbaOS ISO image to download and test (leave empty when using run_id)"
         type: string
-        required: true
+        required: false
+        default: ""
+      run_id:
+        description: "Optional: ID of a build-iso run in this repository whose ISO artifact to test"
+        type: string
+        required: false
+        default: ""
+      desktop:
+        description: "Which edition to test: bors (default) or polonic"
+        type: choice
+        options:
+          - bors
+          - polonic
+        default: bors
       arch:
         description: "Target architecture"
         type: choice
@@ -18,11 +35,12 @@ on:
         default: amd64
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
   install-test:
-    name: Install test (${{ inputs.arch }})
+    name: Install test (${{ inputs.arch }}${{ inputs.desktop != 'bors' && format(', {0}', inputs.desktop) || '' }})
     runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     steps:
@@ -51,9 +69,46 @@ jobs:
       - name: Download ISO
         env:
           ISO_URL: ${{ inputs.iso_url }}
+          RUN_ID: ${{ inputs.run_id }}
+          DESKTOP: ${{ inputs.desktop }}
+          TARGET_ARCH: ${{ inputs.arch }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           mkdir -p work install-test-out
-          curl -fL --retry 3 --retry-delay 5 -o work/ciorbaos.iso "$ISO_URL"
+          if [ -n "$ISO_URL" ]; then
+            curl -fL --retry 3 --retry-delay 5 -o work/ciorbaos.iso "$ISO_URL"
+          elif [ -n "$RUN_ID" ]; then
+            if [ "$TARGET_ARCH" = "arm64" ]; then
+              names="ciorbaos-iso-arm64-$DESKTOP"; legacy="ciorbaos-iso-arm64"
+            else
+              names="ciorbaos-iso-$DESKTOP"; legacy="ciorbaos-iso"
+            fi
+            [ "$DESKTOP" = "bors" ] && names="$names $legacy"
+            found=""
+            for name in $names; do
+              rm -rf work/artifact
+              if gh run download "$RUN_ID" -n "$name" -D work/artifact; then
+                found="$name"
+                break
+              fi
+            done
+            if [ -z "$found" ]; then
+              echo "::error::No $TARGET_ARCH $DESKTOP ISO artifact in run $RUN_ID (tried: $names)"
+              exit 1
+            fi
+            iso=$(find work/artifact -maxdepth 2 -name '*.iso' | sed -n 1p)
+            if [ -z "$iso" ]; then
+              echo "::error::Artifact $found has no .iso file"
+              exit 1
+            fi
+            echo "Using artifact $found: $(basename "$iso")"
+            mv "$iso" work/ciorbaos.iso
+          else
+            echo "::error::Give either iso_url or run_id"
+            exit 1
+          fi
           ls -lh work/ciorbaos.iso
 
       - name: Run QEMU install test
@@ -79,6 +134,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: install-test-${{ inputs.arch }}
+          # bors keeps the old artifact name; polonic gets its own so the two runs do not collide
+          name: install-test-${{ inputs.arch }}${{ inputs.desktop != 'bors' && format('-{0}', inputs.desktop) || '' }}
           path: install-test-out/
           retention-days: 14

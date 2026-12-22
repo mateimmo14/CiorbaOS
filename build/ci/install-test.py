@@ -28,9 +28,23 @@ OVMF_DIR = "/usr/share/OVMF"
 AAVMF_DIR = "/usr/share/AAVMF"
 DISK_SIZE = "16G"
 
-SUCCESS = re.compile(r"Started .*(GNOME Display Manager|gdm)|Reached target .*Graphical Interface", re.I)
+# The display manager is GDM (Bors), LightDM or SDDM (Polonic); the graphical target is reached either way.
+SUCCESS = re.compile(
+    r"Started .*(GNOME Display Manager|gdm|Light Display Manager|lightdm|Simple Desktop Display Manager|sddm)"
+    r"|Reached target .*Graphical Interface",
+    re.I,
+)
 TROUBLE = re.compile(r"Kernel panic|emergency mode", re.I)
+# Fatal at once: the login manager itself failed (only the login manager units; optional units do not match).
+LOGIN_FAILED = re.compile(
+    r"\b(?:gdm3?|lightdm|sddm)\.service: Failed"
+    r"|Failed to start .*(?:Display Manager|gdm3?|lightdm|sddm)",
+    re.I,
+)
 WARNING = re.compile(r"Dependency failed for|Failed to mount", re.I)
+# Same policy as boot-test.py: check only the last frame, after a settle time, with a retry window.
+SETTLE_SECONDS = 25
+BLACK_GRACE_SECONDS = 120
 
 
 def read_ppm(path):
@@ -66,6 +80,37 @@ def write_png(path, w, h, rgb):
             + chunk(b"IDAT", zlib.compress(raw, 6))
             + chunk(b"IEND", b"")
         )
+
+
+def near_black(w, h, rgb, share=0.95, max_level=2):
+    """True when (almost) the whole frame is one dark colour (quantised 8 levels per channel, grid sampled).
+    Same rule as boot-test.py: a dark wallpaper or a normal desktop is not near-black."""
+    if w <= 0 or h <= 0 or len(rgb) < w * h * 3:
+        return False
+    step = max(1, min(w, h) // 180)
+    counts, n = {}, 0
+    for y in range(0, h, step):
+        base = y * w * 3
+        for x in range(0, w * 3, step * 3):
+            i = base + x
+            key = (rgb[i] >> 3, rgb[i + 1] >> 3, rgb[i + 2] >> 3)
+            counts[key] = counts.get(key, 0) + 1
+            n += 1
+    if not n:
+        return False
+    key, top = max(counts.items(), key=lambda kv: kv[1])
+    return top >= share * n and max(key) <= max_level
+
+
+def load_frame(path):
+    """(w, h, rgb) of a complete screendump, or None while QEMU is still writing it."""
+    if not os.path.exists(path) or os.path.getsize(path) <= 100:
+        return None
+    try:
+        w, h, rgb = read_ppm(path)
+    except (ValueError, IndexError):
+        return None
+    return (w, h, rgb) if w and h and len(rgb) >= w * h * 3 else None
 
 
 def _menu_bar_pixel(r, g, b):
@@ -216,6 +261,7 @@ def run_phase(phase_name, cmd, serial, mon_path, out_dir, tmp_dir, timeout, sele
         keys_sent = not select_serial_grub
         last_shot = 0.0
         done_at = None
+        black_since = None
         warned = None
         ppm = os.path.join(tmp_dir, f"{phase_name}.ppm")
         while time.time() - t0 < timeout:
@@ -244,6 +290,10 @@ def run_phase(phase_name, cmd, serial, mon_path, out_dir, tmp_dir, timeout, sele
             if trouble_match:
                 reason = f"boot trouble in serial log: {trouble_match.group(0)}"
                 break
+            if LOGIN_FAILED.search(text):
+                line = next((ln for ln in text.splitlines() if LOGIN_FAILED.search(ln)), "")
+                reason = f"login manager failed: {line.strip()[:200]}"
+                break
             if warned is None and WARNING.search(text):
                 line = next((ln for ln in text.splitlines() if WARNING.search(ln)), "")
                 warned = line.strip()[:200]
@@ -251,20 +301,34 @@ def run_phase(phase_name, cmd, serial, mon_path, out_dir, tmp_dir, timeout, sele
             if SUCCESS.search(text) and done_at is None:
                 done_at = now
                 print(f"[{phase_name}] display manager reached at {now:.0f}s")
-            if done_at is not None and now - done_at >= 25:
-                verdict, reason = True, "display manager started"
-                try:
-                    w, h, rgb = read_ppm(ppm)
-                    write_png(os.path.join(out_dir, f"{phase_name}-9-final.png"), w, h, rgb)
-                except (OSError, ValueError, IndexError):
-                    pass
-                break
+            if done_at is not None and now - done_at >= SETTLE_SECONDS:
+                # Only the last screendump counts (taken at the top of this iteration).
+                frame = load_frame(ppm)
+                if frame is None:
+                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
+                        verdict, reason = True, "display manager started (no readable final screenshot)"
+                        break
+                elif not near_black(*frame):
+                    write_png(os.path.join(out_dir, f"{phase_name}-9-final.png"), *frame)
+                    verdict, reason = True, "display manager started"
+                    break
+                else:
+                    if black_since is None:
+                        black_since = now
+                        print(f"[{phase_name}] final frame is near-black {now - done_at:.0f}s after the display manager; re-checking")
+                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
+                        write_png(os.path.join(out_dir, f"{phase_name}-9-final.png"), *frame)
+                        reason = (f"final screenshot is near-black {now - done_at:.0f}s after the display manager "
+                                  "started (no login screen drawn)")
+                        break
             time.sleep(1 if not keys_sent else 3)
         else:
             if select_serial_grub and not keys_sent:
                 reason = "GRUB menu never appeared"
             else:
                 reason = "no display manager within the time limit"
+            if black_since is not None:
+                reason += " (last frame was near-black)"
             if warned:
                 reason += f" (serial log warned: {warned})"
     finally:
