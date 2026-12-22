@@ -13,3 +13,7 @@ Status: 1. stand-in for lrelease in tests/image-build-test.py. 2. Real install t
 First real run dispatched (branch ci/install-test, ISOs of run 51070729946, installer files patched live): five scenarios, UEFI and BIOS. The lrelease stand-in is done in the main tree (uncommitted).
 Found by the second run: Calamares runs all 31 jobs on a real disk for Bors and Polonic, BIOS and UEFI. Faults fixed on ci/install-test: white slideshow (qml-module-qtquick-window2 missing), screensaver over the installer, English casper message, RAM limit too tight for 2 GB PCs. Third run started; the installed system itself is not checked yet.
 Third run stopped on a test bug (fixed). Two rehearsal runs on the old ISOs to try the checks of the installed system; the deciding run uses the ISOs of build 51090105559, unpatched.
+
+## Install test, evening of 2026-12-22
+All five scenarios passed on build 51090105559 without patches (runs 51099113001, 51099121394, 51099849955, 51099858497, 51099866026). They missed accounts-daemon.service failing once at boot and recovering (seen in 51099866026).
+Now install-test.py fails on any system unit that failed since the start (journal of PID 1), saves the full journal of every start, and restarts the installed disk 5 times in the scenarios bors and polonic-autologin. In the main tree uncommitted and on ci/install-test. Not run yet: waits for the final build number. Dispatch: install-test.yml, --ref ci/install-test, scenario=all, run_id=<build>.
