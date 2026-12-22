@@ -8,6 +8,7 @@ Item {
     height: 440
     QtObject { id: config; property string packageChoice: "" }
     Installer.Extras { id: page; anchors.fill: parent }
+    Installer.Desktops { id: desktops; anchors.fill: parent; visible: false }
     TestCase {
         name: "Extras"
         when: windowShown
@@ -31,6 +32,39 @@ Item {
             verify(findChild(page, "obs").checked)
             config.packageChoice = ""
             verify(!findChild(page, "obs").checked)
+        }
+    }
+    TestCase {
+        name: "Desktops"
+        when: windowShown
+        function init() {
+            config.packageChoice = ""
+            page.visible = false
+            desktops.visible = true
+        }
+        function cleanup() {
+            desktops.visible = false
+            page.visible = true
+            config.packageChoice = ""
+        }
+        function test_offers_only_the_other_desktop_data() {
+            return [
+                {tag: "bors", other: "polonic", warns: false},
+                {tag: "polonic", other: "bors", warns: true}
+            ]
+        }
+        function test_offers_only_the_other_desktop(data) {
+            desktops.current = data.tag
+            compare(findChild(desktops, "desktops").count, 1)
+            tryVerify(function () { return findChild(desktops, data.other) !== null })
+            var item = findChild(desktops, data.other)
+            verify(!item.checked)
+            compare(findChild(desktops, data.other + "-warning").visible, data.warns)
+            mouseClick(item)
+            compare(config.packageChoice, data.other)
+            verify(item.checked)
+            mouseClick(item)
+            compare(config.packageChoice, "")
         }
     }
 }

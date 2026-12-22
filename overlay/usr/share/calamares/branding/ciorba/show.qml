@@ -3,6 +3,7 @@
 // nothing here jokes about the installation itself.
 import QtQuick 2.0;
 import calamares.slideshow 1.0;
+import "Desktops.js" as Desktops
 
 Presentation {
     id: presentation
@@ -13,6 +14,8 @@ Presentation {
         repeat: true
         onTriggered: presentation.goToNextSlide()
     }
+
+    readonly property var edition: Desktops.desktops.filter(function (d) { return d.id === Desktops.current })[0]
 
     function caption(title, text) {
         return "<b>" + title + "</b><br/>" + text
@@ -27,7 +30,7 @@ Presentation {
                 anchors { fill: parent; margins: 18 }
                 color: "#FFF4DE"; font.pixelSize: 17; wrapMode: Text.WordWrap
                 verticalAlignment: Text.AlignVCenter
-                text: caption("Bors Desktop", "Un desktop cald și rapid, construit pe GNOME. Proaspăt din oală.")
+                text: caption(presentation.edition.name, presentation.edition.intro)
             }
         }
     }
