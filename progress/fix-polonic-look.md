@@ -1,14 +1,13 @@
-# fix-polonic-look: Polonic boots but shows stock settings (CI run 51070729946)
+# fix-polonic-look: Polonic booted but showed stock settings (CI run 51070729946)
 
-Status: cause found in the packages, fix written (uncommitted), being proven on throwaway branch ci/polonic-look
-(repacks the ISO artifact with the changed files; must be DELETED afterwards, local worktree too).
-Cause: xfconfd is started by D-Bus and gets the bus environment. Only package dbus-x11
-(Xsession.d/95dbus_update-activation-env) tells the bus about XDG_CONFIG_DIRS, and the ISO has no dbus-x11
-(build log). The panel reads its default.xml itself, so only the panel was ours.
-Fix: overlay/etc/X11/Xsession.d/96ciorba-polonic (was 56) does the same update, Polonic only.
-Also: keyboard ro in the Polonic image, xkb plugin as text, wider desktop icon labels (gtk-extra-3.0.css).
-Proven on the probe (run 51082076271): xfconfd has no XDG_CONFIG_DIRS before, our theme/fonts/wallpaper/keyboard after.
-Second cause (light Bun venit): no portal offers Settings on XFCE (gtk.portal has UseIn=gnome); libadwaita 1.5 asks
-only the portal. Fix: etc/xdg/xdg-polonic/xdg-desktop-portal/portals.conf (default=gtk). Being proven.
-boot-test.py: stock_look()/frame_problem() written, no-KVM waits up to the timeout. Next: its tests with fixtures,
-Super key check, GDM variant, delete the branch.
+Status: DONE, uncommitted in feature/polonic. Throwaway branch ci/polonic-look and its worktree are deleted.
+Proof: the built ISO + changed files, booted in QEMU/KVM on GitHub (runs 51082076271, 51084817458, 51086336262).
+1. xfconfd is started by D-Bus; only dbus-x11 (not on the ISO) tells the bus XDG_CONFIG_DIRS. Fix:
+   etc/X11/Xsession.d/96ciorba-polonic (replaces 56) does it for Polonic only. Works with LightDM and with GDM.
+2. Bun venit was light: no portal offered Settings (gtk.portal has UseIn=gnome) and libadwaita asks only the portal.
+   Fix: etc/xdg/xdg-polonic/xdg-desktop-portal/portals.conf.
+3. Super opens the menu now (same cause as 1). Keyboard "ro" in the Polonic image, panel shows RO.
+4. Desktop label "Instalează CiorbaOS" in full on two lines (gtk-extra-3.0.css).
+5. boot-test.py fails on a stock look (Polonic ISO, by file name); without KVM it waits up to --timeout.
+Untested: arm64/no-KVM wait, a really installed system, the image step that sets the keyboard.
+Open: the Bors live keyboard is US, not Romanian; Bun venit has no taskbar icon in Polonic.
