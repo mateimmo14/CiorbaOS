@@ -15,3 +15,9 @@ QLineEdit:focus, QComboBox:focus { border-color: #A63F29; }
 QProgressBar { border: none; border-radius: 6px; background: #E8D9BE; height: 12px; text-align: center; }
 QProgressBar::chunk { background-color: #E2552B; border-radius: 6px; }
 QCheckBox::indicator:checked, QRadioButton::indicator:checked { background-color: #E2552B; }
+
+/* "Toggle log" beside the progress bar is not translatable in Calamares 3.3.5. */
+#slideshow QToolBar QToolButton {
+    qproperty-text: "Jurnal";
+    qproperty-toolTip: "Arată sau ascunde jurnalul instalării";
+}
