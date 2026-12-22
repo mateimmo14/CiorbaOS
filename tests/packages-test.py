@@ -102,7 +102,7 @@ ADDED = {  # files a Bors system gets from a package for the first time in v2
     "usr/lib/ciorba/set-display-manager": "release",
 }
 POLONIC = {
-    "etc/X11/Xsession.d/56ciorba-polonic", "etc/xdg/xdg-polonic/autostart/ciorba-polonic-touchpad.desktop",
+    "etc/X11/Xsession.d/96ciorba-polonic", "etc/xdg/xdg-polonic/autostart/ciorba-polonic-touchpad.desktop",
     "usr/lib/ciorba/polonic/touchpad-setup", "usr/lib/ciorba/polonic/update-notify",
     "usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf", "usr/share/xsessions/polonic.desktop",
     "usr/share/glib-2.0/schemas/91_ciorba-polonic.gschema.override",

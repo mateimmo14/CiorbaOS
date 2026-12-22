@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "build", "ci", "boot-test.py")
@@ -77,6 +78,23 @@ KERNEL_PANIC = """\
 [    3.120001] Kernel panic - not syncing: VFS: Unable to mount root fs
 [    3.120010] Rebooting in 10 seconds..
 """
+
+
+def png_frame(path):
+    """(w, h, rgb) of a PNG made by write_png (RGB, no row filters)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    w, h = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    pos, body = 8, b""
+    while pos < len(data):
+        size, tag = int.from_bytes(data[pos:pos + 4], "big"), data[pos + 4:pos + 8]
+        if tag == b"IDAT":
+            body += data[pos + 8:pos + 8 + size]
+        pos += size + 12
+    raw = zlib.decompress(body)
+    rows = [raw[y * (w * 3 + 1):(y + 1) * (w * 3 + 1)] for y in range(h)]
+    assert not any(row[0] for row in rows), "filtered PNG"
+    return w, h, b"".join(row[1:] for row in rows)
 
 
 def solid_frame(w, h, rgb):
@@ -195,6 +213,36 @@ class FrameTests(unittest.TestCase):
                 f.write(b"P6\n%d %d\n255\n" % (w, h) + rgb[:1000])
             self.assertIsNone(bt.load_frame(partial))
             self.assertIsNone(bt.load_frame(os.path.join(tmp, "missing.ppm")))
+
+
+class PolonicLookTests(unittest.TestCase):
+    """Real CI screenshots, every 8th pixel: tests/fixtures/polonic-*.png."""
+
+    def problem(self, name, polonic=True):
+        return bt.frame_problem(png_frame(os.path.join(HERE, "fixtures", name + ".png")), polonic)
+
+    def test_stock_desktop_fails(self):
+        self.assertIn("not our look", self.problem("polonic-stock-desktop"))
+
+    def test_stock_desktop_half_covered_by_a_window_fails(self):
+        self.assertIn("not our look", self.problem("polonic-stock-window"))
+
+    def test_our_desktop_passes(self):
+        self.assertIsNone(self.problem("polonic-ours-desktop"))
+        self.assertIsNone(self.problem("polonic-ours-window"))
+
+    def test_light_panel_under_our_wallpaper_fails(self):
+        w, h, rgb = png_frame(os.path.join(HERE, "fixtures", "polonic-ours-desktop.png"))
+        panel = h * 36 // 800
+        rgb = rgb[:(h - panel) * w * 3] + b"\xf6\xf5\xf4" * (panel * w)
+        self.assertIn("panel is light", bt.frame_problem((w, h, rgb), True))
+
+    def test_bors_is_not_checked_for_the_polonic_look(self):
+        self.assertIsNone(self.problem("polonic-stock-desktop", polonic=False))
+
+    def test_black_fails_on_both(self):
+        for polonic in (True, False):
+            self.assertIn("near-black", bt.frame_problem(solid_frame(320, 180, (0, 0, 0)), polonic))
 
 
 class MemoryTests(unittest.TestCase):

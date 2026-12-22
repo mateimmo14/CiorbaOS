@@ -280,5 +280,6 @@ def activate(app):
 if __name__ == "__main__":
     connect = "--connect" in sys.argv
     app = Adw.Application(application_id="os.ciorba.Connect" if connect else "os.ciorba.About")
+    Gtk.Window.set_default_icon_name(app.get_application_id())  # Polonic's taskbar shows the window's own icon
     app.connect("activate", activate)
     sys.exit(app.run(sys.argv[:1]))

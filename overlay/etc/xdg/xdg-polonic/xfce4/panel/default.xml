@@ -54,7 +54,10 @@
       <property name="square-icons" type="bool" value="true"/>
     </property>
     <property name="plugin-8" type="string" value="notification-plugin"/>
-    <property name="plugin-9" type="string" value="xkb"/>
+    <property name="plugin-9" type="string" value="xkb">
+      <!-- 2: the layout as text (RO) in the panel's font, not a flag -->
+      <property name="display-type" type="uint" value="2"/>
+    </property>
     <property name="plugin-10" type="string" value="pulseaudio">
       <property name="enable-keyboard-shortcuts" type="bool" value="true"/>
       <property name="show-notifications" type="bool" value="true"/>

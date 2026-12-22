@@ -2516,6 +2516,7 @@ class StoreApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name(APP_ID)  # Polonic's taskbar shows the window's own icon
         extra = os.environ.get("CIORBA_ICON_PATH")
         if extra:
             Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(extra)
