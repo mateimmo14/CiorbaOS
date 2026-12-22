@@ -164,6 +164,16 @@ def test_other_names():
     check(all(s.endswith(":XFCE") for s in ini(OVERRIDE).sections()), "override must only touch :XFCE sections")
 
 
+def test_wallpaper_pair():
+    """Without this pair a look change on Polonic has no picture to show (90_ciorba is only on Bors)."""
+    pair = ini(OVERRIDE)["org.gnome.desktop.background:XFCE"]
+    folder = "/usr/share/backgrounds/ciorba/"
+    for key, name in (("picture-uri", "default-light.jpg"), ("picture-uri-dark", "default-dark.jpg")):
+        check(pair[key] == f"'file://{folder}{name}'", f"{key} is {pair[key]}")
+    shown = channel(CHANNELS / "xfce4-desktop.xml")[1]["/backdrop/screen0/monitor0/image-path"]
+    check(shown == folder + "default-dark.jpg", f"a new profile shows {shown}, not the dark picture of the pair")
+
+
 def test_no_visible_desktop_name():
     visible = []
     for path in OWNED:
@@ -312,7 +322,9 @@ def test_override_compiles():
     stub = ['<schemalist>']
     for schema, keys in (("interface", {"gtk-theme": "s", "icon-theme": "s", "cursor-theme": "s", "color-scheme": "s",
                                         "font-name": "s", "monospace-font-name": "s", "enable-animations": "b"}),
-                         ("sound", {"theme-name": "s"})):
+                         ("sound", {"theme-name": "s"}),
+                         ("background", {"picture-uri": "s", "picture-uri-dark": "s", "picture-options": "s",
+                                         "primary-color": "s"})):
         stub.append(f'<schema id="org.gnome.desktop.{schema}" path="/org/gnome/desktop/{schema}/">')
         for key, kind in keys.items():
             default = "false" if kind == "b" else "''"

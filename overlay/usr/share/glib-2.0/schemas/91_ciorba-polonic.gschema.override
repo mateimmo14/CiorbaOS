@@ -12,3 +12,11 @@ enable-animations=false
 
 [org.gnome.desktop.sound:XFCE]
 theme-name='Ciorba'
+
+# The light/dark pair that a look change shows. 90_ciorba is not on a Polonic system (it belongs to Bors), and
+# GNOME's own default is a picture we do not ship.
+[org.gnome.desktop.background:XFCE]
+picture-uri='file:///usr/share/backgrounds/ciorba/default-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ciorba/default-dark.jpg'
+picture-options='zoom'
+primary-color='#2B1810'
