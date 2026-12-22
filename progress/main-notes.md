@@ -13,15 +13,11 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-**Now (2026-12-22, 21:03 local): v2.0.0 IS BEING RELEASED.** All five install scenarios passed on the candidate (51125222797), so
-`main` = fb14932 and `deploy` = 8a45632 were pushed. The two deploy runs (`gh run list --branch deploy`) build, test and publish
-v2.0.0, update the APT feed and start the mailing workflow. If one job fails for an outside reason, re-run only the failed jobs;
-never push `deploy` again for the same content, because that makes a second release.
-After the release: check four ISOs + .sha256 + .manifest, the APT feed (`os.ciorba.me/apt`), the website buttons and the mailing run;
-then replace "not released yet" in README and AGENTS section 1 and the website's fallback 1.0.0 text; delete `ci/ui-shots` and
-`ci/install-test`.
-Left for later: on BIOS the boot background is black for about the first second; pale bell in Polonic's light panel until the next
-login; plain grey Bors login screen; raw ids on the installer's summary page; Bun venit opens top left on Bors.
+**DONE (2026-12-22, 23:59 local): v2.0.0 „Perișoare” IS RELEASED** (tag v2.0.0, deploy 8a45632, published 23:00 local). Checked after
+publishing: four ISOs with .sha256 and .manifest, all links answer; the signed APT feed has the v2 packages and every .deb is
+reachable; the mailing workflow ran green (delivery itself not visible to us); the website shows and links 2.0.0 (`main` 2826399).
+**Next, only when the owner asks:** fixes from the owner's own VMware test (ARM installs were never tested); the cosmetic leftovers
+(AGENTS.md section 1); faster CI (publish the already tested ISOs instead of rebuilding, faster compression for test builds, .deb cache).
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
