@@ -1,14 +1,27 @@
 # Task 3: session library (Polonic)
-Status: researching upstream behaviour, no repo file written yet.
+Status: DONE (not committed by this agent; files are in the working tree on feature/polonic).
 
-Scope (only these): overlay/usr/lib/ciorba/ciorba_session.py, tests/session-test.py (stdlib, fake xfconf-query).
-API: session(), edition(path), desktop_name(), apply_theme(gtk, icons, dark), apply_wallpaper(path), current_wallpaper() reader for ciorba_look.
+Files: overlay/usr/lib/ciorba/ciorba_session.py (new), tests/session-test.py (new).
+
+API
+- session() -> "bors" | "polonic" | "other"
+- edition(path="/etc/ciorba/edition") -> "bors" | "polonic"
+- desktop_name() -> "Bors Desktop" | "Polonic Desktop" (outside both sessions: edition's name)
+- apply_theme(gtk, icons, dark) -> bool (xfconf only; dark unused; caller writes gsettings)
+- apply_wallpaper(path) -> bool
+- current_wallpaper() -> path | None (for ciorba_look.current_wallpaper_path on Polonic)
+No current_theme(): ciorba_look never reads the theme.
+
+Check: `python3 tests/session-test.py` passes on macOS (fake xfconf-query and xrandr).
 
 Key facts
-- xfconf-query: new property needs -n -t TYPE -s V; -n -t also works on an existing one. Failure exits 1; `-c CH -l` lists names, exit 0 even if empty.
+- xfconf-query: -n -t string -s creates or updates; failure exit 1; -l exit 0 even if empty.
   https://gitlab.xfce.org/xfce/xfconf/-/raw/xfconf-4.18.3/xfconf-query/main.c
-- xfdesktop: /backdrop/screen0/monitor<NAME>/workspace<N>/last-image, NAME = gdk_monitor_get_model() with spaces/tabs removed; monitor<index> if no model. Falls back to monitor<index>/image-path.
+- xfdesktop property monitor<NAME> = GDK model minus spaces/tabs; fallback monitor<index>/image-path.
   https://gitlab.xfce.org/xfce/xfdesktop/-/raw/xfdesktop-4.18.1/src/xfce-workspace.c
+- GTK3 model = RandR monitor name = what `xrandr --listmonitors` prints (x11-xserver-utils, a dependency of xorg).
+  https://gitlab.gnome.org/GNOME/gtk/-/raw/3.24.41/gdk/x11/gdkscreen-x11.c
+  https://gitlab.freedesktop.org/xorg/app/xrandr/-/raw/xrandr-1.5.2/xrandr.c
 
-Next: confirm GTK3 X11 model = xrandr output name; write module (discover monitors with `xrandr --query`) and tests.
-Untested: everything.
+Next (other tasks): tasks 9/10 import it; the module must be shipped next to ciorba_look.py (task 8 packaging).
+Untested: any real XFCE session, live redraw by xfdesktop/xfsettingsd, real monitor names.
