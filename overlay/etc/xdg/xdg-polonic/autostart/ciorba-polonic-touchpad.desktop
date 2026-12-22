@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Touchpad
+Comment=Păstrează derularea naturală în setările pentru mouse
+Exec=/usr/lib/ciorba/polonic/touchpad-setup
+NoDisplay=true
+Terminal=false

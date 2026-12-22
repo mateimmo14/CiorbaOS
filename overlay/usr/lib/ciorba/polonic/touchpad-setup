@@ -1,0 +1,42 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+"""Record natural scrolling in xfconf for each touchpad, so the mouse settings can turn it off.
+
+The X server already scrolls that way (60-ciorba-polonic-touchpad.conf), but the mouse settings dialog
+of xfce4-settings 4.18 compares "reverse scrolling" with a saved value that counts as off when missing:
+unticking the box would save nothing. Runs once per login; a value the user saved is never changed."""
+import subprocess
+
+
+def run(*command):
+    """Output of a command, or None if it failed or is not installed."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def xfconf_name(name):
+    """Device name as xfsettingsd writes it in the 'pointers' channel."""
+    return "".join("_" if c == " " else c for c in name if c == " " or (c.isascii() and (c.isalnum() or c in "_-")))
+
+
+def seed(run=run):
+    added = []
+    for ident in (run("xinput", "list", "--id-only") or "").split():
+        if "libinput Tapping Enabled (" not in (run("xinput", "list-props", ident) or ""):
+            continue  # not a touchpad
+        name = xfconf_name((run("xinput", "list", "--name-only", ident) or "").strip())
+        if not name:
+            continue
+        prop = f"/{name}/ReverseScrolling"
+        if run("xfconf-query", "-c", "pointers", "-p", prop) is not None:
+            continue  # already saved, by us or by the user
+        if run("xfconf-query", "-c", "pointers", "-p", prop, "--create", "-t", "bool", "-s", "true") is not None:
+            added.append(prop)
+    return added
+
+
+if __name__ == "__main__":
+    seed()

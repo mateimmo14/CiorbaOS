@@ -22,7 +22,9 @@ SESSION = OVERLAY / "usr/share/xsessions/polonic.desktop"
 XSESSION = OVERLAY / "etc/X11/Xsession.d/56ciorba-polonic"
 LIGHTDM = OVERLAY / "usr/share/lightdm/lightdm.conf.d/60-ciorba-polonic.conf"
 GREETER = OVERLAY / "usr/share/lightdm/lightdm-gtk-greeter.conf.d/50-ciorba.conf"
-OWNED = [SESSION, XSESSION, LIGHTDM, GREETER, OVERRIDE, NOTIFIER] + sorted(p for p in XDG.rglob("*") if p.is_file())
+TOUCHPAD = OVERLAY / "usr/share/X11/xorg.conf.d/60-ciorba-polonic-touchpad.conf"
+SEEDER = OVERLAY / "usr/lib/ciorba/polonic/touchpad-setup"
+OWNED = [SESSION, XSESSION, LIGHTDM, GREETER, OVERRIDE, NOTIFIER, TOUCHPAD, SEEDER] + sorted(p for p in XDG.rglob("*") if p.is_file())
 
 # Names that exist in the noble packages of packages-polonic.list or are built by CiorbaOS.
 DESKTOP_IDS = {f"{n}.desktop" for n in (
@@ -79,11 +81,12 @@ def test_files_parse():
         check(not set(text) & set("şţŞŢ"), f"{path.name}: cedilla instead of comma-below")
         if path.suffix == ".xml":
             ET.parse(path)
-        elif path.suffix in (".desktop", ".conf", ".list"):
+        elif path.suffix in (".desktop", ".conf", ".list") and path != TOUCHPAD:
             ini(path)
         elif path.suffix == ".rc":
             ini(path, headerless=True)
     check(os.access(NOTIFIER, os.X_OK), "update-notify is not executable")
+    check(os.access(SEEDER, os.X_OK), "touchpad-setup is not executable")
     subprocess.run(["sh", "-n", str(XSESSION)], check=True)
 
 
@@ -184,8 +187,12 @@ def test_environment_snippet():
 
 
 def load_notifier():
+    return load_script(NOTIFIER)
+
+
+def load_script(path):
     sys.dont_write_bytecode = True  # do not leave __pycache__ in the overlay
-    loader = importlib.machinery.SourceFileLoader("update_notify", str(NOTIFIER))
+    loader = importlib.machinery.SourceFileLoader(path.name.replace("-", "_"), str(path))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     loader.exec_module(module)
     return module
@@ -231,6 +238,43 @@ def test_notifier():
             del os.environ["XDG_STATE_HOME"]
         else:
             os.environ["XDG_STATE_HOME"] = old
+
+
+def test_touchpad_snippet():
+    check(TOUCHPAD.name > "40-libinput.conf", "snippet must sort after the packaged libinput file")
+    lines = [l.split() for l in TOUCHPAD.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    check(lines[0] == ["Section", '"InputClass"'] and lines[-1] == ["EndSection"], "one InputClass section")
+    check(sum(l[0] == "Section" for l in lines) == 1, "exactly one section")
+    text = [" ".join(l) for l in lines]
+    for wanted in ('MatchIsTouchpad "on"', 'MatchDriver "libinput"', 'Option "Tapping" "on"',
+                   'Option "NaturalScrolling" "true"', 'Option "DisableWhileTyping" "true"'):
+        check(wanted in text, f"touchpad snippet lacks {wanted}")
+    check(not any(l.startswith("Driver ") for l in text), "snippet must not pick a driver")
+
+
+def test_touchpad_setup():
+    seeder = load_script(SEEDER)
+    names = {"9": "SynPS/2 Synaptics TouchPad", "10": "USB Mouse", "11": "ELAN0001:00 04F3:3140 Touchpad"}
+    saved = {"/ELAN000100_04F33140_Touchpad/ReverseScrolling": "false"}
+
+    def fake(*command):
+        if command[:3] == ("xinput", "list", "--id-only"):
+            return "9\n10\n11\n"
+        if command[:2] == ("xinput", "list-props"):
+            return "Device Enabled (1):\t1\n" + ("" if command[2] == "10" else "libinput Tapping Enabled (300):\t1\n")
+        if command[:3] == ("xinput", "list", "--name-only"):
+            return names[command[3]] + "\n"
+        prop = command[command.index("-p") + 1]
+        if "--create" in command:
+            saved[prop] = command[-1]
+            return ""
+        return saved.get(prop)
+
+    added = seeder.seed(fake)
+    check(added == ["/SynPS2_Synaptics_TouchPad/ReverseScrolling"], f"seeded {added}")
+    check(saved["/ELAN000100_04F33140_Touchpad/ReverseScrolling"] == "false", "overwrote the user's choice")
+    check(seeder.seed(fake) == [], "second run changed something")
+    check(seeder.seed(lambda *command: None) == [], "missing tools must be harmless")
 
 
 def test_override_compiles():
