@@ -9,16 +9,22 @@
   kitty.conf, the "which processes are kitty windows" rule and the reload switch;
 * the dock-dot colour twin of the Bors extension's dotsColor() (compared with the real JS when node is there);
 * sync_followers() writing only when something changed;
-* the look-sync helper and its autostart file.
+* the look-sync helper and its autostart file, and the xfce4-terminal colours it writes on Polonic Desktop
+  (against a fake xfconf-query).
 
 No display, no gi needed:  python3 -I tests/look-followers-test.py
 """
+import importlib.machinery
+import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB = os.path.join(ROOT, "overlay/usr/lib/ciorba")
@@ -197,7 +203,6 @@ def dock_dots_match_the_extension():
     script = ("const m = await import(process.argv[1]); const out = {};"
               "for (const [id, hex] of JSON.parse(process.argv[2])) for (const look of ['dark', 'light'])"
               " out[id + ':' + look] = m.dotsColor(look, hex); console.log(JSON.stringify(out));")
-    import json
     r = subprocess.run([node, "--input-type=module", "-e", script, "file://" + logic,
                         json.dumps([(a[0], a[2]) for a in t.ACCENTS])], capture_output=True, text=True)
     if r.returncode != 0 or "dotsColor" in r.stderr:
@@ -261,6 +266,88 @@ def look_sync_helper_and_autostart():
     if shutil.which("desktop-file-validate"):
         r = subprocess.run(["desktop-file-validate", desktop], capture_output=True, text=True)
         assert r.returncode == 0 and not r.stdout.strip(), r.stdout + r.stderr
+
+
+# Lists like `xfconf-query -l -v` 4.18 (padded names) and sets; the state is a JSON file next to it.
+FAKE_XFCONF = r"""
+import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[1:]
+assert args[:2] == ["-c", "xfce4-terminal"], args
+with open(os.path.join(here, "state")) as f:
+    state = json.load(f)
+if args[2:] == ["-l", "-v"]:
+    width = max(map(len, state), default=0) + 2
+    print("\n".join(k.ljust(width) + v for k, v in sorted(state.items())) or 'Channel "xfce4-terminal" contains no properties.')
+    sys.exit(0)
+flag, prop, create, type_flag, kind, set_flag, value = args[2:]
+assert (flag, create, type_flag, set_flag) == ("-p", "-n", "-t", "-s"), args
+assert kind == ("bool" if prop.endswith("-use-default") else "string"), args
+state[prop] = value
+with open(os.path.join(here, "state"), "w") as f:
+    json.dump(state, f)
+"""
+
+
+def load_look_sync():
+    """The helper as a module, with an empty gi: these checks need no GLib."""
+    gi = types.ModuleType("gi")
+    gi.require_version = lambda *_: None
+    repository = types.ModuleType("gi.repository")
+    repository.Gio = repository.GLib = None
+    loader = importlib.machinery.SourceFileLoader("look_sync", os.path.join(LIB, "look-sync"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("look_sync", loader))
+    with mock.patch.dict(sys.modules, {"gi": gi, "gi.repository": repository}), \
+            mock.patch.dict(os.environ, {"CIORBA_LIB_DIR": LIB}), mock.patch.object(sys, "dont_write_bytecode", True):
+        loader.exec_module(module)
+    return module
+
+
+@test
+def polonic_terminal_follows_the_look():
+    helper = load_look_sync()
+    for dark, name in ((True, "kitty.conf"), (False, "ciorba-light.conf")):
+        opts = kitty_options(read(os.path.join(KITTY, name)))
+        assert helper.TERMINAL_PALETTE[dark].split(";") == [opts[f"color{i}"][0] for i in range(16)], name
+    with tempfile.TemporaryDirectory() as tmp:
+        fake, state = os.path.join(tmp, "xfconf-query"), os.path.join(tmp, "state")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(f"#!{sys.executable} -I\n{FAKE_XFCONF}")
+        os.chmod(fake, 0o755)
+
+        def put(values):
+            with open(state, "w", encoding="utf-8") as f:
+                json.dump(values, f)
+
+        def got():
+            return json.loads(read(state))
+
+        env = {"PATH": tmp, "DESKTOP_SESSION": "polonic", "CIORBA_GTK4_CONFIG_DIR": os.path.join(tmp, "g4"),
+               "CIORBA_GTK3_CONFIG_DIR": os.path.join(tmp, "g3"), "CIORBA_KITTY_CONFIG_DIR": os.path.join(tmp, "k"),
+               "CIORBA_SKEL_GTK4_DIR": os.path.join(tmp, "noskel")}
+        with mock.patch.dict(os.environ, env):
+            settings = types.SimpleNamespace(get_string=lambda _key: scheme)
+            shipped = {"/font-name": "Ubuntu Sans Mono 12", "/color-background": "#1b100c"}
+            t.write_accent("lemon")
+            put(shipped)
+            scheme = "prefer-light"
+            assert helper.TERMINAL in helper.sync(settings)
+            assert got() == {**shipped, **helper.terminal_colours("lemon", False)}
+            assert got()["/color-background"] == "#FFF4DE" and got()["/color-selection"] == "#2B1810"
+            assert helper.sync(settings) == [], "nothing changed: nothing written"
+            scheme = "prefer-dark"
+            assert helper.sync_terminal(True) is True and got()["/color-background"] == "#1B100C"
+            # the user's own colours stay; a missing channel is not created (the terminal still imports terminalrc)
+            for values in ({**shipped, "/color-background": "#002B36"}, {}):
+                put(values)
+                assert helper.sync_terminal(False) is False and got() == values
+            put(shipped)
+            for session in ("bors", "ubuntu"):
+                os.environ["DESKTOP_SESSION"] = session
+                assert helper.TERMINAL not in helper.sync(settings) and got() == shipped, session
+            os.environ["DESKTOP_SESSION"] = "polonic"
+            os.unlink(fake)
+            assert helper.sync_terminal(False) is False, "no xfconf-query: no crash"
 
 
 def main():

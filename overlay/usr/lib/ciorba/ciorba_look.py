@@ -8,6 +8,7 @@ ciorbă") behave the same in both. Only stdlib + gi.
 
 * pure parts (no display needed): LOOKS, ACCENTS, the managed gtk.css block helpers, minutes_ro,
   wallpaper helpers, the gsettings lookups (every one returns None / skips when a schema or key is absent);
+  on Polonic Desktop the theme and wallpaper writers also tell xfconf (ciorba_session), which never reads gsettings;
 * widgets (need Gtk 4 + libadwaita): LookPicker, AccentPicker, WallpaperPicker, more_switches_group, ...
 """
 import json
@@ -19,6 +20,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+import ciorba_session  # noqa: E402
 
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 ICON_THEME = "Ciorba"
@@ -57,8 +60,16 @@ BORS_DAY_KEY = "day-starts-hour"
 BORS_NIGHT_KEY = "night-starts-hour"
 
 
+def on_polonic():
+    """True in a Polonic Desktop session, whatever else is installed."""
+    return ciorba_session.session() == "polonic"
+
+
 def bors_settings():
-    """Gio.Settings of the extension, or None when it is not installed (the section then stays hidden)."""
+    """Gio.Settings of the extension, or None when it is not installed (the section then stays hidden).
+    Also None on Polonic Desktop: there the schema can be installed, but nothing reads it."""
+    if on_polonic():
+        return None
     directory = os.environ.get("CIORBA_BORS_SCHEMA_DIR") or BORS_SCHEMA_DIR
     default = Gio.SettingsSchemaSource.get_default()
     schema = None
@@ -143,6 +154,9 @@ def apply_look(settings, scheme, theme):
     """The three keys of a look, exactly what Bun venit has always written (plus the icon theme)."""
     if settings is None:
         return
+    if on_polonic():  # before gsettings: its "changed" handlers read the wallpaper back from xfconf
+        ciorba_session.apply_theme(theme, ICON_THEME, scheme == "prefer-dark")
+        _show_wallpaper_of_look(scheme == "prefer-dark")
     if has_key(settings, "gtk-theme"):
         settings.set_string("gtk-theme", theme)
     if has_key(settings, "color-scheme"):
@@ -370,6 +384,22 @@ def background_settings():
     return schema_settings("org.gnome.desktop.background")
 
 
+def _picture_path(settings, key):
+    uri = settings.get_string(key) if has_key(settings, key) else ""
+    return Gio.File.new_for_uri(uri).get_path() if uri else None
+
+
+def _show_wallpaper_of_look(dark):
+    """Polonic shows a single wallpaper and gsettings remembers the light/dark pair: show the one for `dark`.
+    A picture chosen elsewhere (the desktop's own settings) is in neither pair and stays."""
+    settings = background_settings()
+    pair = [_picture_path(settings, "picture-uri"), _picture_path(settings, "picture-uri-dark")]
+    shown = ciorba_session.current_wallpaper()
+    known = pair + list(accent_wallpaper_pair(DEFAULT_ACCENT) or ())  # a new profile shows the default one
+    if shown is None or any(same_file(shown, path) for path in known):
+        ciorba_session.apply_wallpaper(pair[1 if dark else 0])
+
+
 def set_wallpaper(settings, path):
     """Set the desktop picture for the light AND the dark look to `path`. Returns False when impossible."""
     return set_wallpaper_pair(settings, path, path)
@@ -377,7 +407,7 @@ def set_wallpaper(settings, path):
 
 def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
     """Set picture-uri to light_path and picture-uri-dark to dark_path (respecting the current look if only
-    picture-uri exists). Returns False when impossible."""
+    picture-uri exists). On Polonic the one for the current look is shown right away. Returns False when impossible."""
     if not has_key(settings, "picture-uri"):
         return False
     if has_key(settings, "picture-uri-dark"):
@@ -387,6 +417,10 @@ def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
         pictures = {"picture-uri": dark_path if is_dark else light_path}
     if not all(settings.is_writable(key) and os.path.isfile(path) for key, path in pictures.items()):
         return False
+    if on_polonic():  # before gsettings, see apply_look
+        is_dark = desktop_is_dark() if dark is None else dark
+        if not ciorba_session.apply_wallpaper(dark_path if is_dark else light_path):
+            return False
     return all(settings.set_string(key, Gio.File.new_for_path(path).get_uri()) for key, path in pictures.items())
 
 
@@ -402,10 +436,12 @@ def current_wallpaper_path(settings, dark):
     """The file the desktop currently shows (None when unknown / not a local file)."""
     if settings is None:
         return None
+    if on_polonic() and dark == desktop_is_dark():
+        shown = ciorba_session.current_wallpaper()
+        if shown is not None:
+            return shown
     key = "picture-uri-dark" if dark and has_key(settings, "picture-uri-dark") else "picture-uri"
-    if not has_key(settings, key):
-        return None
-    return Gio.File.new_for_uri(settings.get_string(key)).get_path() if settings.get_string(key) else None
+    return _picture_path(settings, key)
 
 
 # --- widgets -----------------------------------------------------------------------------------------------
@@ -564,6 +600,10 @@ class LookPicker(Gtk.FlowBox):
 
 def accent_note(dock_follows):
     """The plain line under the swatches: what follows the accent and what stays tomato (honest limits)."""
+    if on_polonic():
+        return ("Se schimbă imediat aici și în Oala (terminalul). Celelalte aplicații, noi și vechi (GTK4 și GTK3), "
+                "o iau când le deschizi din nou. Bara de jos, ramele ferestrelor, ecranul de autentificare și unele "
+                "aplicații Flatpak rămân roșii-tomată.")
     where = "aici, în Oala (terminalul) și în dock" if dock_follows else "aici și în Oala (terminalul)"
     stays = "Bara de sus" if dock_follows else "Bara de sus, dock-ul"
     return (f"Se schimbă imediat {where}. Celelalte aplicații, noi și vechi (GTK4 și GTK3), o iau când le "
@@ -839,8 +879,8 @@ def refresh_previews(accent_id=None, dark=None):
 
 
 class AccentPreview(Gtk.FlowBox):
-    """A small live sample: app controls (in this window's accent), the dock and Oala as they will look.
-    Purely visual; the controls do nothing."""
+    """A small live sample: app controls (in this window's accent), the dock (not on Polonic, which has none)
+    and Oala as they will look. Purely visual; the controls do nothing."""
 
     def __init__(self):
         super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, column_spacing=12, row_spacing=12,
@@ -871,7 +911,8 @@ class AccentPreview(Gtk.FlowBox):
             dot.set_opacity(1.0 if i in (0, 2) else 0.0)  # two "running" apps
             cell.append(dot)
             dock.append(cell)
-        self.append(self._card("Dock-ul", dock))
+        if not on_polonic():
+            self.append(self._card("Dock-ul", dock))
         # Oala
         term = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["ciorba-preview-term"])
         self.term_lines = [Gtk.Label(xalign=0, use_markup=True, selectable=False) for _ in range(2)]
@@ -901,8 +942,8 @@ class AccentPreview(Gtk.FlowBox):
 
 def preview_group(description=None):
     """Adw.PreferencesGroup "Previzualizare" holding an AccentPreview."""
-    group = Adw.PreferencesGroup(title="Previzualizare",
-                                 description=description or "Așa arată condimentul în aplicații, în dock și în Oala.")
+    where = "în aplicații și în Oala" if on_polonic() else "în aplicații, în dock și în Oala"
+    group = Adw.PreferencesGroup(title="Previzualizare", description=description or f"Așa arată condimentul {where}.")
     group.preview = AccentPreview()
     group.add(group.preview)
     return group

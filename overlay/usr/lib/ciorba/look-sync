@@ -9,15 +9,18 @@ first login after an upgrade (files written by older versions are brought up to 
 
 It watches org.gnome.desktop.interface color-scheme and the accent block in ~/.config/gtk-4.0/gtk.css, and on a
 change rewrites ~/.config/gtk-3.0/gtk.css (managed block) and ~/.config/kitty/ciorba-current.conf, then asks
-open kitty windows to reload (only when their file really changed). Started from /etc/xdg/autostart.
+open kitty windows to reload (only when their file really changed). On Polonic Desktop, where Oala is
+xfce4-terminal, it also sets that terminal's colours in xfconf. Started from /etc/xdg/autostart.
 
   look-sync            run (stays in the session)
   look-sync --once     sync once and exit
 """
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
+import ciorba_session  # noqa: E402
 import ciorba_theme as theme  # noqa: E402
 
 import gi  # noqa: E402
@@ -26,6 +29,14 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 SCHEMA = "org.gnome.desktop.interface"
+TERMINAL = "xfce4-terminal"  # xfconf channel (xfce4-terminal 1.1 reads terminalrc only once, to fill the channel)
+# color0..color15 of /etc/xdg/kitty/kitty.conf (dark) and ciorba-light.conf, so Oala looks the same on both desktops
+TERMINAL_PALETTE = {
+    True: "#2B1810;#E2552B;#7BB661;#F2C14E;#6FA8DC;#C77DBA;#6CC5B0;#FFF4DE;"
+          "#4A2418;#FF7A52;#96CF7C;#FFD87A;#8DBDEB;#E39AD6;#8AE0CC;#FFFFFF",
+    False: "#2B1810;#B8321E;#3F7A2A;#8A6100;#2F6199;#8E4A85;#1F7A6A;#5A4538;"
+           "#6B4A3A;#C23A22;#2F6A1E;#7A5400;#24508A;#7A3A72;#17695A;#2B1810",
+}
 
 
 def interface():
@@ -40,9 +51,59 @@ def is_dark(settings):
     return settings.get_string("color-scheme") == "prefer-dark"
 
 
+def xfconf(*argv):
+    """stdout of an xfconf-query call, or None when it is missing, fails or hangs."""
+    try:
+        done = subprocess.run(["xfconf-query", "-c", TERMINAL, *argv], stdin=subprocess.DEVNULL, capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def terminal_colours(accent_id, dark):
+    """{xfconf property: value} of xfce4-terminal for this look and accent."""
+    c = theme.kitty_preview_colours(accent_id, dark)
+    return {
+        "/color-foreground": c["foreground"],
+        "/color-cursor": c["cursor"],
+        "/color-cursor-foreground": c["cursor_text_color"],
+        "/color-cursor-use-default": "false",
+        "/color-selection": c["selection_foreground"],
+        "/color-selection-background": c["selection_background"],
+        "/color-selection-use-default": "false",
+        "/color-palette": TERMINAL_PALETTE[dark],
+        "/color-background": c["background"],  # last: it marks the colours as ours
+    }
+
+
+def sync_terminal(dark):
+    """Colour xfce4-terminal (open windows follow at once). True when something changed.
+
+    A background that is not one of ours means the user picked their own colours: hands off. An empty channel is
+    left alone too, because creating it would stop the terminal from importing its shipped terminalrc."""
+    current = {}
+    for line in (xfconf("-l", "-v") or "").splitlines():
+        prop, _, value = line.partition(" ")
+        if prop.startswith("/"):
+            current[prop] = value.strip()
+    if not current or current.get("/color-background", theme.KITTY_BG[dark]).upper() not in theme.KITTY_BG.values():
+        return False
+    changed = False
+    for prop, value in terminal_colours(theme.read_accent(), dark).items():
+        if current.get(prop) != value:
+            kind = "bool" if value == "false" else "string"
+            if xfconf("-p", prop, "-n", "-t", kind, "-s", value) is None:
+                break
+            changed = True
+    return changed
+
+
 def sync(settings):
     try:
         changed = theme.sync_followers(is_dark(settings))
+        if ciorba_session.session() == "polonic" and sync_terminal(is_dark(settings)):
+            changed.append(TERMINAL)
     except (OSError, ValueError) as exc:
         print(f"look-sync: could not write the look files: {exc}", file=sys.stderr)
         return []
