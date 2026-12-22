@@ -13,14 +13,15 @@ First CI run of both editions (51070729946 amd64, 51070729749 arm64, commit c9c7
 Bors 1845 MiB, Polonic 1602 MiB (amd64). amd64: all 7 boot tests pass, Polonic also with 2 GB. arm64: Polonic passed on
 the second try, Bors failed twice (black screen 146 s after the login manager, probably just slow emulation).
 
-**Now (2026-12-22, 18:20 local):** aba5616 passed everything (both build runs, five install scenarios, real 1.0.0 -> v2
-package upgrade 51105435848), but the pictures showed two product faults the checks had missed:
-1. `mnt-hgfs.mount` made an ordering cycle; systemd sometimes dropped tmpfiles-setup, accounts-daemon failed and the user saw
-   "S-a ars ciorba!". Fixed in ee9a862, building now: 51107404420 (amd64), 51107404244 (arm64). Proof wanted: all five install
-   scenarios on 51107404420, two of them with 5 extra restarts (agent fix-installer, branch `ci/install-test`).
-2. Polonic: the light look keeps the dark wallpaper. Agent polonic-look is finding the cause; its fix needs one more build.
-Also running: docs refresh (README, AGENTS, tests/README), final Bors screenshots (ui-shots).
-Then: last build, pictures on the website, merge to `main`, `deploy` with a release-style message (the owner asked for the deploy).
+**Now (2026-12-22, 19:45 local):** final candidate = `feature/polonic` 2b573c3, builds 51119807345 (amd64) and 51119807136 (arm64):
+every check and boot test is green. Website with the v2 screenshots is live (`main` c99378c).
+Running: all five install scenarios on that build, 51125222797 (two with 5 extra restarts), and an early Polonic one, 51120167502.
+**If they pass, release:** merge `feature/polonic` (now fb14932, includes origin/main) into `main` and push; then merge `main` into
+`deploy` with the release notes as the commit message (first line = release title) and push `deploy`. The owner asked for this.
+The notes are written; the text is at the end of this file. After the release: check the four ISOs, the APT feed, the website
+buttons and the mailing run; replace the website's fallback 1.0.0 text; delete `ci/ui-shots` and `ci/install-test`.
+Known and left for later: the pale notification bell in Polonic's light panel until the next login (upstream bug), the plain grey
+Bors login screen, raw ids on the installer's summary page.
 
 ## For task 8 (package split)
 - `ciorba_session.py` ships in `ciorba-gusturi`, beside `ciorba_look.py`; `set-display-manager` ships in `ciorba-release`.
@@ -42,3 +43,34 @@ Then: last build, pictures on the website, merge to `main`, `deploy` with a rele
 ## For task 16 (docs)
 - List the new tests in `tests/README.md`.
 - CI must run `tests/gusturi-test.py` and `tests/calamares-apps-test.py`: neither can run fully on the Mac.
+
+## Release notes
+
+CiorbaOS 2.0 „Perișoare”
+
+CiorbaOS are acum **două ediții**, fiecare cu ISO-ul ei, pentru calculatoare obișnuite și pentru ARM:
+
+- **Bors Desktop**: ediția completă, gândită pentru calculatoare cu 4 GB de memorie sau mai mult.
+- **Polonic Desktop** (nou): ediția ușoară, pentru calculatoare vechi și slabe. La desktopul gol folosește cam 630 MB de memorie, față de aproape 1 GB cât folosește Bors (măsurat într-un calculator virtual).
+
+**Noutăți**
+
+- Instalatorul poate adăuga și celălalt desktop. Ai nevoie de internet, iar la autentificare alegi cu care intri.
+- Mai ușor pentru calculatoarele slabe, în ambele ediții: memorie comprimată (zram), protecție când se umple memoria, mai puține servicii la pornire și un „Mod ușor” mai ușor.
+- Fundaluri noi, „Perișoare”, pentru aspectul întunecat și pentru cel luminos, plus pictograme noi pentru aplicații.
+- **Citește eticheta** (Super+Shift+T): selectezi o zonă de pe ecran și textul din ea ajunge în clipboard, fără internet.
+- **Calendarul bucătăriei**: sărbători legale, zile de nume și posturi, în calendarul de la ceas.
+- **Cursul zilei** de la BNR, în Pipeta și în căutarea rapidă (Super+K).
+- **Fără ceapă**: oprește o oră notificările unei aplicații. **Foc continuu** îți arată ce program ține calculatorul treaz.
+- Sunete de bucătărie și căutare cu cuvinte românești în meniu.
+
+Citește eticheta, Calendarul bucătăriei, Fără ceapă, Foc continuu și căutarea rapidă sunt doar în Bors Desktop.
+
+**Reparate**
+
+- Instalatorul nu mai spune că nu există internet atunci când există, este tradus în română și nu mai este acoperit de economizorul de ecran.
+- „S-a ars ciorba!” nu mai apare din când în când la pornire pe un calculator sănătos.
+
+**Ai deja CiorbaOS?** Primești 2.0 ca actualizare din Ciorba Store sau din Actualizator și rămâi pe Bors Desktop. Fă întâi o copie a fișierelor importante.
+
+**Ce nu am testat încă:** instalarea pe ARM, calculatoare reale (testele au rulat în calculatoare virtuale), instalarea lângă alt sistem, partiționarea manuală și criptarea discului. Încearcă întâi sesiunea live.
