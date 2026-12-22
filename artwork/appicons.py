@@ -284,6 +284,43 @@ def everything():
         f'<circle cx="190" cy="318" r="14" fill="{TOMATO}"/><circle cx="256" cy="346" r="14" fill="{PARSLEY}"/><circle cx="322" cy="318" r="14" fill="{LEMON}"/>'), "ev")
 
 
+def screenshot():
+    """Poză la oală (XFCE screenshooter): a camera pointed at a pot, the lens is the pot's lid."""
+    return tile("#E2734A", "#A8381C", (
+        f'<rect x="184" y="132" width="144" height="60" rx="18" fill="{CREAM_2}"/>'
+        f'<rect x="96" y="168" width="320" height="222" rx="42" fill="{CREAM}"/>'
+        f'<circle cx="256" cy="278" r="84" fill="{BROTH}" stroke="{CREAM_2}" stroke-width="14"/>'
+        f'<circle cx="256" cy="278" r="50" fill="{TOMATO}"/>'
+        f'<circle cx="238" cy="260" r="14" fill="#fff" opacity=".45"/>'
+        f'<circle cx="370" cy="214" r="13" fill="{LEMON}"/>'), "ss")
+
+
+def tray():
+    """Tava (XFCE clipman, clipboard history): a serving platter under a cloche, the copies stay warm."""
+    return tile("#F2B54A", "#C47B1A", (
+        f'<ellipse cx="256" cy="330" rx="184" ry="42" fill="{CREAM_2}"/>'
+        f'<path d="M154 314a102 102 0 0 1 204 0Z" fill="{CREAM}"/>'
+        f'<path d="M180 290a80 80 0 0 1 60-58" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".6"/>'
+        f'<circle cx="256" cy="200" r="18" fill="{TOMATO}"/>'
+        f'<ellipse cx="256" cy="338" rx="184" ry="30" fill="{CREAM}"/>'
+        f'<ellipse cx="256" cy="338" rx="150" ry="20" fill="none" stroke="{CREAM_2}" stroke-width="8"/>'), "tg")
+
+
+def volume():
+    """Volum (pavucontrol, multimedia-volume-control): a loudspeaker with two sound waves, like a pot that sings."""
+    return tile("#8AB8F0", "#2F5FAE", (
+        f'<path d="M118 206H184L282 130V382L184 306H118Z" fill="{CREAM}" stroke="{CREAM}" stroke-width="24" stroke-linejoin="round"/>'
+        f'<path d="M322 204q34 52 0 104" fill="none" stroke="{LEMON}" stroke-width="24" stroke-linecap="round"/>'
+        f'<path d="M370 170q62 86 0 172" fill="none" stroke="{CREAM}" stroke-width="20" stroke-linecap="round" opacity=".9"/>'), "vo")
+
+
+def bluetooth():
+    """Bluetooth (blueman): the rune in cream, with a tomato dot where the pairing happens."""
+    return tile("#5C9DE8", "#1F4E8C", (
+        f'<path d="M190 178L322 306L256 372V140L322 206L190 334" fill="none" stroke="{CREAM}" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="256" cy="256" r="18" fill="{TOMATO}" stroke="{CREAM}" stroke-width="6"/>'), "bt")
+
+
 # ------------------------------------------------- the drawer and the spice rack --
 def help_book():
     """Bunica (Help/yelp): grandma's cookbook, she knows the answer to everything."""
@@ -396,6 +433,104 @@ def process_thermometer():
         f'<path d="M150 372h36" stroke="{CREAM}" stroke-width="12" stroke-linecap="round"/>'), "ht")
 
 
+# ------------------------------------------------------------- our own tools --
+def startup():
+    """Ce fierbe la pornire: a lidded pot on a small flame, what is cooking when the computer starts."""
+    return tile("#4E6E8E", "#22364C", (
+        f'<path d="M212 142c-16-18 16-30 0-52M300 142c-16-18 16-30 0-52" fill="none" stroke="{CREAM}" stroke-width="14" stroke-linecap="round" opacity=".7"/>'
+        f'<circle cx="256" cy="160" r="18" fill="{CREAM_2}"/><rect x="132" y="170" width="248" height="34" rx="17" fill="{CREAM_2}"/>'
+        f'<path d="M146 214H366V288a46 46 0 0 1-46 46H192a46 46 0 0 1-46-46Z" fill="{CREAM}"/>'
+        f'<rect x="98" y="228" width="54" height="28" rx="14" fill="{CREAM}"/><rect x="360" y="228" width="54" height="28" rx="14" fill="{CREAM}"/>'
+        f'<path d="M256 348c26 28 40 44 40 62a40 34 0 0 1-80 0c0-18 14-34 40-62Z" fill="{CARROT}"/>'
+        f'<path d="M256 386c12 13 18 22 18 30a18 16 0 0 1-36 0c0-8 6-17 18-30Z" fill="{LEMON}"/>'
+        f'<path d="M140 444H372" stroke="{CREAM}" stroke-width="14" stroke-linecap="round" opacity=".6"/>'), "su")
+
+
+def updater():
+    """Actualizator: a bowl with a big arrow going up, a new helping of the system."""
+    return tile("#4FA98A", "#1F6450", (
+        f'<path d="M256 80L348 178H290V262H222V178H164Z" fill="{LEMON}" stroke="{LEMON}" stroke-width="16" stroke-linejoin="round"/>'
+        f'<path d="M96 290H416c0 72-62 122-160 122S96 362 96 290Z" fill="{CREAM}"/>'
+        f'<ellipse cx="256" cy="290" rx="160" ry="26" fill="{TOMATO}" stroke="{CREAM}" stroke-width="10"/>'), "up")
+
+
+def cookbook():
+    """Cartea de bucate: an open recipe book in a green cover, a pot on the left page and the list of
+    ingredients on the right (Rețetar, the document viewer, is a plain brown book with lines)."""
+    dots = "".join(
+        f'<circle cx="290" cy="{y}" r="11" fill="{c}"/><path d="M314 {y}H{x}" stroke="#B89A66" stroke-width="13" stroke-linecap="round"/>'
+        for y, x, c in ((188, 376, TOMATO), (236, 356, PARSLEY), (284, 372, CARROT), (332, 344, LEMON)))
+    return tile("#F08A4A", "#C0461C", (
+        f'<rect x="70" y="120" width="372" height="290" rx="28" fill="#3F6E2A"/>'
+        f'<path d="M256 146H104a12 12 0 0 0-12 12V376a12 12 0 0 0 12 12H256Z" fill="{CREAM}"/>'
+        f'<path d="M256 146H408a12 12 0 0 1 12 12V376a12 12 0 0 1-12 12H256Z" fill="{CREAM}"/>'
+        f'<path d="M256 146V388" stroke="{CREAM_2}" stroke-width="8"/>'
+        f'<path d="M150 222c-10-14 10-22 0-38M198 222c-10-14 10-22 0-38" fill="none" stroke="{TOMATO}" stroke-width="11" stroke-linecap="round"/>'
+        f'<rect x="114" y="240" width="120" height="20" rx="10" fill="{BROTH_2}"/>'
+        f'<path d="M126 266H222V310a26 26 0 0 1-26 26H152a26 26 0 0 1-26-26Z" fill="{TOMATO}"/>'
+        + dots +
+        f'<path d="M238 388h36v62l-18-15-18 15Z" fill="{LEMON}"/>'), "rb")
+
+
+def dictionary():
+    """DEX rapid: a thick dictionary with a big Ș on the cover."""
+    return tile("#46A3A8", "#1B5A66", (
+        f'<rect x="132" y="94" width="256" height="324" rx="30" fill="{CREAM_2}"/>'
+        f'<path d="M144 388H366" stroke="#B89A66" stroke-width="8" stroke-linecap="round"/>'
+        f'<rect x="124" y="86" width="256" height="280" rx="30" fill="{PAPRIKA}"/>'
+        f'<rect x="124" y="86" width="44" height="280" rx="22" fill="#000" opacity=".18"/>'
+        f'<path d="M314 158C292 130 222 134 222 178C222 222 316 206 316 254C316 300 236 304 212 272" fill="none" stroke="{CREAM}" stroke-width="30" stroke-linecap="round"/>'
+        f'<path d="M270 320c10 12 2 26-14 32" fill="none" stroke="{CREAM}" stroke-width="18" stroke-linecap="round"/>'), "dx")
+
+
+def connect():
+    """Ciorba Connect: a phone sending its signal to the pot."""
+    return tile("#7C82E2", "#3B3D9C", (
+        f'<rect x="126" y="92" width="180" height="328" rx="36" fill="{CREAM}"/>'
+        f'<rect x="146" y="132" width="140" height="232" rx="12" fill="{BROTH}"/>'
+        f'<path d="M188 112H244" stroke="{CREAM_2}" stroke-width="10" stroke-linecap="round"/><circle cx="216" cy="392" r="14" fill="{CREAM_2}"/>'
+        f'<path d="M172 244H260c0 34-18 54-44 54s-44-20-44-54Z" fill="{TOMATO}"/>'
+        f'<path d="M216 224c-9-12 9-20 0-34" fill="none" stroke="{CREAM}" stroke-width="10" stroke-linecap="round"/>'
+        f'<path d="M336 206q34 50 0 100M376 172q62 84 0 168" fill="none" stroke="{LEMON}" stroke-width="22" stroke-linecap="round"/>'), "cn")
+
+
+def cleanup():
+    """Curățenie: a broom and the sparkle it leaves behind."""
+    def spark(x, y, r):
+        k = r * .28
+        return (f'<path d="M{x} {y - r}L{x + k} {y - k}L{x + r} {y}L{x + k} {y + k}L{x} {y + r}'
+                f'L{x - k} {y + k}L{x - r} {y}L{x - k} {y - k}Z" fill="{CREAM}"/>')
+    return tile("#5CC1D6", "#1F7A94", (
+        f'<g transform="rotate(38 256 256)">'
+        f'<rect x="240" y="52" width="32" height="220" rx="16" fill="{WOOD}"/>'
+        f'<path d="M212 258H300L350 410a14 14 0 0 1-14 18H176a14 14 0 0 1-14-18Z" fill="{LEMON}"/>'
+        f'<path d="M222 320L204 420M256 320V420M290 320L308 420" stroke="#B9801C" stroke-width="10" stroke-linecap="round"/>'
+        f'<rect x="204" y="258" width="104" height="44" rx="16" fill="{TOMATO}"/></g>'
+        + spark(376, 344, 44) + spark(412, 254, 22) + spark(132, 156, 30)), "cu")
+
+
+def pipette():
+    """Pipetă și Convertor: a dropper letting one drop of colour fall."""
+    return tile("#8A6FC0", "#46306E", (
+        f'<g transform="rotate(45 256 256)">'
+        f'<rect x="212" y="52" width="88" height="112" rx="44" fill="{TOMATO}"/>'
+        f'<rect x="184" y="150" width="144" height="40" rx="20" fill="{CREAM_2}"/>'
+        f'<path d="M222 190H290V340L266 398H246L222 340Z" fill="{CREAM}"/>'
+        f'<path d="M234 270H278V336L260 382H252L234 336Z" fill="{LEMON}"/></g>'
+        f'<path d="M122 346c22 30 32 46 32 60a32 30 0 0 1-64 0c0-14 10-30 32-60Z" fill="{LEMON}" stroke="{CREAM}" stroke-width="8"/>'), "pp")
+
+
+def soup_of_the_day():
+    """Ciorba zilei: a calendar page with today's bowl on it."""
+    return tile("#F7BE4C", "#D9801C", (
+        f'<rect x="108" y="110" width="296" height="304" rx="34" fill="{CREAM}"/>'
+        f'<path d="M108 196V144a34 34 0 0 1 34-34H370a34 34 0 0 1 34 34v52Z" fill="{TOMATO}"/>'
+        f'<rect x="162" y="82" width="28" height="62" rx="14" fill="{CREAM_2}"/><rect x="322" y="82" width="28" height="62" rx="14" fill="{CREAM_2}"/>'
+        f'<path d="M216 272c-12-16 12-24 0-42M256 272c-12-16 12-24 0-42M296 272c-12-16 12-24 0-42" fill="none" stroke="{PAPRIKA}" stroke-width="12" stroke-linecap="round"/>'
+        f'<path d="M160 292H352c0 54-38 88-96 88s-96-34-96-88Z" fill="{PAPRIKA}"/>'
+        f'<circle cx="222" cy="322" r="11" fill="{LEMON}"/><circle cx="266" cy="340" r="11" fill="{PARSLEY}"/><circle cx="300" cy="316" r="11" fill="{CREAM}"/>'), "cz")
+
+
 # --------------------------------------------------- our own apps (logo + badge) --
 def brand_badge(glyph, viewbox, inner):
     g = {
@@ -403,8 +538,9 @@ def brand_badge(glyph, viewbox, inner):
         "welcome": '<path d="M-30 -2L-8 22L32 -26" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>',
         "install": ('<path d="M0 -30V14M-22 -8L0 18L22 -8" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'
                     '<path d="M-30 32H30" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'),
+        "about": '<path d="M0 -6V30" stroke="#fff" stroke-width="15" stroke-linecap="round"/><circle cy="-29" r="9" fill="#fff"/>',
     }[glyph]
-    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57"}[glyph]
+    colour = {"store": PARSLEY, "welcome": "#3F7FBF", "install": "#2E8B57", "about": "#B8321E"}[glyph]
     return tile("#5B3022", "#2B1810", (
         f'<svg x="86" y="64" width="340" height="340" viewBox="{viewbox}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
         f'<g transform="translate(394 394)"><circle r="76" fill="{colour}" stroke="{CREAM}" stroke-width="10"/>'
@@ -430,6 +566,15 @@ APP_ICONS = {
     "jockey": drivers,      # "Drivere" (Additional Drivers)
     "org.gnome.DejaDup": backups,   # "Murături" (Déjà Dup backups)
     "os.ciorba.Gusturi": gusturi,   # "Gusturi" (our own quick settings)
+    # our other tools (Icon= in overlay/usr/share/applications; "Despre CiorbaOS" is a logo badge, see generate.py)
+    "os.ciorba.Startup": startup,
+    "os.ciorba.Upgrade": updater,
+    "os.ciorba.Cheatsheet": cookbook,
+    "os.ciorba.Dex": dictionary,
+    "os.ciorba.Connect": connect,
+    "os.ciorba.Clean": cleanup,
+    "os.ciorba.Pipeta": pipette,
+    "os.ciorba.CiorbaZilei": soup_of_the_day,
     # the rest of the grid (names from rename-apps.py; folders in /etc/dconf/db/local.d/10-ciorba-app-folders)
     "org.gnome.Yelp": help_book,            # "Bunica" (Help)
     "org.gnome.Extensions": extensions,     # "Ingrediente" (Extensions)
@@ -439,6 +584,20 @@ APP_ICONS = {
     "org.gnome.Characters": alphabet_soup,  # "Supă cu litere" (Characters)
     "org.gnome.font-viewer": fonts,         # "Tăiței" (Fonts)
     "htop": process_thermometer,            # "Termometrul" (htop)
+    # XFCE apps (the Polonic edition). Names are the Icon= values of the noble .desktop files; the
+    # ones that reuse a glyph above are aliases, so no drawing is duplicated.
+    "org.xfce.thunar": files,                       # Cămara (Thunar)
+    "org.xfce.terminal": terminal,                  # Oala (xfce4-terminal)
+    "org.xfce.mousepad": text_editor,               # Lingura (Mousepad)
+    "org.xfce.ristretto": image_viewer,             # Vitrina (Ristretto)
+    "org.xfce.taskmanager": system_monitor,         # Cuptor (xfce4-taskmanager)
+    "org.xfce.screenshooter": screenshot,           # Poză la oală (xfce4-screenshooter)
+    "org.xfce.settings.manager": settings,          # Condimente (xfce-settings-manager)
+    "xfce4-clipman-plugin": tray,                   # Tava (xfce4-clipman)
+    "galculator": calculator,                       # Abac (galculator)
+    "mpv": video,                                   # Televizorul (mpv, same as Totem)
+    "blueman": bluetooth,                           # Bluetooth (blueman-manager)
+    "multimedia-volume-control": volume,            # Volum (pavucontrol)
 }
 
 
@@ -467,7 +626,8 @@ def write_theme_icons(dest_dir):
             f.write(fn())
 
 
-def contact_sheet(out_png, size=160):
+def sheet_svg(size=160):
+    """Every APP_ICONS drawing on one dark board, as one SVG string (for eyeballing the set)."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         write_theme_icons(d)
@@ -486,8 +646,15 @@ def contact_sheet(out_png, size=160):
             inner = data[data.index(">") + 1:data.rindex("</svg>")]
             parts.append(f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="0 0 512 512">{inner}</svg>')
         parts.append("</svg>")
+        return "".join(parts)
+
+
+def contact_sheet(out_png, size=160):
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
         sheet = os.path.join(d, "sheet.svg")
-        open(sheet, "w", encoding="utf-8").write("".join(parts))
+        with open(sheet, "w", encoding="utf-8") as f:
+            f.write(sheet_svg(size))
         subprocess.run(["rsvg-convert", "-o", out_png, sheet], check=True)
 
 

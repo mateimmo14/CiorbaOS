@@ -8,7 +8,8 @@ Usage: generate.py <output-root>
 
 Where the pixels come from:
   assets/logo.svg           the vector brand logo           -> full-colour logo variants below
-  assets/wallpaper-*.webp   the two wallpapers (supplied)    -> desktop wallpapers, GRUB background
+  assets/wallpaper-*.webp   photo wallpapers (supplied)      -> desktop wallpapers, GRUB background
+                            (the newest release pair from releases.py, if present, is the default)
   everything else           drawn from code                  -> app icons (appicons.py), spinner, installer slides...
 
 Needs: python3, python3-pil, rsvg-convert (package librsvg2-bin).
@@ -23,6 +24,8 @@ from PIL import Image, ImageEnhance, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import appicons  # noqa: E402  (stock-app icon set)
+import releases  # noqa: E402  (per-release default wallpapers)
+import sounds  # noqa: E402  (kitchen sound theme, stdlib only)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(REPO, "assets")
@@ -178,43 +181,51 @@ def bowl(cx, cy, scale=1.0, steam=True, rim="#FFF4DE", body="#FFF4DE", shade="#E
     return "\n".join(g)
 
 
-# ------------------------------------------------------------ wallpapers --
-def wallpaper(kind, W=3840, H=2160):
+# ------------------------------------------------------ installer slides --
+# 3:2 like the slide area of Calamares' slideshow; its caption bar covers the lowest fifth.
+SLIDE_W, SLIDE_H = 1500, 1000
+
+
+def place(svg, x, y, size):
+    """Nest one of the 512 px app tiles (appicons.py) in a bigger drawing."""
+    return svg.replace('width="512" height="512"', f'x="{x}" y="{y}" width="{size}" height="{size}"', 1)
+
+
+def slide(kind):
+    """One picture per caption: "seara" the desktop (a bowl of ciorba), "smantana" Ciorba Store (the store
+    among apps), "bors" almost done (the pot is still on the flame). Everything sits above the caption bar."""
+    W, H = SLIDE_W, SLIDE_H
     if kind == "seara":      # dark, dusk-red
         stops = [(0, "#1A0C09"), (0.55, "#3C1A12"), (1, "#6B2A1A")]
         glow = TOMATO
         band_fg, band_bg, band_ac = TOMATO, "#2B1810", LEMON
-        ground = "#25120C"
     elif kind == "smantana":  # light, creamy
         stops = [(0, "#FFF9EC"), (0.6, "#FBE8C4"), (1, "#F2CE98")]
         glow = "#FFD08A"
         band_fg, band_bg, band_ac = PAPRIKA, SMANTANA, PARSLEY
-        ground = "#EBC48A"
     else:                     # "bors": green/lemon, herby
         stops = [(0, "#10230F"), (0.55, "#27501E"), (1, "#4B7F2B")]
         glow = LEMON
         band_fg, band_bg, band_ac = LEMON, "#16300F", TOMATO
-        ground = "#12290D"
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">']
     svg.append('<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
                + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + '</linearGradient>'
-               f'<radialGradient id="glow" cx="0.5" cy="0.55" r="0.55"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/>'
+               f'<radialGradient id="glow" cx="0.5" cy="0.45" r="0.55"><stop offset="0" stop-color="{glow}" stop-opacity="0.55"/>'
                f'<stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient></defs>')
     svg.append(f'<rect width="{W}" height="{H}" fill="url(#bg)"/>')
     svg.append(f'<rect width="{W}" height="{H}" fill="url(#glow)"/>')
-    # big soft sun-like circles for depth
-    for (x, y, r, o) in [(520, 520, 380, .06), (3300, 420, 260, .07), (3000, 1500, 520, .05), (700, 1500, 420, .05)]:
-        svg.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" opacity="{o}"/>')
-    # table
-    svg.append(f'<rect x="0" y="1820" width="{W}" height="{H-1820}" fill="{ground}" opacity="0.85"/>')
-    # folk bands top and bottom
-    svg.append(folk_band(0, 0, W, 90, band_fg, band_bg, band_ac))
-    svg.append(folk_band(0, H - 135, W, 90, band_fg, band_bg, band_ac))
-    light = kind == "smantana"
-    svg.append(bowl(W / 2, 1180, 1.25, uid="w",
-                    rim="#FFFFFF" if light else SMANTANA,
-                    body=SMANTANA if light else "#FBEBCB",
-                    shade="#E9D3A8" if light else "#D9BE8E"))
+    svg.append(folk_band(0, 0, W, 60, band_fg, band_bg, band_ac))
+    if kind == "seara":
+        svg.append(bowl(W / 2, 450, 0.55, uid="w", body="#FBEBCB", shade="#D9BE8E"))
+    elif kind == "smantana":
+        svg.append(place(badge_icon("store"), 560, 260, 380))
+        apps = ("org.gnome.Nautilus", "org.gnome.Epiphany", "org.gnome.Totem",
+                "org.gnome.Calculator", "org.gnome.eog", "org.gnome.TextEditor")
+        spots = ((150, 180), (320, 380), (150, 570), (1150, 180), (980, 380), (1150, 570))
+        for name, (x, y) in zip(apps, spots):
+            svg.append(place(appicons.APP_ICONS[name](), x, y, 200))
+    else:
+        svg.append(place(appicons.startup(), 450, 160, 600))
     svg.append('</svg>')
     return "\n".join(svg)
 
@@ -329,27 +340,8 @@ def landscape(sky, horizon, far, near, ink):
 
 
 def sound_theme(root):
-    import struct
-    import wave
-    base = os.path.join(root, "sounds", "Ciorba")
-    os.makedirs(os.path.join(base, "stereo"), exist_ok=True)
-    write(os.path.join(base, "index.theme"),
-          "[Sound Theme]\nName=Ciorba\nInherits=Yaru,freedesktop\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n")
-    # Two inharmonic partials give each strike a ceramic ring.
-    for event, notes in {"desktop-login": (523, 659, 784), "message": (880, 659),
-                         "power-plug": (587, 880), "dialog-error": (440, 330)}.items():
-        with wave.open(os.path.join(base, "stereo", event + ".wav"), "wb") as stream:
-            stream.setparams((1, 2, 24000, 0, "NONE", ""))
-            samples = []
-            for i in range(24000):
-                value = 0
-                for j, hz in enumerate(notes):
-                    t = i / 24000 - j * .135
-                    if t >= 0:
-                        phase = math.tau * hz * t
-                        value += min(1, t * 500) * math.exp(-10*t) * (math.sin(phase) + .27*math.sin(2.71*phase))
-                samples.append(round(6700 * value))
-            stream.writeframes(struct.pack("<24000h", *samples))
+    # The kitchen sound theme is synthesised in artwork/sounds.py (stdlib only, deterministic).
+    sounds.write_theme(os.path.join(root, "sounds", "Ciorba"))
 
 
 def main(out):
@@ -365,7 +357,12 @@ def main(out):
     wdir = os.path.join(out, sh, "backgrounds/ciorba")
     xml = ['<?xml version="1.0"?>', '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">', "<wallpapers>"]
     sound_theme(os.path.join(out, sh))
-    images = {name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()}
+    try:
+        images, defaults = releases.release_wallpapers(ASSETS)
+    except ValueError as e:
+        sys.exit(str(e))
+    images.update({name: (os.path.join(ASSETS, asset), title) for name, (asset, title) in WALLPAPERS.items()})
+    default_dark_source = images[defaults["dark"]][0]
     for name, (title, *colors) in SEASONS.items():
         svg = os.path.join(tmp, name + ".svg")
         write(svg, landscape(*colors))
@@ -379,6 +376,13 @@ def main(out):
     <filename>/usr/share/backgrounds/ciorba/{name}.jpg</filename><options>zoom</options>
     <shade_type>solid</shade_type><pcolor>#2B1810</pcolor><scolor>#2B1810</scolor></wallpaper>""")
     xml.append("</wallpapers>")
+    # default-dark/-light.jpg: what the defaults point at, so a new release changes nothing outside artwork/
+    for folder in (wdir, os.path.join(out, sh, "ciorba-welcome/previews")):
+        for variant, alias in releases.ALIASES.items():
+            link = os.path.join(folder, alias + ".jpg")
+            if os.path.lexists(link):
+                os.remove(link)
+            os.symlink(defaults[variant] + ".jpg", link)
     write(os.path.join(out, sh, "gnome-background-properties/ciorba-wallpapers.xml"), "\n".join(xml))
 
     # --- logo, icon theme -----------------------------------------------------------------
@@ -409,6 +413,7 @@ def main(out):
         write(os.path.join(ciorba_icons, f"places/{name}.svg"), symbolic_svg())
     # icons for the stock apps, under their real icon names, so the Ciorba theme beats Yaru's
     appicons.write_theme_icons(os.path.join(ciorba_icons, "apps"))
+    write(os.path.join(ciorba_icons, "apps/os.ciorba.About.svg"), badge_icon("about"))
 
     # shell extension icon (monochrome, hand-drawn)
     ext = os.path.join(out, sh, "gnome-shell/extensions/bors-shell@ciorba.os/icons")
@@ -436,7 +441,7 @@ def main(out):
         render(p, os.path.join(ply, f"spinner-{i}.png"), w=64, h=64)
 
     # --- GRUB (ISO menu) background, 1920x1080, from the dark wallpaper -----------------------
-    grub_background(os.path.join(ASSETS, "wallpaper-dark.webp"), os.path.join(out, "grub-bg.png"))
+    grub_background(default_dark_source, os.path.join(out, "grub-bg.png"))
 
     # --- Calamares branding: logo from the SVG, welcome art + slides drawn from code -----------
     cal = os.path.join(out, sh, "calamares/branding/ciorba")
@@ -455,8 +460,8 @@ def main(out):
     render(wel, os.path.join(cal, "welcome.png"))
     for n, (kind, cap) in enumerate((("seara", "slide1"), ("smantana", "slide2"), ("bors", "slide3")), 1):
         sl = os.path.join(tmp, f"{cap}.svg")
-        write(sl, wallpaper(kind, 1280, 720))
-        render(sl, os.path.join(cal, f"{cap}.png"), w=1280, h=720)
+        write(sl, slide(kind))
+        render(sl, os.path.join(cal, f"{cap}.png"), w=SLIDE_W, h=SLIDE_H)
 
     shutil.rmtree(tmp)
     print("artwork rendered into", out)

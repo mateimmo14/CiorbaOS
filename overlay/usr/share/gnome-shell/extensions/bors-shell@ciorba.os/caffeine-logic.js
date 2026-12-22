@@ -8,6 +8,22 @@ export const CAFFEINE_DURATIONS = [
     {minutes: 120, label: '2 ore'},
 ];
 
+export const AWAKE_INHIBIT_FLAGS = 4 | 8; // GNOME SessionManager suspend and idle flags
+
+export function awakeInhibitorLabels(inhibitors, appName) {
+    const labels = new Set();
+    for (const {appId, reason, flags} of inhibitors) {
+        if (!(flags & AWAKE_INHIBIT_FLAGS))
+            continue;
+        const name = appId === 'bors-shell@ciorba.os'
+            ? 'Bors Desktop'
+            : appName(appId) || appId || 'Aplicație necunoscută';
+        const detail = reason.replace(/\s+/gu, ' ').trim();
+        labels.add(detail ? `${name} — ${detail}` : name);
+    }
+    return [...labels].sort((a, b) => a.localeCompare(b, 'ro'));
+}
+
 export function caffeineUntil(minutes, nowSec) {
     if (!Number.isFinite(minutes) || minutes <= 0)
         return 0;

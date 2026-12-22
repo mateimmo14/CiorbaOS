@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {
     CAFFEINE_DURATIONS,
+    awakeInhibitorLabels,
     caffeineRemainingRo,
     caffeineUntil,
     isCaffeineExpired,
@@ -35,5 +36,18 @@ assert.equal(caffeineRemainingRo(1000 + 45 * 60, 1000), '45 min');
 assert.equal(caffeineRemainingRo(1000 + 60 * 60, 1000), '1 h');
 assert.equal(caffeineRemainingRo(1000 + 75 * 60, 1000), '1 h 15 min');
 assert.equal(caffeineRemainingRo(1000 + 120 * 60, 1000), '2 h');
+
+assert.deepEqual(awakeInhibitorLabels([
+    {appId: 'player', reason: '  Redare\nvideo  ', flags: 8},
+    {appId: 'player', reason: 'Redare video', flags: 4},
+    {appId: 'logout-only', reason: 'Se salvează', flags: 1},
+    {appId: 'bors-shell@ciorba.os', reason: 'Foc continuu activ', flags: 12},
+    {appId: '', reason: '', flags: 8},
+], id => id === 'player' ? 'Televizorul' : null), [
+    'Aplicație necunoscută',
+    'Bors Desktop — Foc continuu activ',
+    'Televizorul — Redare video',
+]);
+assert.deepEqual(awakeInhibitorLabels([], () => null), []);
 
 console.log('caffeine-logic: ok');

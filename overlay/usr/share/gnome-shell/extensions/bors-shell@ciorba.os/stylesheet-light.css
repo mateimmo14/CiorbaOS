@@ -196,6 +196,9 @@ stage { color: #2B1810; }
 
 #dash .dash-background { background-color: rgba(255, 244, 222, 0.92); border: 1px solid rgba(43, 24, 16, 0.10); }
 #dash .dash-separator { background-color: rgba(43, 24, 16, 0.15); }
+/* the apps button is a symbolic bowl: white by default, unreadable on the sour-cream dock */
+#dash .show-apps .overview-icon,
+#dash .show-apps .show-apps-icon { color: #B8321E; }
 .app-grid-running-dot { background-color: #E2552B; }
 
 /* ---- OSD, switchers, dialogs, tooltips ----------------------------------------------------- */
@@ -233,3 +236,12 @@ StScrollBar StButton#vhandle,
 StScrollBar StButton#hhandle { background-color: rgba(43, 24, 16, 0.25); }
 StScrollBar StButton#vhandle:hover,
 StScrollBar StButton#hhandle:hover { background-color: rgba(43, 24, 16, 0.45); }
+
+/* ---- Calendarul bucătăriei ------------------------------------------------------------------ */
+.ciorba-calendar { background-color: rgba(43, 24, 16, 0.06); color: #2B1810; border: 1px solid rgba(43, 24, 16, 0.12); }
+.ciorba-calendar-title,
+.ciorba-calendar-next { color: rgba(43, 24, 16, 0.70); }
+.ciorba-calendar-holiday { color: #B8321E; }
+.ciorba-calendar-fasting { background-color: rgba(43, 24, 16, 0.08); color: #2B1810; }
+.ciorba-calendar-fasting:hover,
+.ciorba-calendar-fasting:focus { background-color: rgba(43, 24, 16, 0.16); }

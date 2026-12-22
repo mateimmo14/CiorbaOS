@@ -285,7 +285,8 @@
       "source": "flatpak",
       "ref": "org.kde.kdenlive",
       "icon": "kdenlive",
-      "summary": "A powerful non-linear video editor."
+      "summary": "A powerful non-linear video editor.",
+      "alt": {"source": "apt", "ref": "kdenlive", "summary": "Un editor video neliniar puternic."}
     },
     {
       "id": "handbrake",
@@ -338,6 +339,7 @@
       "ref": "net.lutris.Lutris",
       "icon": "net.lutris.Lutris",
       "summary": "One launcher for all your games, native and Windows.",
+      "alt": {"source": "apt", "ref": "lutris", "summary": "Un singur lansator pentru toate jocurile tale, native sau de Windows."},
       "arches": [
         "x86_64"
       ]
@@ -404,7 +406,8 @@
       "source": "flatpak",
       "ref": "org.gnome.Builder",
       "icon": "org.gnome.Builder",
-      "summary": "An IDE made for GNOME."
+      "summary": "An IDE made for GNOME.",
+      "alt": {"source": "apt", "ref": "gnome-builder", "summary": "Un mediu de dezvoltare făcut pentru GNOME."}
     },
     {
       "id": "build-essential",
@@ -513,6 +516,17 @@
       "ref": "btop",
       "icon": "utilities-system-monitor",
       "summary": "Un monitor de resurse frumos, pentru terminal."
+    },
+    {
+      "id": "deja-dup",
+      "name": "Murături",
+      "category": "system",
+      "source": "apt",
+      "ref": "deja-dup",
+      "icon": "org.gnome.DejaDup",
+      "summary": "Copii de rezervă ale fișierelor tale.",
+      "featured": true,
+      "desktops": ["polonic"]
     },
     {
       "id": "flatseal",

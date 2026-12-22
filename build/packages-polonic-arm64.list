@@ -1,0 +1,3 @@
+# Extra packages for the Polonic arm64 image (added on top of packages.list and packages-polonic.list).
+# The Intel VA drivers do not exist for arm64.
+mesa-va-drivers

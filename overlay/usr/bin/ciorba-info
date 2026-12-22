@@ -16,6 +16,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_diag as diag  # noqa: E402
 import ciorba_look as look  # noqa: E402
+import ciorba_session  # noqa: E402
 
 EXTENSION = "gsconnect@andyholmes.github.io"
 
@@ -40,11 +41,15 @@ def hardware():
             cpu = line.partition(":")[2].strip()
             break
     memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    return [("Procesor", cpu), ("Memorie", f"{memory / 2**30:.1f} GiB".replace(".", ",")),
+    return [("Desktop", ciorba_session.desktop_name()), ("Procesor", cpu), ("Memorie", f"{memory / 2**30:.1f} GiB".replace(".", ",")),
             ("Nucleu", platform.release()), ("Arhitectură", platform.machine())]
 
 
 def connection(page):
+    if ciorba_session.session() == "polonic":  # GSConnect is a GNOME Shell extension
+        page.add(Adw.PreferencesGroup(title="Telefonul tău",
+            description="Ciorba Connect are nevoie de Bors Desktop. În Polonic Desktop nu poți asocia telefonul de aici."))
+        return
     group = Adw.PreferencesGroup(title="Telefonul tău",
         description="Instalează KDE Connect pe telefon și conectează ambele dispozitive la aceeași rețea Wi-Fi. "
                     "Activează GSConnect, alege telefonul și confirmă asocierea pe ambele dispozitive.")
@@ -258,7 +263,7 @@ def activate(app):
         taps.connect("pressed", lambda _, count, x, y: reveal.set_reveal_child(True) if count == 3 else None)
         crest.add_controller(taps)
         header.add(crest)
-        header.add(Gtk.Label(label="CiorbaOS 1.0.0 „Burtă”", css_classes=["title-1"]))
+        header.add(Gtk.Label(label="CiorbaOS 2.0.0 „Perișoare”", css_classes=["title-1"]))
         header.add(reveal)
         about(about_page)
 
@@ -275,5 +280,6 @@ def activate(app):
 if __name__ == "__main__":
     connect = "--connect" in sys.argv
     app = Adw.Application(application_id="os.ciorba.Connect" if connect else "os.ciorba.About")
+    Gtk.Window.set_default_icon_name(app.get_application_id())  # Polonic's taskbar shows the window's own icon
     app.connect("activate", activate)
     sys.exit(app.run(sys.argv[:1]))

@@ -17,10 +17,12 @@ try:
     import ciorba_look as look
 except ImportError:
     look = None
+import ciorba_session  # noqa: E402
 
 SHORTCUTS = [
     ("Super+K", "Căutare rapidă + convertor", "Deschide meniul de căutare rapidă și convertor din colțul ecranului."),
     ("Super+V", "Tava — istoric clipboard", "Deschide istoricul de clipboard (tava cu de toate)."),
+    ("Super+Shift+T", "Citește eticheta", "Alege o zonă de pe ecran și copiază textul din ea."),
     ("Super+/", "Cartea de bucate", "Deschide acest manual de scurtături și dicționar de nume."),
     ("Super", "Prezentare generală", "Arată toate ferestrele deschise și spațiile de lucru."),
     ("Super+L", "Blocare ecran", "Blochează ecranul imediat."),
@@ -53,6 +55,53 @@ DICTIONARY = [
     ("DEX rapid", "Dicționar & diacritice", "Dicționar și caractere speciale / diacritice.", "org.gnome.Characters.desktop"),
     ("Ce fierbe la pornire", "Aplicații la pornire", "Gestionează ce aplicații pornesc automat la pornire.", "gnome-tweaks.desktop"),
 ]
+
+# Polonic Desktop: its own keys (etc/xdg/xdg-polonic/.../xfce4-keyboard-shortcuts.xml) and its own apps.
+POLONIC_SHORTCUTS = [
+    ("Super sau Alt+F1", "Meniul cu aplicații", "Deschide meniul; scrie ca să cauți o aplicație."),
+    ("Super+T", "Oala — terminal", "Merge și cu Ctrl+Alt+T."),
+    ("Super+E", "Cămara — fișiere", "Deschide managerul de fișiere."),
+    ("Super+L", "Blocare ecran", "Blochează ecranul imediat."),
+    ("Super+← / →", "Împarte fereastra stânga/dreapta", "Ancorează fereastra curentă pe jumătatea ecranului."),
+    ("Super+↑ / ↓", "Împarte fereastra sus/jos", "Ancorează fereastra curentă în jumătatea de sus sau de jos."),
+    ("Super+D", "Arată desktopul", "Ascunde ferestrele; apasă din nou ca să revină."),
+    ("Alt+Tab", "Comută ferestre", "Comută rapid între ferestrele deschise."),
+    ("Alt+F4", "Închide fereastra", "Închide fereastra curentă."),
+    ("Print", "Poză la oală — captură ecran", "Cu Shift alegi o zonă, cu Alt iei doar fereastra curentă."),
+    ("Super+P", "Ecrane", "Alege cum folosești un al doilea ecran."),
+    ("Super+R", "Pornește o comandă", "Caută și pornește un program după nume."),
+    ("Ctrl+Shift+Esc", "Cuptor — monitor de sistem", "Arată ce consumă procesorul și memoria."),
+]
+
+_POLONIC_CHANGES = {  # name: (real name, description or None to keep, desktop id)
+    "Cămara": ("Fișiere / Thunar", None, "thunar.desktop"),
+    "Oala": ("Terminal", "Terminalul în care poți rula comenzi.", "xfce4-terminal.desktop"),
+    "Lingura": ("Editor text / Mousepad", None, "org.xfce.mousepad.desktop"),
+    "Condimente": ("Setări de sistem", "Setările sistemului (ecran, tastatură, mouse și altele).", "xfce-settings-manager.desktop"),
+    "Gusturi": ("Aspect și culoare", "Alege tema, culoarea și fundalul.", "os.ciorba.Gusturi.desktop"),
+    "Cuptor": ("Monitor de sistem", None, "xfce4-taskmanager.desktop"),
+    "Abac": ("Calculator", None, "galculator.desktop"),
+    "Televizorul": ("Videoclipuri / mpv", None, "mpv.desktop"),
+    "Pipeta": ("Selector culoare & convertor", "Lucrează cu coduri de culoare și convertește unități.", "os.ciorba.Pipeta.desktop"),
+    "DEX rapid": ("Dicționar & diacritice", None, "os.ciorba.Dex.desktop"),
+    "Ce fierbe la pornire": ("Aplicații la pornire", None, "os.ciorba.Startup.desktop"),
+}
+POLONIC_DICTIONARY = [
+    (name, *((real, desc, did) if name not in _POLONIC_CHANGES else
+             (_POLONIC_CHANGES[name][0], _POLONIC_CHANGES[name][1] or desc, _POLONIC_CHANGES[name][2])))
+    for name, real, desc, did in DICTIONARY if name != "Murături"  # backups are not in the Polonic image
+] + [
+    ("Vitrina", "Vizualizator de imagini", "Deschide pozele.", "org.xfce.ristretto.desktop"),
+    ("Poză la oală", "Captură de ecran", "Fotografiază ecranul, o fereastră sau o zonă.", "xfce4-screenshooter.desktop"),
+    ("Volum", "Control sunet", "Alege ieșirea de sunet și volumul fiecărei aplicații.", "pavucontrol.desktop"),
+]
+
+
+def tables():
+    """(shortcuts, dictionary) of the running session."""
+    if ciorba_session.session() == "polonic":
+        return POLONIC_SHORTCUTS, POLONIC_DICTIONARY
+    return SHORTCUTS, DICTIONARY
 
 
 class CheatsheetWindow(Adw.ApplicationWindow):
@@ -94,7 +143,8 @@ class CheatsheetWindow(Adw.ApplicationWindow):
         page1 = Adw.PreferencesPage()
         group1 = Adw.PreferencesGroup(title="Scurtături de tastatură", description="Combinații utile pentru navigare rapidă în CiorbaOS")
         self.shortcut_rows = []
-        for shortcut, title, desc in SHORTCUTS:
+        shortcuts, dictionary = tables()
+        for shortcut, title, desc in shortcuts:
             row = Adw.ActionRow(title=title, subtitle=desc)
             badge = Gtk.Label(label=shortcut, css_classes=["dim-label", "card"])
             badge.set_valign(Gtk.Align.CENTER)
@@ -107,7 +157,7 @@ class CheatsheetWindow(Adw.ApplicationWindow):
         page2 = Adw.PreferencesPage()
         group2 = Adw.PreferencesGroup(title="Dicționar de nume CiorbaOS", description="Corespondența dintre denumirile tradiționale și aplicațiile sistem")
         self.dict_rows = []
-        for name, real, desc, desktop_id in DICTIONARY:
+        for name, real, desc, desktop_id in dictionary:
             row = Adw.ActionRow(title=f"{name} ({real})", subtitle=desc)
             btn = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=f"Pornește {name}")
             btn.set_valign(Gtk.Align.CENTER)
@@ -161,5 +211,6 @@ def activate(app):
 
 if __name__ == "__main__":
     app = Adw.Application(application_id="os.ciorba.Cheatsheet")
+    Gtk.Window.set_default_icon_name(app.get_application_id())  # Polonic's taskbar shows the window's own icon
     app.connect("activate", activate)
     sys.exit(app.run(sys.argv[:1]))

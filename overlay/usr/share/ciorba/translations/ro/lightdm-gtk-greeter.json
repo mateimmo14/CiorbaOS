@@ -1,0 +1,26 @@
+{
+ "": "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n",
+ "Are you sure you want to close all programs and shut down the computer?": "Sigur vrei să închizi toate programele și să oprești calculatorul?",
+ "Enter your password": "Introdu parola",
+ "Enter your username": "Introdu numele de utilizator",
+ "Failed to authenticate": "Autentificarea nu a reușit",
+ "Failed to start session": "Sesiunea nu a putut porni",
+ "Guest Session": "Sesiune de oaspete",
+ "High Contrast": "Contrast ridicat",
+ "Large Text": "Text mare",
+ "Log In": "Autentificare",
+ "OK": "OK",
+ "On Screen Keyboard": "Tastatură pe ecran",
+ "Other": "Altul",
+ "Other...": "Altul…",
+ "Screen Reader": "Cititor de ecran",
+ "Shut Down": "Oprire",
+ "Shut Down...": "Oprire…",
+ "Unlock": "Deblochează",
+ "Warning: There is still %d user logged in.\u0000Warning: There are still %d users logged in.": [
+  "Atenție: %d utilizator este încă autentificat.",
+  "Atenție: %d utilizatori sunt încă autentificați.",
+  "Atenție: %d de utilizatori sunt încă autentificați."
+ ],
+ "Your password is incorrect. Please try again.": "Parola este greșită. Încearcă din nou."
+}

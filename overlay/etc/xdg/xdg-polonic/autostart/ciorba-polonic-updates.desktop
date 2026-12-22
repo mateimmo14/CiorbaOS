@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Type=Application
+Name=Actualizări CiorbaOS
+Comment=Anunță o dată pe zi că sunt actualizări
+Exec=/usr/lib/ciorba/polonic/update-notify --delay 120
+NoDisplay=true
+Terminal=false

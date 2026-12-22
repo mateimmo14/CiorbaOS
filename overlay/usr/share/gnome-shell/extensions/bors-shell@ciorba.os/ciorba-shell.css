@@ -102,3 +102,11 @@
 
 /* long plain-language lines in the panel menus wrap instead of stretching the menu */
 .bors-wrap { max-width: 22em; }
+
+/* Calendarul bucătăriei (kitchen-calendar.js), in the clock popup */
+.ciorba-calendar { padding: 10px 12px; spacing: 4px; border-radius: 8px; }
+.ciorba-calendar-title { font-weight: bold; }
+.ciorba-calendar-holiday { font-weight: bold; }
+.ciorba-calendar-fasting { padding: 4px 8px; border-radius: 6px; transition-duration: 150ms; }
+.ciorba-calendar-fasting-label { text-align: left; }
+.ciorba-calendar-next { font-size: 0.9em; }

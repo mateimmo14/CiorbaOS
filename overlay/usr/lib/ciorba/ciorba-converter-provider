@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""GNOME Shell SearchProvider2 D-Bus service for CiorbaOS offline conversions."""
+"""GNOME Shell SearchProvider2 D-Bus service for CiorbaOS conversions."""
 import os
 import shutil
 import subprocess
@@ -18,6 +18,7 @@ for _p in (_LIB_DIR, _HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import ciorba_bnr as bnr  # noqa: E402
 import ciorba_convert as conv  # noqa: E402
 
 BUS_NAME = "os.ciorba.Converter"
@@ -116,7 +117,12 @@ class ConverterProvider:
 
     def _query(self, terms):
         query = " ".join(terms or []).strip()
-        results = conv.convert_query(query)
+        rates = None
+        if conv.is_currency_query(query):
+            # Answer at once from the cache; new rates show up on a later query.
+            rates = bnr.load_cache()
+            bnr.refresh_async()
+        results = conv.convert_query(query, rates=rates)
         if len(self._cache) > 256:
             self._cache.clear()
         for item in results:

@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 mateimmo14
 [Desktop Entry]
 Type=Application
-Name=Actualizator CiorbaOS
+Name=Actualizator
 GenericName=Actualizare sistem
 Comment=Actualizare la o versiune nouă CiorbaOS fără reinstalare
 Keywords=upgrade;update;release;system;
 Exec=ciorba-upgrade
-Icon=system-software-update
+Icon=os.ciorba.Upgrade
 Terminal=false
 Categories=System;Settings;
 StartupNotify=true

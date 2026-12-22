@@ -154,7 +154,6 @@ details.faq-item p{margin:0;color:var(--text-muted);font-size:0.94rem}
 </a>
 <nav class="site-nav" aria-label="Navigare principală">
 <a href="index.html"><span data-lang="ro">Acasă</span><span data-lang="en">Home</span></a>
-<a href="preview.html"><span data-lang="ro">Încearcă în browser</span><span data-lang="en">Try in browser</span></a>
 <a href="docs.html" aria-current="page"><span data-lang="ro">Ghid de utilizare</span><span data-lang="en">User Guide</span></a>
 <a href="index.html#descarca"><span data-lang="ro">Descarcă</span><span data-lang="en">Download</span></a>
 </nav>
@@ -178,21 +177,17 @@ details.faq-item p{margin:0;color:var(--text-muted);font-size:0.94rem}
 <div class="container">
 <div class="docs-hero-box">
 <p class="docs-kicker">
-<span data-lang="ro">Documentație CiorbaOS · Bors Desktop</span>
-<span data-lang="en">CiorbaOS Documentation · Bors Desktop</span>
+<span data-lang="ro">Documentație CiorbaOS</span>
+<span data-lang="en">CiorbaOS Documentation</span>
 </p>
 <h1>
 <span data-lang="ro">Ghid de utilizare CiorbaOS</span>
 <span data-lang="en">CiorbaOS User Guide</span>
 </h1>
-<p data-lang="ro">Tot ce ai nevoie ca să încerci sesiunea live, să instalezi în siguranță lângă Windows sau alt sistem, să pui driverele video și Wi-Fi, să joci și să personalizezi Bors Desktop fără bătăi de cap.</p>
-<p data-lang="en">Everything you need to test the live session, dual-boot safely alongside Windows, install NVIDIA and Wi-Fi drivers, set up gaming, learn shortcuts, customize Bors Desktop, and troubleshoot issues.</p>
+<p data-lang="ro">Tot ce ai nevoie ca să încerci sesiunea live, să instalezi în siguranță lângă Windows sau alt sistem, să pui driverele video și Wi-Fi, să joci și să personalizezi desktopul fără bătăi de cap.</p>
+<p data-lang="en">Everything you need to test the live session, dual-boot safely alongside Windows, install NVIDIA and Wi-Fi drivers, set up gaming, learn shortcuts, customize the desktop, and troubleshoot issues.</p>
 <div class="docs-hero-actions">
-<a class="btn btn-primary" href="preview.html">
-<span data-lang="ro">Încearcă Bors Desktop în browser</span>
-<span data-lang="en">Try Bors Desktop in browser</span>
-</a>
-<a class="btn btn-secondary" href="index.html#descarca">
+<a class="btn btn-primary" href="index.html#descarca">
 <span data-lang="ro">Descarcă imaginea ISO</span>
 <span data-lang="en">Download ISO image</span>
 </a>
@@ -213,27 +208,99 @@ details.faq-item p{margin:0;color:var(--text-muted);font-size:0.94rem}
 <span data-lang="en">Contents</span>
 </p>
 <ul class="toc-list">
-<li><a href="#inceput"><span data-lang="ro">1. Început & Dual-Boot</span><span data-lang="en">1. Getting Started & Dual-Boot</span></a></li>
-<li><a href="#drivere"><span data-lang="ro">2. Drivere (NVIDIA, Wi-Fi)</span><span data-lang="en">2. Drivers (NVIDIA, Wi-Fi)</span></a></li>
-<li><a href="#gaming"><span data-lang="ro">3. Gaming & Emulatoare</span><span data-lang="en">3. Gaming & Emulators</span></a></li>
-<li><a href="#scurtaturi"><span data-lang="ro">4. Scurtături de tastatură</span><span data-lang="en">4. Keyboard Shortcuts</span></a></li>
-<li><a href="#personalizare"><span data-lang="ro">5. Personalizare & .ciorba</span><span data-lang="en">5. Customizing & .ciorba</span></a></li>
-<li><a href="#depanare"><span data-lang="ro">6. Depanare & Jurnale</span><span data-lang="en">6. Troubleshooting & Logs</span></a></li>
-<li><a href="#faq"><span data-lang="ro">7. Întrebări frecvente (FAQ)</span><span data-lang="en">7. Frequently Asked Questions</span></a></li>
+<li><a href="#descarcare"><span data-lang="ro">1. Ediții & descărcare</span><span data-lang="en">1. Editions &amp; download</span></a></li>
+<li><a href="#inceput"><span data-lang="ro">2. Început & Dual-Boot</span><span data-lang="en">2. Getting Started & Dual-Boot</span></a></li>
+<li><a href="#drivere"><span data-lang="ro">3. Drivere (NVIDIA, Wi-Fi)</span><span data-lang="en">3. Drivers (NVIDIA, Wi-Fi)</span></a></li>
+<li><a href="#gaming"><span data-lang="ro">4. Gaming & Emulatoare</span><span data-lang="en">4. Gaming & Emulators</span></a></li>
+<li><a href="#scurtaturi"><span data-lang="ro">5. Scurtături de tastatură</span><span data-lang="en">5. Keyboard Shortcuts</span></a></li>
+<li><a href="#personalizare"><span data-lang="ro">6. Personalizare & .ciorba</span><span data-lang="en">6. Customizing & .ciorba</span></a></li>
+<li><a href="#depanare"><span data-lang="ro">7. Depanare & Jurnale</span><span data-lang="en">7. Troubleshooting & Logs</span></a></li>
+<li><a href="#faq"><span data-lang="ro">8. Întrebări frecvente (FAQ)</span><span data-lang="en">8. Frequently Asked Questions</span></a></li>
 </ul>
 </aside>
 
 <div class="docs-content">
 
-<section id="inceput" class="doc-section">
+<section id="descarcare" class="doc-section">
 <h2>
-<span data-lang="ro">1. Început rapid și dual-boot în siguranță</span>
-<span data-lang="en">1. Getting started &amp; dual-booting safely</span>
+<span data-lang="ro">1. Ce ediție descarci și cum o verifici</span>
+<span data-lang="en">1. Which edition to download and how to check it</span>
 </h2>
 <div data-lang="ro">
-<p>CiorbaOS se bazează pe Ubuntu 24.04 LTS și folosește sesiunea personalizată <strong>Bors Desktop</strong>. Poți testa tot sistemul direct de pe stick USB sau într-o mașină virtuală înainte să schimbi ceva pe disc.</p>
+<p>De la versiunea 2.0.0 „Perișoare”, CiorbaOS are două ediții. Versiunile mai vechi au doar Bors Desktop.</p>
 <ul>
-<li><strong>Cerințe minime:</strong> procesor pe 64 de biți (<code>amd64</code> sau <code>arm64</code> UEFI), minimum <strong>4 GB RAM</strong> și <strong>10 GB spațiu liber</strong> pe disc (recomandat 25+ GB pentru aplicații și jocuri).</li>
+<li><strong>Bors Desktop</strong>: calculatoare mai noi, cu 4 GB de memorie sau mai mult.<br><code>ciorbaos-2.0.0-amd64.iso</code><br><code>ciorbaos-2.0.0-arm64.iso</code></li>
+<li><strong>Polonic Desktop</strong>: calculatoare vechi și slabe. Este o ediție nouă.<br><code>ciorbaos-polonic-2.0.0-amd64.iso</code><br><code>ciorbaos-polonic-2.0.0-arm64.iso</code></li>
+</ul>
+<p><code>amd64</code> este pentru procesoare Intel și AMD, <code>arm64</code> pentru procesoare ARM cu UEFI. Calculatoarele pe 32 de biți nu sunt suportate. Lângă fiecare ISO găsești un fișier <code>.sha256</code> (pentru verificare) și un <code>.manifest</code> (lista pachetelor).</p>
+<h3>ISO împărțit în bucăți</h3>
+<p>Dacă un ISO este prea mare pentru GitHub, apare ca <code>.iso.part00</code>, <code>.iso.part01</code> și așa mai departe. Descarcă toate bucățile <strong>aceleiași ediții și aceluiași procesor</strong> într-un dosar, apoi lipește-le. Exemplu pentru Polonic pe <code>amd64</code>, în Linux sau macOS:</p>
+<pre>cat ciorbaos-polonic-2.0.0-amd64.iso.part* &gt; ciorbaos-polonic-2.0.0-amd64.iso</pre>
+<p>În Windows (Command Prompt), scrie toate bucățile, în ordine, legate cu <code>+</code>:</p>
+<pre>copy /b ciorbaos-polonic-2.0.0-amd64.iso.part00+ciorbaos-polonic-2.0.0-amd64.iso.part01 ciorbaos-polonic-2.0.0-amd64.iso</pre>
+<p>Pentru Bors, numele este același fără <code>-polonic</code>.</p>
+<h3>Verifică descărcarea</h3>
+<p>Pune fișierul <code>.sha256</code> lângă ISO-ul întreg (după lipire, dacă era în bucăți).</p>
+<p>Linux:</p>
+<pre>sha256sum -c ciorbaos-polonic-2.0.0-amd64.iso.sha256</pre>
+<p>macOS:</p>
+<pre>shasum -a 256 -c ciorbaos-polonic-2.0.0-amd64.iso.sha256</pre>
+<p>Windows (PowerShell): compară rezultatul cu textul din fișierul <code>.sha256</code>.</p>
+<pre>Get-FileHash .\ciorbaos-polonic-2.0.0-amd64.iso -Algorithm SHA256</pre>
+<p>Dacă rezultatul nu se potrivește, nu folosi fișierul: descarcă-l din nou.</p>
+<h3>Celălalt desktop, din instalator</h3>
+<p>În instalatorul 2.0.0, pagina <strong>Alt desktop</strong> îți permite să adaugi și desktopul care nu e pe ISO-ul tău. Poți sări peste.</p>
+<ul>
+<li>Ai nevoie de internet în timpul instalării.</li>
+<li>Polonic adăugat la Bors: cam 15 MB de descărcat și 70 MB pe disc.</li>
+<li>Bors adăugat la Polonic: cam 220 MB de descărcat și 770 MB pe disc. Se schimbă și ecranul de autentificare. Bors Desktop e gândit pentru calculatoare cu cel puțin 4 GB de memorie.</li>
+<li>Dacă descărcarea nu reușește, CiorbaOS se instalează oricum, cu desktopul de pe ISO.</li>
+</ul>
+<p>La autentificare alegi desktopul din meniul de sesiuni al ecranului de login. Dacă ai pornit autentificarea automată, ieși întâi din cont.</p>
+</div>
+<div data-lang="en">
+<p>From version 2.0.0 “Perișoare”, CiorbaOS comes in two editions. Older versions have Bors Desktop only.</p>
+<ul>
+<li><strong>Bors Desktop</strong>: newer PCs with 4 GB of memory or more.<br><code>ciorbaos-2.0.0-amd64.iso</code><br><code>ciorbaos-2.0.0-arm64.iso</code></li>
+<li><strong>Polonic Desktop</strong>: old and weak PCs. It is a new edition.<br><code>ciorbaos-polonic-2.0.0-amd64.iso</code><br><code>ciorbaos-polonic-2.0.0-arm64.iso</code></li>
+</ul>
+<p><code>amd64</code> is for Intel and AMD processors, <code>arm64</code> for ARM processors with UEFI. 32-bit PCs are not supported. Next to each ISO there is a <code>.sha256</code> file (to verify it) and a <code>.manifest</code> (package list).</p>
+<h3>Split ISO files</h3>
+<p>An ISO too large for GitHub appears as <code>.iso.part00</code>, <code>.iso.part01</code> and so on. Download every part of <strong>the same edition and processor</strong> into one folder, then join them. Example for Polonic on <code>amd64</code>, on Linux or macOS:</p>
+<pre>cat ciorbaos-polonic-2.0.0-amd64.iso.part* &gt; ciorbaos-polonic-2.0.0-amd64.iso</pre>
+<p>On Windows (Command Prompt), list every part in order, joined with <code>+</code>:</p>
+<pre>copy /b ciorbaos-polonic-2.0.0-amd64.iso.part00+ciorbaos-polonic-2.0.0-amd64.iso.part01 ciorbaos-polonic-2.0.0-amd64.iso</pre>
+<p>For Bors, the names are the same without <code>-polonic</code>.</p>
+<h3>Verify the download</h3>
+<p>Put the <code>.sha256</code> file next to the complete ISO (after joining, if it was split).</p>
+<p>Linux:</p>
+<pre>sha256sum -c ciorbaos-polonic-2.0.0-amd64.iso.sha256</pre>
+<p>macOS:</p>
+<pre>shasum -a 256 -c ciorbaos-polonic-2.0.0-amd64.iso.sha256</pre>
+<p>Windows (PowerShell): compare the result with the text in the <code>.sha256</code> file.</p>
+<pre>Get-FileHash .\ciorbaos-polonic-2.0.0-amd64.iso -Algorithm SHA256</pre>
+<p>If it does not match, do not use the file: download it again.</p>
+<h3>The other desktop, from the installer</h3>
+<p>In the 2.0.0 installer, the <strong>Alt desktop</strong> page lets you add the desktop that is not on your ISO. You can skip it.</p>
+<ul>
+<li>You need internet during installation.</li>
+<li>Adding Polonic to Bors: about 15 MB to download, 70 MB on disk.</li>
+<li>Adding Bors to Polonic: about 220 MB to download, 770 MB on disk. The login screen changes too. Bors Desktop is meant for PCs with at least 4 GB of memory.</li>
+<li>If the download fails, CiorbaOS still installs, with the desktop from the ISO.</li>
+</ul>
+<p>At login, pick the desktop from the session menu on the login screen. If you turned on automatic login, log out first.</p>
+</div>
+</section>
+
+<section id="inceput" class="doc-section">
+<h2>
+<span data-lang="ro">2. Început rapid și dual-boot în siguranță</span>
+<span data-lang="en">2. Getting started &amp; dual-booting safely</span>
+</h2>
+<div data-lang="ro">
+<p>CiorbaOS se bazează pe Ubuntu 24.04 LTS cu desktopul <strong>Bors Desktop</strong> sau, din 2.0.0, <strong>Polonic Desktop</strong>. Poți testa tot sistemul direct de pe stick USB sau într-o mașină virtuală înainte să schimbi ceva pe disc.</p>
+<ul>
+<li><strong>Cerințe minime:</strong> procesor pe 64 de biți (<code>amd64</code> sau <code>arm64</code> UEFI), minimum <strong>10 GB spațiu liber</strong> pe disc (recomandat 25+ GB pentru aplicații și jocuri). Instalatorul cere cel puțin <strong>2 GB de memorie</strong>; Bors Desktop e gândit pentru <strong>4 GB</strong> sau mai mult. La desktopul gol, măsurat într-un calculator virtual, Polonic Desktop folosește cam 630 MB din 2 GB, iar Bors Desktop cam 1 GB din 4 GB.</li>
 <li><strong>Scrierea stickului USB:</strong> folosește Ventoy, Rufus (în mod GPT / UEFI pentru calculatoare moderne) sau <code>balenaEtcher</code>. Verifică fișierul <code>.sha256</code> după descărcare.</li>
 <li><strong>Sesiunea live:</strong> la pornire, alege „Încearcă sau instalează CiorbaOS”. În fereastra <strong>Bun venit</strong> poți testa Wi-Fi, sunetul și placa video cu „Continuă să o încerc” sau poți porni instalatorul Calamares cu „Instalează CiorbaOS”.</li>
 </ul>
@@ -250,9 +317,9 @@ Versiunile 0.x sunt testate automat în mașini virtuale QEMU (BIOS, UEFI, Secur
 </div>
 </div>
 <div data-lang="en">
-<p>CiorbaOS is built on Ubuntu 24.04 LTS with the custom <strong>Bors Desktop</strong> session. You can test the full system from a USB drive or virtual machine before touching your internal disk.</p>
+<p>CiorbaOS is built on Ubuntu 24.04 LTS with the <strong>Bors Desktop</strong> session or, from 2.0.0, <strong>Polonic Desktop</strong>. You can test the full system from a USB drive or virtual machine before touching your internal disk.</p>
 <ul>
-<li><strong>Minimum requirements:</strong> 64-bit CPU (<code>amd64</code> or UEFI <code>arm64</code>), at least <strong>4 GB RAM</strong> and <strong>10 GB free disk space</strong> (25+ GB recommended for apps and games).</li>
+<li><strong>Minimum requirements:</strong> 64-bit CPU (<code>amd64</code> or UEFI <code>arm64</code>), at least <strong>10 GB free disk space</strong> (25+ GB recommended for apps and games). The installer needs at least <strong>2 GB of memory</strong>; Bors Desktop is meant for <strong>4 GB</strong> or more. At the empty desktop, measured in a virtual machine, Polonic Desktop uses about 630 MB of 2 GB and Bors Desktop about 1 GB of 4 GB.</li>
 <li><strong>Creating the USB stick:</strong> use Ventoy, Rufus (GPT/UEFI mode for modern PCs), or balenaEtcher. Verify the downloaded <code>.sha256</code> file when possible.</li>
 <li><strong>Live session:</strong> select “Try or install CiorbaOS” at boot. In <strong>Bun venit</strong>, verify Wi-Fi, audio, and display first, or launch the Calamares installer right away.</li>
 </ul>
@@ -272,8 +339,8 @@ Every ISO is automatically boot-tested in QEMU (BIOS, UEFI, Secure Boot, and arm
 
 <section id="drivere" class="doc-section">
 <h2>
-<span data-lang="ro">2. Drivere NVIDIA și Wi-Fi (<code>Drivere</code>)</span>
-<span data-lang="en">2. NVIDIA &amp; Wi-Fi drivers (<code>Drivere</code>)</span>
+<span data-lang="ro">3. Drivere NVIDIA și Wi-Fi (<code>Drivere</code>)</span>
+<span data-lang="en">3. NVIDIA &amp; Wi-Fi drivers (<code>Drivere</code>)</span>
 </h2>
 <div data-lang="ro">
 <p>CiorbaOS include nuclee și firmware Ubuntu 24.04 pentru majoritatea adaptoarelor Intel, AMD și Ethernet/Wi-Fi. Pentru plăcile video <strong>NVIDIA</strong> și anumite cipuri Wi-Fi (de exemplu Broadcom sau unele modele Realtek), ai nevoie de drivere proprietare.</p>
@@ -303,8 +370,8 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <section id="gaming" class="doc-section">
 <h2>
-<span data-lang="ro">3. Gaming: Steam, Wine, RetroArch și mGBA</span>
-<span data-lang="en">3. Gaming: Steam, Wine, RetroArch &amp; mGBA</span>
+<span data-lang="ro">4. Gaming: Steam, Wine, RetroArch și mGBA</span>
+<span data-lang="en">4. Gaming: Steam, Wine, RetroArch &amp; mGBA</span>
 </h2>
 <div data-lang="ro">
 <p>Poți transforma CiorbaOS într-un sistem de jocuri fie din instalator (pachetul <strong>Ciorbă de gamer</strong>), fie ulterior din <strong>Ciorba Store → Pachete gata făcute</strong> sau colecția <strong>Gaming pe Linux</strong>.</p>
@@ -328,9 +395,10 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <section id="scurtaturi" class="doc-section">
 <h2>
-<span data-lang="ro">4. Scurtături de tastatură și aranjarea ferestrelor</span>
-<span data-lang="en">4. Keyboard shortcuts &amp; window tiling</span>
+<span data-lang="ro">5. Scurtături de tastatură și aranjarea ferestrelor</span>
+<span data-lang="en">5. Keyboard shortcuts &amp; window tiling</span>
 </h2>
+<div class="callout is-tip"><span data-lang="ro">Scurtăturile de mai jos sunt pentru <strong>Bors Desktop</strong>. În Polonic Desktop pot fi diferite sau pot lipsi.</span><span data-lang="en">The shortcuts below are for <strong>Bors Desktop</strong>. In Polonic Desktop some differ or are missing.</span></div>
 <div data-lang="ro">
 <p>Apasă oricând <kbd>Super</kbd>+<kbd>/</kbd> pentru a deschide <strong>Cartea de bucate</strong>, care conține toate scurtăturile și dicționarul complet de nume de aplicații.</p>
 </div>
@@ -394,9 +462,10 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <section id="personalizare" class="doc-section">
 <h2>
-<span data-lang="ro">5. Personalizare: fundaluri, rețete, economizoare și profiluri <code>.ciorba</code></span>
-<span data-lang="en">5. Customizing: wallpapers, recipes, screensavers &amp; <code>.ciorba</code> profiles</span>
+<span data-lang="ro">6. Personalizare: fundaluri, rețete, economizoare și profiluri <code>.ciorba</code></span>
+<span data-lang="en">6. Customizing: wallpapers, recipes, screensavers &amp; <code>.ciorba</code> profiles</span>
 </h2>
+<div class="callout is-tip"><span data-lang="ro">Descrierea de mai jos este pentru <strong>Bors Desktop</strong>. Polonic Desktop are și el Gusturi, dar cu mai puține opțiuni.</span><span data-lang="en">The description below is for <strong>Bors Desktop</strong>. Polonic Desktop also has Gusturi, with fewer options.</span></div>
 <div data-lang="ro">
 <p>Aproape toată personalizarea trăiește în aplicația <strong>Gusturi</strong> (din dock sau meniul Bors) și se aplică imediat fără repornire:</p>
 <ul>
@@ -423,9 +492,10 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <section id="depanare" class="doc-section">
 <h2>
-<span data-lang="ro">6. Depanare: Control la bucătărie, Plymouth și jurnale</span>
-<span data-lang="en">6. Troubleshooting: Control la bucătărie, Plymouth &amp; logs</span>
+<span data-lang="ro">7. Depanare: Control la bucătărie, Plymouth și jurnale</span>
+<span data-lang="en">7. Troubleshooting: Control la bucătărie, Plymouth &amp; logs</span>
 </h2>
+<div class="callout is-tip"><span data-lang="ro">Unele unelte de mai jos (de exemplu Gusturi → Mod ușor) descriu <strong>Bors Desktop</strong>.</span><span data-lang="en">Some tools below (for example Gusturi → Mod ușor) describe <strong>Bors Desktop</strong>.</span></div>
 <div data-lang="ro">
 <p>Când ceva nu merge cum trebuie, CiorbaOS păstrează mesajele tehnice clare și fără glume în zonele critice.</p>
 <ul>
@@ -456,8 +526,8 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <section id="faq" class="doc-section">
 <h2>
-<span data-lang="ro">7. Întrebări frecvente (FAQ)</span>
-<span data-lang="en">7. Frequently Asked Questions</span>
+<span data-lang="ro">8. Întrebări frecvente (FAQ)</span>
+<span data-lang="en">8. Frequently Asked Questions</span>
 </h2>
 <div class="faq-list">
 <details class="faq-item" open>
@@ -480,11 +550,11 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 
 <details class="faq-item">
 <summary>
-<span data-lang="ro">Ce versiune să descarc acum: 0.8 „Tarhon” sau 1.0 „Burtă”?</span>
-<span data-lang="en">Which release should I download right now: 0.8 “Tarhon” or 1.0 “Burtă”?</span>
+<span data-lang="ro">Ce versiune să descarc?</span>
+<span data-lang="en">Which release should I download?</span>
 </summary>
-<p data-lang="ro">Butoanele de descărcare de pe <a href="index.html#descarca">pagina principală</a> aduc întotdeauna cea mai nouă versiune publicată pe GitHub Releases (momentan <strong>0.8.0 „Tarhon”</strong>). Funcțiile din <strong>1.0 „Burtă”</strong> sunt în pregătire în depozitul de cod și pot fi testate interactiv în <a href="preview.html">sandboxul din browser</a>.</p>
-<p data-lang="en">The download section on the <a href="index.html#descarca">home page</a> always fetches the latest published GitHub Release (currently <strong>0.8.0 “Tarhon”</strong>). Upcoming <strong>1.0 “Burtă”</strong> features are in active development and can already be previewed in the <a href="preview.html">browser sandbox</a>.</p>
+<p data-lang="ro">Butoanele de descărcare de pe <a href="index.html#descarca">pagina principală</a> aduc cea mai nouă versiune publicată pe GitHub Releases. Pentru alegerea ediției vezi <a href="#descarcare">Ediții și descărcare</a>.</p>
+<p data-lang="en">The download section on the <a href="index.html#descarca">home page</a> fetches the latest published GitHub Release. To choose an edition, see <a href="#descarcare">Editions and download</a>.</p>
 </details>
 
 <details class="faq-item">
@@ -522,7 +592,6 @@ If proprietary drivers could not be downloaded during an offline install, <stron
 </a>
 <div class="footer-links">
 <a href="index.html"><span data-lang="ro">Acasă</span><span data-lang="en">Home</span></a>
-<a href="preview.html"><span data-lang="ro">Încearcă în browser</span><span data-lang="en">Try in browser</span></a>
 <a href="https://github.com/mateimmo14/CiorbaOS">GitHub</a>
 <a href="https://github.com/mateimmo14/CiorbaOS/releases/latest">Releases</a>
 </div>

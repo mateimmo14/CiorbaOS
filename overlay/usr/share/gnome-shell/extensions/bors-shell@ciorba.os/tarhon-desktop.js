@@ -9,6 +9,8 @@ import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import {pollInterval} from './layout-logic.js';
+import {PollTimer} from './poll-timer.js';
 
 const cities = {
     bucuresti: ['București', 44.43, 26.10],
@@ -37,6 +39,8 @@ export class TarhonDesktop {
     constructor(settings) {
         this.settings = settings;
         this.suppressed = false;
+        this.clockTimer = new PollTimer(() => this.updateClock());
+        this.weatherTimer = new PollTimer(() => this.updateWeather());
         this.http = new Soup.Session({timeout: 12});
         this.panel = new PanelMenu.Button(0.5, 'Vremea');
         this.panelLabel = new St.Label({text: '☁', y_align: Clutter.ActorAlign.CENTER});
@@ -58,6 +62,8 @@ export class TarhonDesktop {
                     this.rebuild();
                 if (key.startsWith('weather-') || key === 'widget-weather')
                     this.updateWeather();
+                if (key.startsWith('widget-') || key === 'weather-panel' || key === 'lite-mode-enabled')
+                    this.syncTimers();
             })],
         ];
         Main.wm.addKeybinding('bors-search', settings, Meta.KeyBindingFlags.NONE,
@@ -67,13 +73,16 @@ export class TarhonDesktop {
             });
         this.rebuild();
         this.updateWeather();
-        this.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-            this.updateClock();
-            if (++this.ticks % 30 === 0)
-                this.updateWeather();
-            return GLib.SOURCE_CONTINUE;
-        });
-        this.ticks = 0;
+        this.syncTimers();
+    }
+
+    // Nothing wakes up for a clock or a forecast that nobody shows.
+    syncTimers() {
+        const lite = this.settings.settings_schema.has_key('lite-mode-enabled')
+            && this.settings.get_boolean('lite-mode-enabled');
+        const weather = this.settings.get_boolean('weather-panel') || this.settings.get_boolean('widget-weather');
+        this.clockTimer.set(this.settings.get_boolean('widget-clock') ? 30 : 0);
+        this.weatherTimer.set(weather ? pollInterval('weather', lite) : 0);
     }
 
     launch(id) {
@@ -201,7 +210,8 @@ export class TarhonDesktop {
 
     destroy() {
         this.request?.cancel();
-        GLib.Source.remove(this.timer);
+        this.clockTimer.stop();
+        this.weatherTimer.stop();
         Main.wm.removeKeybinding('bors-search');
         for (const [object, id] of this.signals)
             object.disconnect(id);

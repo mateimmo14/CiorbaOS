@@ -13,16 +13,21 @@ It validates every argument because anything that reaches this file runs as root
     store-helper apt-clean
     store-helper deb-install <path>
     store-helper system-upgrade
+    store-helper desktop-install <bors|polonic>
     store-helper flatpak-install <app-id>
     store-helper flatpak-remove  <app-id>
     store-helper flatpak-update
 
 The optional extra packages of apt-install (for example the Romanian language pack of an office suite) are
 installed in the same transaction; an extra that does not exist for this CPU / release is skipped, never fatal.
+desktop-install adds the other CiorbaOS desktop, for the installer (inside the new system) and for the retry in
+Bun venit. It works completely or puts the packages back, and never restarts the login screen. Exit codes: 0 done,
+4 done but the login settings could not be updated, anything else = not installed.
 Per-user Flatpaks are NOT handled here: the GUI removes/updates them as the user, without root.
 
 Output goes to stdout line by line; the GUI shows it as live progress.
 """
+import glob
 import os
 import re
 import shutil
@@ -35,7 +40,17 @@ FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 # Parts of the system that the Store must never remove, whatever the user clicks (the GUI shows them as locked
 # too; keep this pattern identical to PROTECTED_APT in /usr/bin/ciorba-store, tests/store-protected-test.py checks).
 PROTECTED_APT = re.compile(
-    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty)$")
+    r"^(ciorba-.*|gdm3|gnome-shell.*|gnome-session.*|gnome-settings-daemon.*|mutter.*|ubuntu-session|ubuntu-desktop.*|ubuntu-minimal|ubuntu-standard|network-manager.*|systemd.*|linux-.*|grub.*|shim.*|xorg.*|xserver-xorg.*|plymouth.*|netplan.*|libc6|dbus.*|polkitd|pkexec|policykit-1|sudo|apt|dpkg|python3|python3-gi|gir1\.2-(adw|gtk)-.*|libadwaita.*|libgtk-4.*|flatpak|pipewire.*|pulseaudio.*|wireplumber|bluez|cups|cups-daemon|gnome-control-center.*|nautilus|kitty|lightdm.*|sddm.*|xfce4-(session|panel|settings|terminal|power-manager|notifyd)|xfwm4|xfdesktop4|xfconf|thunar|policykit-1-gnome|plasma-(desktop|workspace))$")
+# The other desktop's package list and session package, put there by the image build.
+DESKTOPS_DIR = "/usr/share/ciorba/desktops"
+ISO_ONLY = "# --- iso only ---"  # packages below this line stay out when the desktop is an extra one
+# id: (session package, MB needed for the download and the installed files)
+DESKTOPS = {"bors": ("ciorba-desktop", 1000), "polonic": ("ciorba-desktop-polonic", 100)}
+EDITION_FILE = "/etc/ciorba/edition"
+NOTE = "/var/lib/ciorba/apps-not-installed"  # what the installer could not add, read by Bun venit
+DPKG_STATUS = "/var/lib/dpkg/status"
+SET_LOGIN = "/usr/lib/ciorba/set-display-manager"
+LOGIN_FAILED = 4
 MAX_EXTRAS = 8
 MAX_REMOVED_WITH = 40  # removing one app must not drag a whole stack of packages with it
 
@@ -77,12 +92,17 @@ def protected_reason(pkg):
     return None
 
 
-def has_candidate(pkg):
-    """True when apt knows an installable version of pkg for this system (right release and architecture)."""
+def candidate(pkg):
+    """The version of pkg that apt would install on this system, or None."""
     out = subprocess.run(["apt-cache", "policy", pkg], env=ENV, stdin=subprocess.DEVNULL,
                          capture_output=True, text=True).stdout
     m = re.search(r"^\s*Candidate:\s*(\S+)", out, re.M)
-    return bool(m) and m.group(1) != "(none)"
+    return m.group(1) if m and m.group(1) != "(none)" else None
+
+
+def has_candidate(pkg):
+    """True when apt knows an installable version of pkg for this system (right release and architecture)."""
+    return candidate(pkg) is not None
 
 
 def usable_extras(extras):
@@ -117,6 +137,114 @@ def ensure_flathub():
     return run(["flatpak", "remote-add", "--if-not-exists", "--system", "flathub", FLATHUB_URL])
 
 
+def dpkg_packages():
+    """Every package dpkg has something of, half-installed ones included."""
+    with open(DPKG_STATUS, encoding="utf-8", errors="replace") as f:
+        return {m.group(1) for m in re.finditer(r"^Package: (\S+)\n(?:\S.*\n)*?Status: \S+ \S+ (\S+)$", f.read(), re.M)
+                if m.group(2) != "not-installed"}
+
+
+def edition():
+    """The desktop this system was installed with."""
+    try:
+        with open(EDITION_FILE, encoding="utf-8") as f:
+            m = re.search(r"^DESKTOP=[\"']?(\w+)", f.read(), re.M)
+    except OSError:
+        m = None
+    return m.group(1) if m and m.group(1) in DESKTOPS else "bors"
+
+
+def desktop_packages(ident):
+    """What to give apt for this desktop: its list and its session package. None if the files are not usable."""
+    folder, package = os.path.join(DESKTOPS_DIR, ident), DESKTOPS[ident][0]
+    try:
+        with open(os.path.join(folder, "packages.list"), encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f.read().split(ISO_ONLY, 1)[0].splitlines()]
+    except OSError:
+        return None
+    names = [ln for ln in lines if ln and not ln.startswith("#")]
+    if not names or not all(APT_NAME.match(n) and not n.endswith(("-", "+")) for n in names):
+        return None
+    for deb in sorted(glob.glob(os.path.join(folder, "*.deb"))):
+        shown = subprocess.run(["dpkg-deb", "-W", "--showformat=${Package} ${Version}", deb], env=ENV,
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        name, _, version = shown.stdout.strip().partition(" ")
+        if shown.returncode == 0 and name == package:
+            newer = candidate(package)
+            if newer and subprocess.call(["dpkg", "--compare-versions", newer, "gt", version], env=ENV) == 0:
+                return names + [package]
+            return names + [deb]
+    return None
+
+
+def undo_desktop(planned, before):
+    """Take out what a failed installation added. Only packages it planned: another apt may have run meanwhile."""
+    run(["dpkg", "--configure", "-a"])
+    added = sorted(p for p in dpkg_packages() if p in planned and p not in before)
+    if added:
+        # No --force-depends: a package that something older now needs has to stay.
+        run(["dpkg", "--purge", "--force-remove-reinstreq"] + added)
+        run(["dpkg", "--configure", "-a"])
+    if run(["apt-get", "-q", "check"]) != 0:
+        run(["apt-get", "-y", "--no-install-recommends", "--no-remove"] + APT_OPTS + ["--fix-broken", "install"])
+    run([SET_LOGIN])
+
+
+def forget_desktop(ident):
+    """Drop the installer's note about this desktop, and the file once nothing else is in it."""
+    try:
+        with open(NOTE, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        keep = [ln for ln in lines if ln.strip() and ln.strip() != "desktop:" + ident]
+        if not keep:
+            os.remove(NOTE)
+        elif keep != lines:
+            with open(NOTE + ".new", "w", encoding="utf-8") as f:
+                f.write("\n".join(keep) + "\n")
+            os.replace(NOTE + ".new", NOTE)
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        say(f"Nu am putut actualiza {NOTE}: {error}")
+
+
+def desktop_install(ident):
+    own = edition()
+    if ident == own:
+        say("Acest desktop este deja cel al sistemului.")
+        return 2
+    ENV["NEEDRESTART_MODE"] = "l"  # no service restarts under the user's open session
+    run(["dpkg", "--configure", "-a"])  # finish an earlier interrupted run, otherwise apt refuses everything
+    run(["apt-get", "-q", "update"])
+    what = desktop_packages(ident)
+    if what is None:
+        say("Lipsesc fișierele acestui desktop de pe sistem.")
+        return 1
+    space = os.statvfs("/")
+    if space.f_bavail * space.f_frsize < DESKTOPS[ident][1] * 10**6 + 1024**3:
+        say("Nu este destul spațiu liber pe disc.")
+        return 1
+    # --no-remove: apt gives up if anything of the running desktop would have to go.
+    cmd = (["apt-get", "-q", "-y", "--no-install-recommends", "--no-remove", "-o", "DPkg::Lock::Timeout=300"]
+           + APT_OPTS + ["install"] + what)
+    before = dpkg_packages()
+    plan = subprocess.run(cmd + ["--simulate"], env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if plan.returncode != 0 or "dpkg" not in before:
+        say((plan.stdout + plan.stderr).strip())
+        return 1
+    # Only the download has a time limit: stopping it is harmless, stopping dpkg is not.
+    if run(["timeout", "-k", "30", "7200"] + cmd + ["--download-only"]) != 0:
+        return 1
+    if run(cmd) != 0:
+        say("Instalarea nu a reușit. Scot pachetele adăugate.")
+        undo_desktop(set(re.findall(r"^Inst (\S+)", plan.stdout, re.M)), before)
+        return 1
+    run(["apt-get", "clean"])
+    forget_desktop(ident)
+    # Files only: the login screen that is running now stays until the next restart.
+    return LOGIN_FAILED if run([SET_LOGIN, "--session", own]) != 0 else 0
+
+
 def main(argv):
     if os.geteuid() != 0:
         say("Acest ajutor trebuie rulat ca root (este pornit prin pkexec).")
@@ -143,6 +271,10 @@ def main(argv):
     elif cmd == "deb-install":
         if len(args) != 1 or not args[0]:
             say("deb-install are nevoie de exact un argument (calea către pachetul .deb).")
+            return 2
+    elif cmd == "desktop-install":
+        if len(args) != 1 or args[0] not in DESKTOPS:
+            say("desktop-install are nevoie de exact un argument: bors sau polonic.")
             return 2
     elif args:
         say(f"{cmd} nu primește argumente")
@@ -183,6 +315,8 @@ def main(argv):
             say("Fișierul ales nu este un pachet .deb valid.")
             return 2
         return run(["apt-get", "install", "-y"] + APT_OPTS + ["--", real])
+    if cmd == "desktop-install":
+        return desktop_install(args[0])
     if cmd == "system-upgrade":
         if run(["apt-get", "--error-on=any", "update"]) != 0:
             return 1

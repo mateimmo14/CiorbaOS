@@ -37,6 +37,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import * as Gauge from './gauge-logic.js';
 import * as Updates from './update-logic.js';
@@ -48,7 +49,10 @@ import * as ShellLook from './shell-look.js';
 import {Screensaver} from './screensaver.js';
 import {TarhonDesktop} from './tarhon-desktop.js';
 import {ClipboardManager} from './clipboard.js';
-import {CaffeineController} from './caffeine.js';
+import {CaffeineController, listAwakeInhibitors} from './caffeine.js';
+import {NotificationMute} from './notification-mute.js';
+import {KitchenCalendar} from './kitchen-calendar.js';
+import {LabelReader} from './ocr.js';
 import {FocusModeController} from './focus-mode.js';
 import {AppVolumeMixer} from './app-volume.js';
 import {PowerProfileHelper, PROFILE_LABELS} from './power-profile.js';
@@ -65,6 +69,9 @@ import {
     resumeTimer,
 } from './timer-logic.js';
 import {PRESETS, openPreset} from './workspace-presets.js';
+import {addScreenshotSearchKeywords} from './search-logic.js';
+import {pollInterval} from './layout-logic.js';
+import {PollTimer} from './poll-timer.js';
 
 // "Linguri de înțelepciune" (spoonfuls of wisdom), shown by the menu.
 const WISDOM = [
@@ -137,12 +144,13 @@ function getStringSetting(settings, key, fallback = '') {
 
 const BorsButton = GObject.registerClass(
 class BorsButton extends PanelMenu.Button {
-    _init(extension, settings, board, timerState, startScreensaver, {caffeine = null, powerProfile = null} = {}) {
+    _init(extension, settings, board, timerState, startScreensaver, {caffeine = null, powerProfile = null, readLabel = null} = {}) {
         super._init(0.0, 'Meniul Bors');
         this._settings = settings;
         this._board = board;
         this._caffeine = caffeine;
         this._powerProfile = powerProfile;
+        this._readLabel = readLabel;
         this._settingsIds = [];
         this._menuOpenId = 0;
 
@@ -230,6 +238,8 @@ class BorsButton extends PanelMenu.Button {
         });
         this.menu.addMenuItem(lock);
         this.connect('destroy', () => {
+            this._inhibitorQuery?.cancel();
+            this._inhibitorQuery = null;
             if (this._timerSource) {
                 GLib.source_remove(this._timerSource);
                 this._timerSource = 0;
@@ -364,6 +374,11 @@ class BorsButton extends PanelMenu.Button {
             }
         });
 
+        submenu.menu.addAction('Citește eticheta (copiază textul)', () => {
+            this.menu.close(BoxPointer.PopupAnimation.NONE);
+            this._readLabel?.();
+        });
+
         submenu.menu.addAction('Înregistrare ecran', () => {
             this.menu.close(BoxPointer.PopupAnimation.NONE);
             try {
@@ -420,7 +435,39 @@ class BorsButton extends PanelMenu.Button {
         this._caffeineStopItem = submenu.menu.addAction('Oprește focul continuu', () => {
             this._stopCaffeine();
         });
+        submenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Cine a lăsat focul aprins?'));
+        const inhibitors = new PopupMenu.PopupMenuSection();
+        submenu.menu.addMenuItem(inhibitors);
+        submenu.menu.connect('open-state-changed', (_menu, open) => {
+            this._inhibitorQuery?.cancel();
+            if (open)
+                this._showAwakeInhibitors(inhibitors);
+        });
         this.refreshCaffeine();
+    }
+
+    async _showAwakeInhibitors(section) {
+        const cancellable = new Gio.Cancellable();
+        this._inhibitorQuery = cancellable;
+        const show = labels => {
+            section.removeAll();
+            for (const label of labels) {
+                const item = new PopupMenu.PopupMenuItem(label, {reactive: false});
+                item.label.set_style('max-width: 22em;');
+                item.label.clutter_text.line_wrap = true;
+                item.label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+                section.addMenuItem(item);
+            }
+        };
+        show(['Se verifică aplicațiile…']);
+        try {
+            const labels = await listAwakeInhibitors(cancellable);
+            if (!cancellable.is_cancelled())
+                show(labels.length ? labels : ['Nicio aplicație nu împiedică repausul sau blocarea automată.']);
+        } catch (_e) {
+            if (!cancellable.is_cancelled())
+                show(['Lista aplicațiilor nu este disponibilă.']);
+        }
     }
 
     _stopCaffeine() {
@@ -627,10 +674,10 @@ class BorsButton extends PanelMenu.Button {
                 this._timerState.active = next;
                 if (next.phase === 'break') {
                     this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
-                        'Pauză de 5 minute!', `Sesiunea de ${Break.minutesPhrase(POMODORO_WORK_MIN)} s-a încheiat.`);
+                        'Pauză de 5 minute!', `Sesiunea de ${Break.minutesPhrase(POMODORO_WORK_MIN)} s-a încheiat.`, 'ciorba-timer');
                 } else {
                     this._board?.post('timer', 'Pomodoro', 'alarm-symbolic',
-                        'Înapoi la oală!', `Pauza de ${Break.minutesPhrase(POMODORO_BREAK_MIN)} s-a încheiat. Începem ${Break.minutesPhrase(POMODORO_WORK_MIN)}.`);
+                        'Înapoi la oală!', `Pauza de ${Break.minutesPhrase(POMODORO_BREAK_MIN)} s-a încheiat. Începem ${Break.minutesPhrase(POMODORO_WORK_MIN)}.`, 'ciorba-timer');
                 }
                 this._runTimer();
                 return GLib.SOURCE_REMOVE;
@@ -638,7 +685,7 @@ class BorsButton extends PanelMenu.Button {
             const minutes = Math.max(1, Math.round((state.durationSec ?? 0) / 60));
             this._stopTimer();
             this._board?.post('timer', 'La foc mic', 'alarm-symbolic',
-                'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`);
+                'Ciorba e gata, șefu’!', `Cronometrul de ${Break.minutesPhrase(minutes)} s-a încheiat.`, 'ciorba-timer');
             return GLib.SOURCE_REMOVE;
         };
         if (tick() === GLib.SOURCE_REMOVE)
@@ -711,7 +758,6 @@ class BorsButton extends PanelMenu.Button {
 
 
 // ---- Ciorba temperature ---------------------------------------------------------------
-const GAUGE_INTERVAL_S = 5;
 const HOT_NOTIFY_COOLDOWN_US = 10 * 60 * 1000 * 1000;   // at most one "too hot" popup per 10 min
 const WARMUP_US = 3 * 60 * 1000 * 1000;                  // login/boot is always busy: no popups for 3 min
 const STATE_LABEL = {burnt: 'arsă', hot: 'Fierbinte', cold: 'Rece', perfect: 'Perfectă'};
@@ -775,18 +821,29 @@ class CiorbaGauge extends PanelMenu.Button {
         this._lastHotNotify = -Infinity;
         this._startedAt = GLib.get_monotonic_time();
         this._tick();
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, GAUGE_INTERVAL_S, () => {
-            this._tick();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._liteId = settings?.connect('changed::lite-mode-enabled', () => this._sync()) ?? 0;
+        const visibleId = this.connect('notify::visible', () => this._sync());
+        this._sync();
         // Stop the timer whenever the actor goes away, not only when disable() calls destroy() on it.
         this.connect('destroy', () => {
+            this.disconnect(visibleId);
             this._stopBubbles();
-            if (this._timer) {
-                GLib.source_remove(this._timer);
-                this._timer = 0;
-            }
+            this._timer.stop();
+            if (this._liteId)
+                this._settings.disconnect(this._liteId);
+            this._liteId = 0;
         });
+    }
+
+    _sync() {
+        const lite = getBoolSetting(this._settings, 'lite-mode-enabled');
+        if (lite || !this.visible) {
+            this._stopBubbles();
+            if (this._text)
+                this._label.text = this._text;
+        }
+        this._timer.set(pollInterval(this.visible ? 'gauge' : 'gaugeHidden', lite));
     }
 
     _stopBubbles() {
@@ -826,8 +883,10 @@ class CiorbaGauge extends PanelMenu.Button {
         }
         const text = `Ciorbă ${STATE_LABEL[next]} · ${Math.round(cpu)}%`;
         this._stopBubbles();
+        this._text = text;
         this._label.text = text;
-        const enabled = () => this._settings?.get_boolean('boiling-animation') && St.Settings.get().enable_animations;
+        const enabled = () => this.visible && this._settings?.get_boolean('boiling-animation')
+            && !getBoolSetting(this._settings, 'lite-mode-enabled') && St.Settings.get().enable_animations;
         if (boiling && enabled()) {
             const frames = ['· °', '° o', 'o °', '° ·'];
             let frame = 0;
@@ -923,7 +982,7 @@ class NoticeBoard {
         this._sources = new Map();
     }
 
-    post(key, sourceTitle, iconName, title, body) {
+    post(key, sourceTitle, iconName, title, body, sound = 'message') {
         this._sources.get(key)?.destroy();
         const source = new MessageTray.Source({title: sourceTitle, iconName});
         source.connect('destroy', () => {
@@ -932,7 +991,7 @@ class NoticeBoard {
         });
         this._sources.set(key, source);
         Main.messageTray.add(source);
-        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, 'message')}));
+        source.addNotification(new MessageTray.Notification({source, title, body, sound: new MessageTray.Sound(null, sound)}));
     }
 
     destroy() {
@@ -945,7 +1004,6 @@ class NoticeBoard {
 // ---- soup events: disk nearly full, battery nearly empty ---------------------------------------
 // Decisions (thresholds, hysteresis, cooldown, warm-up) live in soup-logic.js. Last notification times are
 // remembered in $XDG_STATE_HOME/ciorba/soup-events.json, so a re-login does not repeat a popup within its cooldown.
-const SOUP_INTERVAL_S = 60;
 const UPOWER_DISPLAY_DEVICE = '/org/freedesktop/UPower/devices/DisplayDevice';
 
 class SoupEvents {
@@ -972,19 +1030,19 @@ class SoupEvents {
                         log(`bors-shell: UPower not available (${e.message})`);
                 }
             });
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, SOUP_INTERVAL_S, () => {
-            try {
-                this._tick();
-            } catch (e) {
-                logError(e, 'bors-shell: soup events check failed');
-            }
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._ids = ['soup-events-enabled', 'lite-mode-enabled'].map(key =>
+            settings.connect(`changed::${key}`, () => this._sync()));
+        this._sync();
+    }
+
+    // No wake-ups while the warnings are off.
+    _sync() {
+        this._timer.set(this._settings.get_boolean('soup-events-enabled')
+            ? pollInterval('soup', getBoolSetting(this._settings, 'lite-mode-enabled')) : 0);
     }
 
     _tick() {
-        if (!this._settings.get_boolean('soup-events-enabled'))
-            return;
         const sinceStartMs = (GLib.get_monotonic_time() - this._startedAt) / 1000;
         const nowMs = Math.floor(GLib.get_real_time() / 1000);   // epoch ms, survives logout/reboot
 
@@ -1058,10 +1116,10 @@ class SoupEvents {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
         this._cancellable.cancel();
         this._upower = null;
     }
@@ -1076,14 +1134,19 @@ class BreakReminder {
         this._last = GLib.get_monotonic_time();
         this._wasEnabled = false;
         this._idle = global.backend.get_core_idle_monitor();
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Break.TICK_MS, () => {
-            try {
-                this._tick();
-            } catch (e) {
-                logError(e, 'bors-shell: break reminder failed');
-            }
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._timer = new PollTimer(() => this._tick());
+        this._ids = ['break-reminder-enabled', 'lunch-break-enabled', 'lite-mode-enabled'].map(key =>
+            settings.connect(`changed::${key}`, () => this._sync()));
+        this._sync();
+    }
+
+    // No wake-ups while both reminders are off.
+    _sync() {
+        const reminder = this._settings.get_boolean('break-reminder-enabled');
+        if (!reminder)
+            this._wasEnabled = false;                  // switched on again: count from zero
+        this._timer.set(reminder || this._settings.get_boolean('lunch-break-enabled')
+            ? pollInterval('break', getBoolSetting(this._settings, 'lite-mode-enabled')) : 0);
     }
 
     _tick() {
@@ -1123,16 +1186,17 @@ class BreakReminder {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
+        for (const id of this._ids)
+            this._settings.disconnect(id);
+        this._ids = [];
         this._idle = null;
     }
 }
 
-// ---- one look: gtk-theme follows color-scheme, the dock follows the look ----------------------------
-// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme and the dock colours. It runs
+// ---- one look: gtk-theme follows color-scheme, the dock and desktop labels follow the look -----------
+// The single place that writes org.gnome.desktop.interface gtk-theme/icon-theme, the dock colours and the
+// desktop icons' label colour. It runs
 // at start-up, after every (debounced) change of color-scheme / gtk-theme / icon-theme / accent-color, and when
 // AutoTheme has just flipped the look. It only writes values that differ, so its own writes settle on the
 // first pass (the changed:: signals they cause find nothing left to do). Decisions: look-logic.js.
@@ -1145,6 +1209,7 @@ class LookKeeper {
         this._board = board;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._dock = this._openDock();
+        this._desktopIcons = this._openDesktopIcons();
         this._writing = false;
         this._noticed = false;               // the "Yaru colours" notification: once per session
         this._timer = 0;
@@ -1169,6 +1234,17 @@ class LookKeeper {
             return {settings: new Gio.Settings({settings_schema: schema}), keys};
         } catch (e) {
             logError(e, 'bors-shell: dock settings not available');
+            return null;
+        }
+    }
+
+    // Desktop Icons NG's settings, only if installed.
+    _openDesktopIcons() {
+        try {
+            const schema = Gio.SettingsSchemaSource.get_default()?.lookup(Look.DESKTOP_ICONS_SCHEMA, true);
+            return schema?.has_key(Look.DESKTOP_ICONS_KEY) ? new Gio.Settings({settings_schema: schema}) : null;
+        } catch (e) {
+            logError(e, 'bors-shell: desktop icon settings not available');
             return null;
         }
     }
@@ -1203,6 +1279,7 @@ class LookKeeper {
                 for (const [key, value] of Object.entries(step.writes))
                     this._interface.set_string(key, value);
                 this._applyDock(step.look);
+                this._applyDesktopIcons(step.look);
             } finally {
                 this._writing = false;
             }
@@ -1239,6 +1316,12 @@ class LookKeeper {
         }
     }
 
+    _applyDesktopIcons(look) {
+        const want = Look.darkLabels(look);
+        if (this._desktopIcons && this._desktopIcons.get_boolean(Look.DESKTOP_ICONS_KEY) !== want)
+            this._desktopIcons.set_boolean(Look.DESKTOP_ICONS_KEY, want);
+    }
+
     _notifyYaru() {
         if (this._noticed || !this._board)
             return;
@@ -1267,6 +1350,7 @@ class LookKeeper {
         this._ids = [];
         this._interface = null;
         this._dock = null;
+        this._desktopIcons = null;
         this._settings = null;
         this._board = null;
     }
@@ -1284,18 +1368,20 @@ class AutoTheme {
         this._lastPeriod = null;
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._ids = [];
+        this._timer = new PollTimer(() => this._check());
         for (const key of ['auto-theme-enabled', 'day-starts-hour', 'night-starts-hour', 'theme-schedule-mode']) {
             if (hasSchemaKey(settings, key)) {
                 this._ids.push(settings.connect(`changed::${key}`, () => {
                     this._lastPeriod = null;                  // settings changed: apply the right look once
-                    this._check();
+                    this._sync();
                 }));
             }
         }
-        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, THEME_INTERVAL_S, () => {
-            this._check();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._sync();
+    }
+
+    _sync() {
+        this._timer.set(this._settings.get_boolean('auto-theme-enabled') ? THEME_INTERVAL_S : 0);
         this._check();
     }
 
@@ -1339,10 +1425,7 @@ class AutoTheme {
     }
 
     destroy() {
-        if (this._timer) {
-            GLib.source_remove(this._timer);
-            this._timer = 0;
-        }
+        this._timer.stop();
         for (const id of this._ids)
             this._settings.disconnect(id);
         this._ids = [];
@@ -1353,12 +1436,21 @@ class AutoTheme {
 
 export default class BorsShellExtension extends Extension {
     enable() {
+        const screenshotAction = SystemActions.getDefault()._actions?.get('open-screenshot-ui');
+        this._removeScreenshotSearchKeywords = addScreenshotSearchKeywords(screenshotAction);
+
         // Without the compiled schema (build step missing) the three habit features just stay off.
         try {
             this._settings = this.getSettings();
         } catch (e) {
             logError(e, 'bors-shell: settings schema not available');
             this._settings = null;
+        }
+        try {
+            this._notificationMute = new NotificationMute(this._settings);
+        } catch (e) {
+            logError(e, 'bors-shell: per-app notification mute failed to start');
+            this._notificationMute = null;
         }
         // Shell animation speed (0.8 / animation-speed); the previous factor is handed back on disable.
         try {
@@ -1399,6 +1491,12 @@ export default class BorsShellExtension extends Extension {
             this._powerProfile = null;
         }
         this._board = new NoticeBoard();
+        try {
+            this._labelReader = new LabelReader();
+        } catch (e) {
+            logError(e, 'bors-shell: label reader failed to start');
+            this._labelReader = null;
+        }
         // Shell can disable our extension on lock and re-enable the same
         // instance at unlock. Keep the deadline when the panel actor goes away.
         this._timerState ??= {active: null};
@@ -1406,6 +1504,7 @@ export default class BorsShellExtension extends Extension {
             () => this._screensaver?.startManually(), {
                 caffeine: this._caffeine,
                 powerProfile: this._powerProfile,
+                readLabel: () => this._labelReader?.read(),
             });
         Main.panel.addToStatusArea('bors-menu', this._button, 0, 'left');
         // GNOME opens the Activities overview right after login. We want the desktop instead.
@@ -1464,6 +1563,14 @@ export default class BorsShellExtension extends Extension {
                 this._tarhon = null;
             }
         }
+        if (this._settings && hasSchemaKey(this._settings, 'kitchen-calendar-enabled')) {
+            try {
+                this._kitchenCalendar = new KitchenCalendar(this._settings);
+            } catch (e) {
+                logError(e, 'bors-shell: kitchen calendar failed to start');
+                this._kitchenCalendar = null;
+            }
+        }
         try {
             this._focusMode = new FocusModeController(this._settings, {
                 onChanged: active => this._tarhon?.setSuppressed(active),
@@ -1472,6 +1579,21 @@ export default class BorsShellExtension extends Extension {
         } catch (e) {
             logError(e, 'bors-shell: focus mode controller failed to start');
             this._focusMode = null;
+        }
+        this._labelKeybinding = false;
+        if (this._settings && hasSchemaKey(this._settings, 'bors-read-label')) {
+            try {
+                Main.wm.addKeybinding(
+                    'bors-read-label',
+                    this._settings,
+                    Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                    Shell.ActionMode.NORMAL,
+                    () => this._labelReader?.read()
+                );
+                this._labelKeybinding = true;
+            } catch (e) {
+                logError(e, 'bors-shell: could not register the label reader keybinding');
+            }
         }
         this._cheatsheetKeybinding = false;
         if (this._settings && hasSchemaKey(this._settings, 'bors-cheatsheet')) {
@@ -1498,6 +1620,16 @@ export default class BorsShellExtension extends Extension {
     }
 
     disable() {
+        this._removeScreenshotSearchKeywords?.();
+        this._removeScreenshotSearchKeywords = null;
+        if (this._labelKeybinding) {
+            try {
+                Main.wm.removeKeybinding('bors-read-label');
+            } catch (e) {
+                logError(e, 'bors-shell: could not remove the label reader keybinding');
+            }
+            this._labelKeybinding = false;
+        }
         if (this._cheatsheetKeybinding) {
             try {
                 Main.wm.removeKeybinding('bors-cheatsheet');
@@ -1515,7 +1647,7 @@ export default class BorsShellExtension extends Extension {
             this._gaugeVisibleId = 0;
         }
         for (const key of [
-            '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine',
+            '_labelReader', '_kitchenCalendar', '_focusMode', '_appVolume', '_clipboard', '_powerProfile', '_caffeine', '_notificationMute',
             '_tarhon', '_screensaver', '_gridAnimator', '_dockAnimator', '_accentStyle', '_speed',
         ]) {
             try {

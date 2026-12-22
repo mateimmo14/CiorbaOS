@@ -17,7 +17,7 @@ sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_upgrade as upg  # noqa: E402
 
 APP_ID = "os.ciorba.Upgrade"
-WINDOW_TITLE = "Actualizator CiorbaOS"
+WINDOW_TITLE = "Actualizator"
 BACKUP_DESKTOP = "org.gnome.DejaDup.desktop"
 STORE_HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
@@ -405,6 +405,7 @@ class UpgradeApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name(APP_ID)  # Polonic's taskbar shows the window's own icon
         load_css()
 
     def do_activate(self):

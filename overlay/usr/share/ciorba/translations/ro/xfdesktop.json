@@ -1,0 +1,23 @@
+{
+ "%.*s (copy %u)%s": "%.*s (copia %u)%s",
+ "(not mounted)": "(nemontat)",
+ "Bottom Left Horizontal": "Stânga jos, orizontal",
+ "Bottom Left Vertical": "Stânga jos, vertical",
+ "Bottom Right Horizontal": "Dreapta jos, orizontal",
+ "Bottom Right Vertical": "Dreapta jos, vertical",
+ "Top Left Horizontal": "Stânga sus, orizontal",
+ "Top Left Vertical": "Stânga sus, vertical",
+ "Top Right Horizontal": "Dreapta sus, orizontal",
+ "Top Right Vertical": "Dreapta sus, vertical",
+ "Enable \"Delete\" option in file context menu": "Arată „Șterge” în meniul fișierelor",
+ "Name: %s\nType: %s\nMounted at: %s\nSize: %s\nFree Space: %s": "Nume: %s\nTip: %s\nMontat în: %s\nMărime: %s\nSpațiu liber: %s",
+ "Name: %s\nType: %s\nSize: %s\nLast modified: %s": "Nume: %s\nTip: %s\nMărime: %s\nUltima modificare: %s",
+ "Removable Volume": "Volum amovibil",
+ "Set _Default Application...": "Alege aplicația _implicită…",
+ "This will reorder all desktop items and place them on different screen positions.\nAre you sure?": "Toate elementele de pe desktop vor fi rearanjate în alte poziții.\nSigur continui?",
+ "Would you like to arrange all existing\nicons according to the selected orientation?": "Vrei să aranjezi toate iconițele\nexistente după orientarea aleasă?",
+ "_Disconnect Volume": "_Deconectează volumul",
+ "_Lock Volume": "_Blochează volumul",
+ "_Safely Remove Volume": "Elimină în _siguranță volumul",
+ "_Stop the Multi-Disk Drive": "_Oprește unitatea cu mai multe discuri"
+}

@@ -8,6 +8,7 @@ ciorbă") behave the same in both. Only stdlib + gi.
 
 * pure parts (no display needed): LOOKS, ACCENTS, the managed gtk.css block helpers, minutes_ro,
   wallpaper helpers, the gsettings lookups (every one returns None / skips when a schema or key is absent);
+  on Polonic Desktop the theme and wallpaper writers also tell xfconf (ciorba_session), which never reads gsettings;
 * widgets (need Gtk 4 + libadwaita): LookPicker, AccentPicker, WallpaperPicker, more_switches_group, ...
 """
 import json
@@ -20,13 +21,16 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
+import ciorba_session  # noqa: E402
+from ciorba_session import same_file  # noqa: E402,F401
+
 PREVIEW_DIR = os.environ.get("CIORBA_PREVIEW_DIR", "/usr/share/ciorba-welcome/previews")
 ICON_THEME = "Ciorba"
 
 # (title, subtitle, colour-scheme, gtk-theme, preview file)
 LOOKS = [
-    ("Ciorbă caldă", "Întunecat", "prefer-dark", "Ciorba-dark", "ciorba-de-seara.jpg"),
-    ("Smântână", "Luminos", "prefer-light", "Ciorba", "smantana.jpg"),
+    ("Ciorbă caldă", "Întunecat", "prefer-dark", "Ciorba-dark", "default-dark.jpg"),
+    ("Smântână", "Luminos", "prefer-light", "Ciorba", "default-light.jpg"),
 ]
 AUTO_LOOK = ("Automat", "Zi și noapte")
 
@@ -42,9 +46,9 @@ AUTO_LOOK = ("Automat", "Zi și noapte")
 # the insertion order). So one managed block in those two files recolours all of them the next time they start.
 from ciorba_theme import (  # noqa: E402,F401
     ACCENT_END, ACCENT_START, ACCENT_WALLPAPERS, ACCENTS, DEFAULT_ACCENT, GTK4_FILES, accent_block, accent_by_id,
-    accent_css, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
+    accent_css, accent_wallpaper_pair, apply_accent_block, apply_gtk3_block, contrast, dock_preview_colours, gtk3_block, gtk4_skel_dir,
     gtk4_user_dir, kitty_look_conf, kitty_preview_colours, normalize_custom_hex,
-    read_accent, read_accent_id, resolve_accent, sync_followers, write_accent, write_gtk3_accent, write_kitty_look)
+    read_accent, read_accent_id, resolve_accent, sync_followers, wallpaper_dir, write_accent, write_gtk3_accent, write_kitty_look)
 from ciorba_theme import atomic_write as _atomic_write, read_text as _read_text  # noqa: E402,F401
 
 
@@ -57,8 +61,16 @@ BORS_DAY_KEY = "day-starts-hour"
 BORS_NIGHT_KEY = "night-starts-hour"
 
 
+def on_polonic():
+    """True in a Polonic Desktop session, whatever else is installed."""
+    return ciorba_session.session() == "polonic"
+
+
 def bors_settings():
-    """Gio.Settings of the extension, or None when it is not installed (the section then stays hidden)."""
+    """Gio.Settings of the extension, or None when it is not installed (the section then stays hidden).
+    Also None on Polonic Desktop: there the schema can be installed, but nothing reads it."""
+    if on_polonic():
+        return None
     directory = os.environ.get("CIORBA_BORS_SCHEMA_DIR") or BORS_SCHEMA_DIR
     default = Gio.SettingsSchemaSource.get_default()
     schema = None
@@ -143,6 +155,9 @@ def apply_look(settings, scheme, theme):
     """The three keys of a look, exactly what Bun venit has always written (plus the icon theme)."""
     if settings is None:
         return
+    if on_polonic():  # before gsettings: its "changed" handlers read the wallpaper back from xfconf
+        ciorba_session.apply_theme(theme, ICON_THEME, scheme == "prefer-dark")
+        _show_wallpaper_of_look(scheme == "prefer-dark")
     if has_key(settings, "gtk-theme"):
         settings.set_string("gtk-theme", theme)
     if has_key(settings, "color-scheme"):
@@ -198,16 +213,13 @@ def _readable_stem_title(stem):
     return cleaned[0].upper() + cleaned[1:]
 
 
-def wallpaper_dir():
-    return os.environ.get("CIORBA_WALLPAPER_DIR") or "/usr/share/backgrounds/ciorba"
-
-
 def wallpapers():
     """[(title, absolute path, preview file name)] of the shipped and custom user wallpapers."""
     out = []
     seen = set()
     wdir = wallpaper_dir()
     for title, name in (
+        ("Perișoare de Seară", "perisoare-de-seara.jpg"), ("Perișoare de Zi", "perisoare-de-zi.jpg"),
         ("Ciorbă de Seară", "ciorba-de-seara.jpg"), ("Smântână", "smantana.jpg"),
         ("Pătrunjel de Seară", "patrunjel-de-seara.jpg"), ("Pătrunjel de Zi", "patrunjel-de-zi.jpg"),
         ("Lămâie de Seară", "lamaie-de-seara.jpg"), ("Lămâie de Zi", "lamaie-de-zi.jpg"),
@@ -352,21 +364,20 @@ def list_user_screensavers(screensavers_dir=None):
     return out
 
 
-def accent_wallpaper_pair(accent_id):
-    """(light_path, dark_path) for an accent when both wallpapers exist on disk, else None."""
-    pair = ACCENT_WALLPAPERS.get(accent_id)
-    if pair is None:
-        return None
-    wdir = wallpaper_dir()
-    light_path = os.path.join(wdir, pair[0])
-    dark_path = os.path.join(wdir, pair[1])
-    if os.path.isfile(light_path) and os.path.isfile(dark_path):
-        return (light_path, dark_path)
-    return None
-
-
 def background_settings():
     return schema_settings("org.gnome.desktop.background")
+
+
+def _picture_path(settings, key):
+    uri = settings.get_string(key) if has_key(settings, key) else ""
+    return Gio.File.new_for_uri(uri).get_path() if uri else None
+
+
+def _show_wallpaper_of_look(dark):
+    settings = background_settings()
+    ciorba_session.apply_wallpaper_of_look(dark, _picture_path(settings, "picture-uri"),
+                                           _picture_path(settings, "picture-uri-dark"),
+                                           accent_wallpaper_pair(DEFAULT_ACCENT) or ())
 
 
 def set_wallpaper(settings, path):
@@ -376,7 +387,7 @@ def set_wallpaper(settings, path):
 
 def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
     """Set picture-uri to light_path and picture-uri-dark to dark_path (respecting the current look if only
-    picture-uri exists). Returns False when impossible."""
+    picture-uri exists). On Polonic the one for the current look is shown right away. Returns False when impossible."""
     if not has_key(settings, "picture-uri"):
         return False
     if has_key(settings, "picture-uri-dark"):
@@ -386,6 +397,10 @@ def set_wallpaper_pair(settings, light_path, dark_path, dark=None):
         pictures = {"picture-uri": dark_path if is_dark else light_path}
     if not all(settings.is_writable(key) and os.path.isfile(path) for key, path in pictures.items()):
         return False
+    if on_polonic():  # before gsettings, see apply_look
+        is_dark = desktop_is_dark() if dark is None else dark
+        if not ciorba_session.apply_wallpaper(dark_path if is_dark else light_path):
+            return False
     return all(settings.set_string(key, Gio.File.new_for_path(path).get_uri()) for key, path in pictures.items())
 
 
@@ -393,10 +408,12 @@ def current_wallpaper_path(settings, dark):
     """The file the desktop currently shows (None when unknown / not a local file)."""
     if settings is None:
         return None
+    if on_polonic() and dark == desktop_is_dark():
+        shown = ciorba_session.current_wallpaper()
+        if shown is not None:
+            return shown
     key = "picture-uri-dark" if dark and has_key(settings, "picture-uri-dark") else "picture-uri"
-    if not has_key(settings, key):
-        return None
-    return Gio.File.new_for_uri(settings.get_string(key)).get_path() if settings.get_string(key) else None
+    return _picture_path(settings, key)
 
 
 # --- widgets -----------------------------------------------------------------------------------------------
@@ -501,7 +518,7 @@ class LookPicker(Gtk.FlowBox):
             btn.connect("toggled", self._look_toggled, scheme, theme)
         if self._with_auto:
             half = Gtk.Box(homogeneous=True)
-            for preview in ("smantana.jpg", "ciorba-de-seara.jpg"):  # day on the left, night on the right
+            for preview in ("default-light.jpg", "default-dark.jpg"):  # day on the left, night on the right
                 half.append(_preview_picture(os.path.join(preview_dir, preview), 76, 60))
             over = Gtk.Overlay(child=half)
             for icon, align in (("weather-clear-symbolic", Gtk.Align.START), ("weather-clear-night-symbolic", Gtk.Align.END)):
@@ -555,6 +572,10 @@ class LookPicker(Gtk.FlowBox):
 
 def accent_note(dock_follows):
     """The plain line under the swatches: what follows the accent and what stays tomato (honest limits)."""
+    if on_polonic():
+        return ("Se schimbă imediat aici și în Oala (terminalul). Celelalte aplicații, noi și vechi (GTK4 și GTK3), "
+                "o iau când le deschizi din nou. Bara de jos, ramele ferestrelor, ecranul de autentificare și unele "
+                "aplicații Flatpak rămân roșii-tomată.")
     where = "aici, în Oala (terminalul) și în dock" if dock_follows else "aici și în Oala (terminalul)"
     stays = "Bara de sus" if dock_follows else "Bara de sus, dock-ul"
     return (f"Se schimbă imediat {where}. Celelalte aplicații, noi și vechi (GTK4 și GTK3), o iau când le "
@@ -769,11 +790,11 @@ class AccentPicker(Gtk.Box):
             return
         light_path, dark_path = pair
         if has_key(self.background, "picture-uri-dark"):
-            applied = (current_wallpaper_path(self.background, False) == light_path
-                       and current_wallpaper_path(self.background, True) == dark_path)
+            applied = (same_file(current_wallpaper_path(self.background, False), light_path)
+                       and same_file(current_wallpaper_path(self.background, True), dark_path))
         else:
             path = dark_path if desktop_is_dark() else light_path
-            applied = current_wallpaper_path(self.background, False) == path
+            applied = same_file(current_wallpaper_path(self.background, False), path)
         name = accent_by_id(self._saved_accent)[1]
         self.wallpaper_row.set_subtitle(f"{name} · fundalurile de zi și de seară")
         self.wallpaper_button.set_label("Aplicate" if applied else "Aplică fundalurile")
@@ -830,8 +851,8 @@ def refresh_previews(accent_id=None, dark=None):
 
 
 class AccentPreview(Gtk.FlowBox):
-    """A small live sample: app controls (in this window's accent), the dock and Oala as they will look.
-    Purely visual; the controls do nothing."""
+    """A small live sample: app controls (in this window's accent), the dock (not on Polonic, which has none)
+    and Oala as they will look. Purely visual; the controls do nothing."""
 
     def __init__(self):
         super().__init__(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, column_spacing=12, row_spacing=12,
@@ -862,7 +883,8 @@ class AccentPreview(Gtk.FlowBox):
             dot.set_opacity(1.0 if i in (0, 2) else 0.0)  # two "running" apps
             cell.append(dot)
             dock.append(cell)
-        self.append(self._card("Dock-ul", dock))
+        if not on_polonic():
+            self.append(self._card("Dock-ul", dock))
         # Oala
         term = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["ciorba-preview-term"])
         self.term_lines = [Gtk.Label(xalign=0, use_markup=True, selectable=False) for _ in range(2)]
@@ -892,8 +914,8 @@ class AccentPreview(Gtk.FlowBox):
 
 def preview_group(description=None):
     """Adw.PreferencesGroup "Previzualizare" holding an AccentPreview."""
-    group = Adw.PreferencesGroup(title="Previzualizare",
-                                 description=description or "Așa arată condimentul în aplicații, în dock și în Oala.")
+    where = "în aplicații și în Oala" if on_polonic() else "în aplicații, în dock și în Oala"
+    group = Adw.PreferencesGroup(title="Previzualizare", description=description or f"Așa arată condimentul {where}.")
     group.preview = AccentPreview()
     group.add(group.preview)
     return group
@@ -937,7 +959,7 @@ class WallpaperPicker(Gtk.FlowBox):
         self._guard = True
         try:
             for path, btn in self.buttons.items():
-                btn.set_active(path == shown)
+                btn.set_active(same_file(shown, path))
         finally:
             self._guard = False
 

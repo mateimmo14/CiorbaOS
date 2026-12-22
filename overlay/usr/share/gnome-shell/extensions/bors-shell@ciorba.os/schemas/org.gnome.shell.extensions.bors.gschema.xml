@@ -105,6 +105,10 @@
       <default>false</default>
       <summary>Silence notifications and hide desktop widgets (Focus mode)</summary>
     </key>
+    <key name="notification-muted-apps" type="a{sx}">
+      <default>{}</default>
+      <summary>Per-application notification mute deadlines in epoch seconds</summary>
+    </key>
     <key name="focus-start-timer" type="b">
       <default>false</default>
       <summary>Automatically start a 25-minute timer when enabling focus mode</summary>
@@ -132,7 +136,7 @@
     </key>
     <key name="lite-mode-enabled" type="b">
       <default>false</default>
-      <summary>Lightweight mode disabling animations, video screensavers, and widgets</summary>
+      <summary>Lightweight mode: no animations, video screensavers or widgets, and less frequent background checks</summary>
     </key>
     <key name="lite-mode-backup" type="s">
       <default>''</default>
@@ -161,6 +165,14 @@
     <key name="show-screenshot-menu" type="b">
       <default>true</default>
       <summary>Show the screenshot and screencast submenu (Poză la oală) in the Bors menu</summary>
+    </key>
+    <key name="bors-read-label" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;t']</default>
+      <summary>Select a screen area and copy its text (Citește eticheta)</summary>
+    </key>
+    <key name="kitchen-calendar-enabled" type="b">
+      <default>true</default>
+      <summary>Show Romanian holidays, name days and fasting days in the calendar popup</summary>
     </key>
     <key name="vm-screensaver-override" type="b">
       <default>false</default>

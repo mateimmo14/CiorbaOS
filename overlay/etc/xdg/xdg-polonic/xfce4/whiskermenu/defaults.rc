@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Menu button defaults (whisker menu 2.8 reads only the first defaults.rc on XDG_CONFIG_DIRS).
+favorites=thunar.desktop,org.gnome.Epiphany.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,os.ciorba.Store.desktop,os.ciorba.Gusturi.desktop,os.ciorba.Welcome.desktop,xfce-settings-manager.desktop
+button-title=Meniu
+button-icon=ciorba-logo
+show-button-title=false
+show-button-icon=true
+default-category=0
+recent-items-max=10
+command-switchuser=dm-tool switch-to-greeter
+show-command-profile=false
+show-command-menueditor=false

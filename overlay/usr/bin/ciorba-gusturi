@@ -5,7 +5,8 @@
 
 GNOME Settings (Condimente) stays for Wi-Fi, screen, sound...; this app is the friendly front for what
 makes CiorbaOS look like CiorbaOS. Every control writes straight to gsettings (or the managed gtk.css block for
-the accent) and a control whose schema or key does not exist is simply not shown.
+the accent) and a control whose schema or key does not exist is simply not shown. On Polonic Desktop only the
+look, accent and wallpaper pages exist, even when the Bors schemas are installed too.
 
   ciorba-gusturi [--page=aspect|culoare|fundal|animatii|dock|obiceiuri]
 """
@@ -26,16 +27,19 @@ import ciorba_look as look  # noqa: E402
 import ciorba_profile as profile  # noqa: E402
 
 APP_ID = "os.ciorba.Gusturi"
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 SETTINGS_DESKTOP = "org.gnome.Settings.desktop"
 SETTINGS_FALLBACK = ["gnome-control-center"]
+POLONIC_SETTINGS_DESKTOP = "xfce-settings-manager.desktop"
+POLONIC_SETTINGS_FALLBACK = ["xfce4-settings-manager"]
 DOCK_SCHEMA = "org.gnome.shell.extensions.dash-to-dock"
 # (dash-to-dock value, label); the first three are the ones people use, "Sus" is there so a dock that was
 # moved to the top by hand does not show an empty choice
 DOCK_POSITIONS = [("LEFT", "Stânga"), ("BOTTOM", "Jos"), ("RIGHT", "Dreapta"), ("TOP", "Sus")]
 ICON_SIZE_RANGE = (16, 64)
 PAGES = ["aspect", "culoare", "fundal", "animatii", "dock", "obiceiuri"]
+POLONIC_PAGES = PAGES[:3]  # the others drive GNOME Shell and its extensions
 # keys of the Bors extension schema (org.gnome.shell.extensions.bors) read by its animation code
 BORS_GRID_ANIM_KEY = "app-grid-animations"  # b: app grid icons glide in
 BORS_SPEED_KEY = "animation-speed"  # d, 0.5..2.0: speed multiplier, 1.0 = normal, higher = faster
@@ -203,10 +207,11 @@ class GusturiWindow(Adw.ApplicationWindow):
     def __init__(self, app, page=None):
         super().__init__(application=app, title="Gusturi", default_width=780, default_height=600)
         self.set_size_request(360, 294)
+        self.polonic = look.on_polonic()
         self.iface = look.interface_settings()
         self.bors = look.bors_settings()
         self._bors = self.bors
-        self._dock = look.schema_settings(DOCK_SCHEMA)
+        self._dock = None if self.polonic else look.schema_settings(DOCK_SCHEMA)
         self.background = look.background_settings()
         self._keep = [s for s in (self._dock,) if s is not None]  # Gio.Settings objects whose bindings must stay alive
         self._lite_rows = []
@@ -234,6 +239,8 @@ class GusturiWindow(Adw.ApplicationWindow):
         ]
         self.pages = []
         for pid, title, icon, build in builders:
+            if self.polonic and pid not in POLONIC_PAGES:
+                continue
             widget = build()
             if widget is None:
                 continue
@@ -250,7 +257,8 @@ class GusturiWindow(Adw.ApplicationWindow):
         all_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         all_list.add_css_class("navigation-sidebar")
         all_row = self._sidebar_row("preferences-system-symbolic", "Toate setările",
-                                    "Wi-Fi, ecran, sunet și conturi", "adw-external-link-symbolic")
+                                    "Ecran, panou, tastatură și mouse" if self.polonic else "Wi-Fi, ecran, sunet și conturi",
+                                    "adw-external-link-symbolic")
         all_list.append(all_row)
         all_list.connect("row-activated", lambda *_: self.open_system_settings())
         self.all_list = all_list
@@ -322,7 +330,9 @@ class GusturiWindow(Adw.ApplicationWindow):
             self.show_page(row.pid, reveal=show)
 
     def open_system_settings(self):
-        if not look.launch_desktop(SETTINGS_DESKTOP, SETTINGS_FALLBACK):
+        target = ((POLONIC_SETTINGS_DESKTOP, POLONIC_SETTINGS_FALLBACK) if self.polonic
+                  else (SETTINGS_DESKTOP, SETTINGS_FALLBACK))
+        if not look.launch_desktop(*target):
             self.toasts.add_toast(Adw.Toast(title="Nu am putut deschide Setările de sistem."))
 
     # --- pages -------------------------------------------------------------------------------------
@@ -339,7 +349,9 @@ class GusturiWindow(Adw.ApplicationWindow):
     def _build_lite_row(self):
         row = Adw.SwitchRow(
             title="Mod ușor",
-            subtitle="Oprește animațiile, fundalurile video și widgeturile pentru calculatoare mai vechi sau VM-uri",
+            subtitle="Pentru calculatoare mai vechi sau VM-uri. Oprește animațiile, economizorul de ecran și "
+                     "widgeturile și verifică mai rar procesorul, memoria, discul, bateria și vremea, "
+                     "așa că avertismentele pot întârzia puțin",
         )
         row.set_active(self._lite_active)
         row.connect("notify::active", self._on_lite_toggled)
@@ -380,7 +392,8 @@ class GusturiWindow(Adw.ApplicationWindow):
             return None
         picker_group = Adw.PreferencesGroup(
             title="Alege-ți zeama",
-            description="Întunecat, luminos sau automat, după ora din zi. Se aplică imediat, fără repornire, "
+            description=("Întunecat sau luminos. " if self.polonic else "Întunecat, luminos sau automat, după ora din zi. ")
+                        + "Se aplică imediat, fără repornire, "
                         "și Oala (terminalul) se potrivește și ea.")
         self.look_picker = look.LookPicker(self.iface, look.PREVIEW_DIR, self.bors)
         picker_group.add(self.look_picker)
@@ -399,10 +412,14 @@ class GusturiWindow(Adw.ApplicationWindow):
             hours = Adw.PreferencesGroup(title="Zi și noapte")
             hours.add(schedule_mode_row(self.bors))
             self._keep.append(self.bors)
-        lite_group = Adw.PreferencesGroup(title="Performanță")
-        lite_group.add(self._build_lite_row())
-        preview = look.preview_group("Așa arată dock-ul și Oala în aspectul ales, cu condimentul tău.")
-        recipes = Adw.PreferencesGroup(title="Rețete", description="Aplică imediat o combinație. Animațiile dezactivate rămân oprite.")
+        lite_group = None
+        if not self.polonic:
+            lite_group = Adw.PreferencesGroup(title="Performanță")
+            lite_group.add(self._build_lite_row())
+        shown = "aplicațiile" if self.polonic else "dock-ul"
+        preview = look.preview_group(f"Așa arată {shown} și Oala în aspectul ales, cu condimentul tău.")
+        recipes = Adw.PreferencesGroup(title="Rețete", description="Aplică imediat o combinație." + (
+            "" if self.polonic else " Animațiile dezactivate rămân oprite."))
         for title, subtitle, params in [
             ("La munte", "Întunecat · iarnă · sfeclă · dock la stânga · mișcare lentă",
              ("dark", "iarna", "beet", "LEFT", 0.8)),
@@ -417,6 +434,8 @@ class GusturiWindow(Adw.ApplicationWindow):
             ("Seară cu sfeclă", "Întunecat · sfeclă · dock jos · mișcare lentă",
              ("dark", "sfecla-de-seara", "beet", "BOTTOM", 0.8)),
         ]:
+            if self.polonic:  # only look, wallpaper and accent apply there
+                subtitle = subtitle.split(" · dock ")[0]
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
             row.add_prefix(look.recipe_thumbnail(params[1]))
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
@@ -438,21 +457,20 @@ class GusturiWindow(Adw.ApplicationWindow):
                 custom_recipes.add(row)
         return self._page(picker_group, recipes, custom_recipes, preview, hours, lite_group)
 
-    @staticmethod
-    def _user_recipe_subtitle(recipe):
+    def _user_recipe_subtitle(self, recipe):
         parts = []
         mode = recipe.get("look")
         if mode == "dark":
             parts.append("Întunecat")
         elif mode == "light":
             parts.append("Luminos")
-        elif mode == "auto":
+        elif mode == "auto" and not self.polonic:
             parts.append("Automat")
         accent = recipe.get("accent")
         if accent:
             parts.append(look.resolve_accent(accent)[1])
         layout = recipe.get("layout")
-        if layout:
+        if layout and not self.polonic:
             layout_labels = {lid: label for lid, label, *_rest in look.LAYOUT_PRESETS}
             parts.append(layout_labels.get(layout, layout))
         return " · ".join(parts) if parts else "Rețetă personalizată"
@@ -477,7 +495,7 @@ class GusturiWindow(Adw.ApplicationWindow):
         self.look_picker.buttons[mode].set_active(True)
         self.accent_picker._accent_buttons[accent].set_active(True)
         self.use_wallpaper(path)
-        dock = look.schema_settings(DOCK_SCHEMA)
+        dock = self._dock
         if look.has_key(dock, "dock-position"):
             dock.set_string("dock-position", side)
         if look.has_key(self.bors, BORS_SPEED_KEY):
@@ -485,7 +503,8 @@ class GusturiWindow(Adw.ApplicationWindow):
 
     def _page_culoare(self):
         group = Adw.PreferencesGroup(title="Condimentul tău",
-                                     description="Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala.")
+                                     description="Culoarea butoanelor, a selecției și a cursorului: "
+                                                 + ("în aplicații și în Oala." if self.polonic else "în aplicații, în dock și în Oala."))
         self.accent_picker = look.AccentPicker(self.toasts, self.bors, self.background)
         group.add(self.accent_picker)
         self.accent_preview = look.preview_group()
@@ -731,6 +750,14 @@ class GusturiWindow(Adw.ApplicationWindow):
             group.add(spin)
             if look.has_key(self.bors, "break-reminder-enabled"):
                 self.bors.bind("break-reminder-enabled", spin, "sensitive", Gio.SettingsBindFlags.GET)
+        kitchen = Adw.PreferencesGroup(title="Calendar și sunete")
+        self.sound = look.schema_settings("org.gnome.desktop.sound")
+        kitchen_n = add_rows(kitchen, [
+            switch_row(self.bors, "kitchen-calendar-enabled", "Calendarul bucătăriei",
+                       "Sărbători legale, onomastici și zile de post în calendarul din bara de sus"),
+            switch_row(self.sound, "event-sounds", "Sunete de bucătărie",
+                       "Capac, clocot și lingură. Oprit: toate sunetele de sistem tac"),
+        ])
         widgets = Adw.PreferencesGroup(title="Widgeturi pe desktop")
         add_rows(widgets, [
             switch_row(self.bors, "widget-clock", "Ceas", None),
@@ -802,7 +829,7 @@ class GusturiWindow(Adw.ApplicationWindow):
 
         power_group = self._power_group()
 
-        return self._page(group, weather, widgets, power_group, profile_group, shortcuts)
+        return self._page(group, kitchen if kitchen_n else None, weather, widgets, power_group, profile_group, shortcuts)
 
     @staticmethod
     def _read_power_profiles():
@@ -1146,6 +1173,7 @@ class GusturiApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name(APP_ID)  # Polonic's taskbar shows the window's own icon
         look.load_app_css(UI_CSS)
 
     def do_activate(self):

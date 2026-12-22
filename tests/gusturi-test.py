@@ -11,12 +11,14 @@ an in-memory gsettings backend, so nothing ever touches the real dconf or ~/.con
 Optional environment:
   CIORBA_TEST_SCHEMAS=/dir/with/*.gschema.xml   real GNOME schemas (desktop, dash-to-dock, ...); without it the
                                                 test compiles small stand-ins with the same key names and types
-  CIORBA_TEST_PREVIEWS=/dir                     Welcome's previews/ (ciorba-de-seara.jpg, smantana.jpg) for screenshots
+  CIORBA_TEST_PREVIEWS=/dir                     Welcome's previews/ (default-dark.jpg, default-light.jpg) for screenshots
   CIORBA_TEST_SHOTS=/dir                        write screenshots of the pages (dark + light + narrow) there
 """
+import contextlib
 import glob
 import importlib.machinery
 import importlib.util
+import json
 import os
 import shutil
 import stat
@@ -42,6 +44,7 @@ KITTY_CFG = os.path.join(TMP, "kitty")
 WALLS = os.path.join(TMP, "walls")
 os.makedirs(WALLS)
 os.environ.update({
+    "DESKTOP_SESSION": "bors",  # polonic_session() switches it for the Polonic Desktop cases
     "GSETTINGS_BACKEND": "memory",
     "GSETTINGS_SCHEMA_DIR": SCHEMA_DIR,
     "CIORBA_LIB_DIR": LIB,
@@ -147,6 +150,52 @@ with open(fake, "w", encoding="utf-8") as f:
     f.write(f"#!/bin/sh\ntouch '{FAKE_MARK}'\n")
 os.chmod(fake, os.stat(fake).st_mode | stat.S_IXUSR)
 
+# Polonic Desktop: a small xfconf-query (list, get, set) over a JSON file, one monitor, and the settings manager
+XFCONF_STATE = os.path.join(TMP, "xfconf.json")
+SETTINGS_MARK = os.path.join(TMP, "settings-manager-started")
+FAKE_XFCONF = f"""#!{sys.executable} -I
+import json, sys
+args = sys.argv[1:]
+state = json.load(open({XFCONF_STATE!r}))
+channel = state.setdefault(args[1], {{}})
+if args[2:] == ["-l"]:
+    print("\\n".join(channel))
+elif "-s" in args:
+    channel[args[3]] = args[-1]
+    json.dump(state, open({XFCONF_STATE!r}, "w"))
+else:
+    print(channel[args[3]])
+"""
+for _name, _body in (("xfconf-query", FAKE_XFCONF),
+                     ("xrandr", "#!/bin/sh\necho ' 0: +*HDMI-1 1920/510x1080/290+0+0  HDMI-1'\n"),
+                     ("xfce4-settings-manager", f"#!/bin/sh\ntouch '{SETTINGS_MARK}'\n")):
+    fake = os.path.join(TMP, "bin", _name)
+    with open(fake, "w", encoding="utf-8") as f:
+        f.write(_body)
+    os.chmod(fake, 0o755)
+
+
+def xfconf():
+    with open(XFCONF_STATE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def desktop_shows(path):
+    return set(xfconf()["xfce4-desktop"].values()) == {path}
+
+
+@contextlib.contextmanager
+def polonic_session():
+    """A fresh Polonic profile; the Bors and dock schemas stay installed, as with both desktops on one system."""
+    with open(XFCONF_STATE, "w", encoding="utf-8") as f:
+        json.dump({"xfce4-desktop": {"/backdrop/screen0/monitor0/image-path": os.path.join(WALLS, "default-dark.jpg")}}, f)
+    os.environ["DESKTOP_SESSION"] = "polonic"
+    try:
+        yield
+    finally:
+        os.environ["DESKTOP_SESSION"] = "bors"
+
+
 sys.path.insert(0, LIB)
 import gi  # noqa: E402
 
@@ -199,6 +248,10 @@ def make_jpeg(path, rgb):
 
 make_jpeg(os.path.join(WALLS, "ciorba-de-seara.jpg"), 0x2B1810FF)
 make_jpeg(os.path.join(WALLS, "smantana.jpg"), 0xFFF4DEFF)
+# Like artwork/generate.py: default-*.jpg are symlinks to the newest release pair, here the classic one.
+for _link, _target in (("default-dark.jpg", "ciorba-de-seara.jpg"), ("default-light.jpg", "smantana.jpg")):
+    if not os.path.lexists(os.path.join(WALLS, _link)):
+        os.symlink(_target, os.path.join(WALLS, _link))
 for _name, _rgb in (
     ("patrunjel-de-seara.jpg", 0x1E3A1EFF),
     ("patrunjel-de-zi.jpg", 0xDCEFD4FF),
@@ -505,11 +558,32 @@ def wallpaper_cards_and_custom_picture():
 
 
 @test
+def default_symlinks_check_the_matching_card():
+    bg = look.background_settings()
+    look.apply_look(iface(), "prefer-dark", "Ciorba-dark")
+    # Fresh install: the desktop holds default-*.jpg, which is the classic pair here; the card with the real file checks.
+    look.set_wallpaper_pair(bg, os.path.join(WALLS, "default-light.jpg"), os.path.join(WALLS, "default-dark.jpg"))
+    app, win = gusturi_window("fundal")
+    pick = win.wallpaper_picker
+    assert pick.buttons[os.path.join(WALLS, "ciorba-de-seara.jpg")].get_active()
+    assert not pick.buttons[os.path.join(WALLS, "smantana.jpg")].get_active()
+    assert look.same_file(None, None) is False and look.same_file("", os.path.join(WALLS, "smantana.jpg")) is False
+    # Upgraded system: the setting names the classic file directly and still checks the classic card.
+    look.set_wallpaper_pair(bg, os.path.join(WALLS, "smantana.jpg"), os.path.join(WALLS, "ciorba-de-seara.jpg"))
+    pump()
+    assert pick.buttons[os.path.join(WALLS, "ciorba-de-seara.jpg")].get_active()
+    # A picture that is not in the list checks no card.
+    assert win.use_wallpaper(OWN_PICTURE) is True
+    assert not any(b.get_active() for b in pick.buttons.values())
+    win.close()
+
+
+@test
 def accent_picker_applies_the_current_matching_wallpaper_pair():
     s = iface()
     bg = look.background_settings()
-    default_light = os.path.join(WALLS, "smantana.jpg")
-    default_dark = os.path.join(WALLS, "ciorba-de-seara.jpg")
+    default_light = os.path.join(WALLS, "default-light.jpg")
+    default_dark = os.path.join(WALLS, "default-dark.jpg")
     look.set_wallpaper_pair(bg, default_light, default_dark)
     look.apply_look(s, "prefer-dark", "Ciorba-dark")
     look.write_accent("tomato")
@@ -812,6 +886,104 @@ def look_sync_once_follows_the_scheme():
 
 
 # ------------------------------------------------------------------------------------------------------------
+# Polonic Desktop
+# ------------------------------------------------------------------------------------------------------------
+@test
+def polonic_look_and_wallpaper_reach_xfconf():
+    s, bg = iface(), look.background_settings()
+    light, dark = os.path.join(WALLS, "default-light.jpg"), os.path.join(WALLS, "default-dark.jpg")
+    look.set_wallpaper_pair(bg, light, dark)
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    assert bors() is not None and not os.path.exists(XFCONF_STATE), "a Bors session never touches xfconf"
+    with polonic_session():
+        assert look.bors_settings() is None and look.set_bors_accent(look.bors_settings(), "beet") is False
+        look.apply_look(s, "prefer-light", "Ciorba")
+        assert (s.get_string("color-scheme"), s.get_string("gtk-theme")) == ("prefer-light", "Ciorba")
+        assert xfconf()["xsettings"] == {"/Net/ThemeName": "Ciorba", "/Net/IconThemeName": "Ciorba"}
+        assert xfconf()["xfwm4"] == {"/general/theme": "Ciorba"}
+        assert desktop_shows(light), xfconf()
+        # a pair: the image of the current look is shown, both are remembered for the next switch
+        p_light, p_dark = look.accent_wallpaper_pair("parsley")
+        assert look.set_wallpaper_pair(bg, p_light, p_dark) and desktop_shows(p_light)
+        look.apply_look(s, "prefer-dark", "Ciorba-dark")
+        assert desktop_shows(p_dark) and look.current_wallpaper_path(bg, True) == p_dark
+        assert look.current_wallpaper_path(bg, False) == p_light
+        # a picture chosen in the desktop's own settings survives a change of look
+        state = xfconf()
+        state["xfce4-desktop"] = dict.fromkeys(state["xfce4-desktop"], OWN_PICTURE)
+        with open(XFCONF_STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f)
+        assert look.current_wallpaper_path(bg, True) == OWN_PICTURE
+        look.apply_look(s, "prefer-light", "Ciorba")
+        assert desktop_shows(OWN_PICTURE)
+        assert not look.set_wallpaper(bg, "/missing.jpg") and desktop_shows(OWN_PICTURE)
+        # xfconf cannot be changed: say so, and leave the remembered pair alone
+        os.unlink(XFCONF_STATE)
+        assert look.set_wallpaper(bg, OWN_PICTURE) is False and look.current_wallpaper_path(bg, False) == p_light
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    look.set_wallpaper_pair(bg, light, dark)
+
+
+@test
+def polonic_gusturi_shows_only_what_works_there():
+    s, bg = iface(), look.background_settings()
+    light, dark = os.path.join(WALLS, "default-light.jpg"), os.path.join(WALLS, "default-dark.jpg")
+    look.set_wallpaper_pair(bg, light, dark)
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    dock = look.schema_settings(gusturi.DOCK_SCHEMA)
+    assert dock is not None and bors() is not None, "the point of this test: both schemas are installed"
+    b = bors()
+    before = (dock.get_string("dock-position"), b.get_double("animation-speed"), b.get_string("accent-color"))
+    with polonic_session():
+        app, win = gusturi_window("dock")  # a page that does not exist here: the first one opens
+        assert [p[0] for p in win.pages] == ["aspect", "culoare", "fundal"], win.pages
+        assert win.stack.get_visible_child_name() == "aspect"
+        for title in ("Mod ușor", "Ziua începe la", "Poziția dock-ului", "Lumină de noapte", "Atingere pentru click",
+                      "Scalare fracționară (Wayland)", "Animații"):
+            assert not find_rows(win, title), title
+        texts = [w.get_label() for w in descendants(win) if isinstance(w, Gtk.Label) and w.get_label()]
+        assert not [t for t in texts if "dock" in t.lower() or "Bors" in t or "XFCE" in t.upper()], texts
+        assert sorted(win.look_picker.buttons) == ["dark", "light"]
+        # a recipe: look, accent and wallpaper only
+        row, = find_rows(win, "Lămâie de vară")
+        assert row.get_subtitle() == "Luminos · lămâie", row.get_subtitle()
+        row.emit("activated")
+        pump()
+        lemon = os.path.join(WALLS, "lamaie-de-zi.jpg")
+        assert desktop_shows(lemon) and win.wallpaper_picker.buttons[lemon].get_active()
+        assert look.read_accent(HOME_CFG) == "lemon" and xfconf()["xfwm4"]["/general/theme"] == "Ciorba"
+        # the accent's pair, then the look: the desktop and the checked card follow
+        win.accent_picker.wallpaper_button.emit("clicked")
+        win.look_picker.buttons["dark"].set_active(True)
+        pump()
+        night = os.path.join(WALLS, "lamaie-de-seara.jpg")
+        assert desktop_shows(night) and win.wallpaper_picker.buttons[night].get_active()
+        assert not win.accent_picker.wallpaper_button.get_sensitive(), "the pair is applied"
+        smantana = os.path.join(WALLS, "smantana.jpg")
+        win.wallpaper_picker.buttons[smantana].set_active(True)
+        pump()
+        assert desktop_shows(smantana) and win.wallpaper_picker.buttons[smantana].get_active()
+        win.open_system_settings()
+        for _ in range(40):
+            if os.path.exists(SETTINGS_MARK):
+                break
+            pump(50)
+        assert os.path.exists(SETTINGS_MARK), "the settings manager was not launched"
+        win.close()
+        # look-sync at login, with a real Gio: a fresh process has no saved scheme (= light), xfconf has the dark theme
+        look.ciorba_session.apply_theme("Ciorba-dark", "Ciorba", True)
+        r = subprocess.run([sys.executable, "-I", os.path.join(LIB, "look-sync"), "--once"], capture_output=True, text=True,
+                           timeout=30)
+        assert r.returncode == 0 and xfconf()["xfwm4"]["/general/theme"] == "Ciorba", r.stderr
+    assert before == (dock.get_string("dock-position"), b.get_double("animation-speed"), b.get_string("accent-color"))
+    os.unlink(XFCONF_STATE)
+    look.write_accent("tomato")
+    look.sync_followers(True, "tomato")
+    look.apply_look(s, "prefer-dark", "Ciorba-dark")
+    look.set_wallpaper_pair(bg, light, dark)
+
+
+# ------------------------------------------------------------------------------------------------------------
 # screenshots (optional)
 # ------------------------------------------------------------------------------------------------------------
 def save_shot(win, path):
@@ -844,6 +1016,13 @@ def screenshots():
             pump(500)
             save_shot(win, os.path.join(out, f"gusturi-{page}-{tag}.png"))
             win.close()
+        with polonic_session():
+            for page in gusturi.POLONIC_PAGES:
+                app, win = gusturi_window(page, width=800)
+                pump(400)
+                save_shot(win, os.path.join(out, f"gusturi-polonic-{page}-{tag}.png"))
+                win.close()
+        os.unlink(XFCONF_STATE)
     sm.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
     for page in ("aspect", "culoare", "animatii", "dock"):
         app, win = gusturi_window(page, width=360)

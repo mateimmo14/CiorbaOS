@@ -6,8 +6,10 @@ import {
     LAYOUTS,
     layoutFor,
     liteModeOverrides,
+    pollInterval,
     restoreLiteMode,
 } from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/layout-logic.js';
+import {TICK_MS} from '../overlay/usr/share/gnome-shell/extensions/bors-shell@ciorba.os/break-logic.js';
 
 assert.deepEqual(Object.keys(LAYOUTS), ['clasic', 'traditional', 'compact']);
 assert.equal('minimalist' in LAYOUTS, false);
@@ -79,5 +81,18 @@ assert.deepEqual(restoreLiteMode(JSON.stringify({interface: {'enable-animations'
 
 for (const bad of ['', '   ', 'not-json', '{}', '{"interface":{},"bors":{}}', '[]', 'null', '42', null, undefined])
     assert.equal(restoreLiteMode(bad), null, `expected null for ${String(bad)}`);
+
+for (const [kind, normal, lite] of [
+    ['gauge', 5, 15],
+    ['gaugeHidden', 30, 60],
+    ['soup', 60, 120],
+    ['break', 30, 60],
+    ['weather', 900, 3600],
+]) {
+    assert.equal(pollInterval(kind, false), normal, kind);
+    assert.equal(pollInterval(kind, true), lite, kind);
+}
+assert.ok(pollInterval('break', true) * 1000 <= 2 * TICK_MS, 'break ticks must not be clipped');
+assert.throws(() => pollInterval('toString', false));
 
 console.log('layout-logic: ok');

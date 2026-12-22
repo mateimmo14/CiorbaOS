@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 BATTERY_SCRIPT = REPO / "overlay/usr/lib/ciorba/ciorba-battery-limit"
 POLICY_FILE = REPO / "overlay/usr/share/polkit-1/actions/os.ciorba.battery.policy"
-PACKAGES_LIST = REPO / "build/packages.list"
+PACKAGES_LISTS = [REPO / "build/packages.list", REPO / "build/packages-bors.list"]
 
 
 def load_battery_module():
@@ -169,13 +169,17 @@ def test_cli_status_and_executable():
 
 
 def test_packages_list():
-    pkgs = {
-        line.split("#", 1)[0].strip()
-        for line in PACKAGES_LIST.read_text(encoding="utf-8").splitlines()
-    }
+    # fprintd lives in packages-bors.list since the package split (Bors-only); the common list is
+    # checked too, so the test does not care which of the two holds it.
+    pkgs = set()
+    for path in PACKAGES_LISTS:
+        pkgs |= {
+            line.split("#", 1)[0].strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+        }
     pkgs.discard("")
-    assert "fprintd" in pkgs, "fprintd missing from build/packages.list"
-    assert "libpam-fprintd" in pkgs, "libpam-fprintd missing from build/packages.list"
+    assert "fprintd" in pkgs, "fprintd missing from build/packages.list and build/packages-bors.list"
+    assert "libpam-fprintd" in pkgs, "libpam-fprintd missing from build/packages.list and build/packages-bors.list"
 
 
 def test_polkit_policy():

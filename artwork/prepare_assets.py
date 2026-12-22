@@ -4,6 +4,7 @@
 """One-off (but rerunnable) import of the brand images into the repo.
 
     prepare_assets.py --logo LOGO.jpg --photo PHOTO.webp --dark DARK.webp --light LIGHT.webp
+    prepare_assets.py --release-dark DARK.png --release-light LIGHT.png [--release SLUG] [--allow-upscale]
 
 Produces:
   assets/logo.svg                     the logo as an SVG (see note below)
@@ -12,6 +13,8 @@ Produces:
   assets/wallpaper-dark.webp          full-resolution originals, copied byte for byte
   assets/wallpaper-light.webp
   overlay/usr/share/ciorba/ciorbafetch.png   centred square crop, 600x600, size-optimised
+  assets/wallpaper-<slug>-{dark,light}.webp   the release pair: borderless input cropped to 16:9, with the folk
+                                              border drawn on (folk_border.py); slugs are listed in releases.py
 
 The original import wrapped the supplied 512x512 JPEG in an SVG after cutting
 out the disc. The current assets/logo.svg is a hand-drawn vector. Passing
@@ -25,8 +28,13 @@ import base64
 import io
 import os
 import shutil
+import sys
 
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import folk_border  # noqa: E402
+import releases  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets")
@@ -111,6 +119,19 @@ def write_wallpaper(src, name):
     print(name, Image.open(dst).size, os.path.getsize(dst) // 1024, "KiB")
 
 
+def write_release_wallpapers(dark, light, slug, allow_upscale=False):
+    """Both images are checked and bordered before either file is written."""
+    done = {}
+    for variant, src in (("dark", dark), ("light", light)):
+        with Image.open(src) as im:
+            done[variant] = folk_border.bordered(im, variant, allow_upscale)
+    for variant, im in done.items():
+        name = releases.asset_name(slug, variant)
+        dst = os.path.join(ASSETS, name)
+        im.save(dst, "WEBP", quality=95, method=6)
+        print(name, im.size, os.path.getsize(dst) // 1024, "KiB")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--logo")
@@ -118,13 +139,25 @@ def main():
     ap.add_argument("--dark")
     ap.add_argument("--light")
     ap.add_argument("--avatar")
+    ap.add_argument("--release-dark", help="borderless dark wallpaper of a major release")
+    ap.add_argument("--release-light", help="borderless light wallpaper of a major release")
+    slugs = [slug for slug, _title in releases.RELEASES]
+    ap.add_argument("--release", choices=slugs, default=slugs[-1], help="release slug (default: %(default)s)")
+    ap.add_argument("--allow-upscale", action="store_true", help="accept release images below 3840x2160")
     a = ap.parse_args()
+    if bool(a.release_dark) != bool(a.release_light):
+        ap.error("--release-dark and --release-light go together")
     os.makedirs(ASSETS, exist_ok=True)
     if a.logo: write_logo(a.logo)
     if a.photo: write_photo(a.photo)
     if a.dark: write_wallpaper(a.dark, "wallpaper-dark.webp")
     if a.light: write_wallpaper(a.light, "wallpaper-light.webp")
     if a.avatar: write_avatar(a.avatar)
+    if a.release_dark:
+        try:
+            write_release_wallpapers(a.release_dark, a.release_light, a.release, a.allow_upscale)
+        except ValueError as e:
+            sys.exit(f"error: {e}")
 
 
 if __name__ == "__main__":

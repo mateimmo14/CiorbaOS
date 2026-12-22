@@ -1,0 +1,103 @@
+name: UI screenshots (QEMU)
+
+# Manual only. Boots a CiorbaOS ISO from a build run in QEMU, takes pictures of the desktop, the apps and the
+# installer (build/ci/ui-shots.py) and uploads them as an artifact. It installs nothing and publishes no release.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of a build-iso run in this repository whose ISO artifact to photograph"
+        type: string
+        required: true
+      desktop:
+        description: "Which edition: bors (default) or polonic"
+        type: choice
+        options:
+          - bors
+          - polonic
+        default: bors
+      arch:
+        description: "Target architecture"
+        type: choice
+        options:
+          - amd64
+          - arm64
+        default: amd64
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ui-shots:
+    name: UI screenshots (${{ inputs.arch }}, ${{ inputs.desktop }})
+    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QEMU, firmware, and qemu-utils
+        env:
+          TARGET_ARCH: ${{ inputs.arch }}
+        run: |
+          sudo apt-get update
+          if [ "$TARGET_ARCH" = "arm64" ]; then
+            sudo apt-get install -y --no-install-recommends \
+              qemu-system-arm qemu-efi-aarch64 ipxe-qemu qemu-utils
+          else
+            sudo apt-get install -y --no-install-recommends \
+              qemu-system-x86 ovmf qemu-utils
+          fi
+
+      - name: Allow KVM for this user when available
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "No /dev/kvm: QEMU will fall back to TCG emulation"
+
+      - name: Download ISO
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          DESKTOP: ${{ inputs.desktop }}
+          TARGET_ARCH: ${{ inputs.arch }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          if [ "$TARGET_ARCH" = "arm64" ]; then
+            names="ciorbaos-iso-arm64-$DESKTOP"; legacy="ciorbaos-iso-arm64"
+          else
+            names="ciorbaos-iso-$DESKTOP"; legacy="ciorbaos-iso"
+          fi
+          # v1 runs had no edition in the artifact name
+          [ "$DESKTOP" = "bors" ] && names="$names $legacy"
+          for name in $names; do
+            rm -rf work/artifact
+            gh run download "$RUN_ID" -n "$name" -D work/artifact && break
+          done
+          iso=$(find work/artifact -maxdepth 2 -name '*.iso' 2>/dev/null | sed -n 1p)
+          if [ -z "$iso" ]; then
+            echo "::error::No $TARGET_ARCH $DESKTOP ISO artifact in run $RUN_ID (tried: $names)"
+            exit 1
+          fi
+          mv "$iso" work/ciorbaos.iso
+          ls -lh work/ciorbaos.iso
+
+      - name: Take UI screenshots
+        env:
+          TARGET_ARCH: ${{ inputs.arch }}
+          DESKTOP: ${{ inputs.desktop }}
+        run: |
+          python3 build/ci/ui-shots.py work/ciorbaos.iso \
+            --desktop "$DESKTOP" \
+            --arch "$TARGET_ARCH" \
+            --out ui-shots-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-shots-${{ inputs.arch }}-${{ inputs.desktop }}
+          path: ui-shots-out/
+          retention-days: 14

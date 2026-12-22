@@ -17,9 +17,36 @@ its own app store and an installer. The jokes live in the names, never in the er
 
 </div>
 
-> **Status: 1.0 „Burtă” in development** (not yet deployed to `deploy`; live downloads serve the latest published release).
-> Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot; arm64: UEFI).
+> **Status: 2.0.0 „Perișoare” is ready for release, but not released yet.** The
+> [Releases page](https://github.com/mateimmo14/CiorbaOS/releases) has the latest published ISOs, from before 2.0.
+> Every release ISO is built and boot-tested by GitHub Actions (amd64: BIOS, UEFI and Secure Boot, both editions; arm64: UEFI, both editions).
+> The 2.0 ISOs have passed real installs in QEMU through the installer; see [What is and isn't tested](#what-is-and-isnt-tested).
 > Read [What is and isn't tested](#what-is-and-isnt-tested) before putting it on a machine you care about.
+
+## What's new in 2.0 „Perișoare” (in development)
+
+CiorbaOS 2.0 comes in **two editions**. Each has its own ISO for amd64 and arm64:
+
+- **Bors Desktop**, the full edition (GNOME, as before). It is meant for **4 GB of memory or more**.
+  ISO: `ciorbaos-2.0.0-amd64.iso` and `ciorbaos-2.0.0-arm64.iso`.
+- **Polonic Desktop**, the light edition for old and weak PCs (new). It is built on XFCE, but the
+  name you see is always Polonic Desktop. Its only memory rule is the installer's: 1.7 GB (see [Install](#install)).
+  ISO: `ciorbaos-polonic-2.0.0-amd64.iso` and `ciorbaos-polonic-2.0.0-arm64.iso`.
+
+- The installer can add the other desktop. This needs internet, and the installation never fails because of it.
+  At the login screen you choose which desktop to start.
+- There is no 32-bit build: CiorbaOS 2.0 is for amd64 and arm64 only.
+- Both editions get the performance work: compressed memory (zram), `earlyoom` for running out of memory,
+  and a suggestion in Bun venit for weaker PCs.
+
+## What's new in 1.1
+
+- **Citește eticheta:** copy text from any part of the screen (`Super+Shift+T`), offline, in Romanian and English.
+- **Calendarul bucătăriei:** Romanian holidays, name days and Orthodox fasting days in the clock popup.
+- **Cursul zilei:** live BNR exchange rates in `Super+K` and Pipeta, with an offline fallback.
+- **Sunete de bucătărie:** a kitchen sound theme, with its own sound when the timer ends.
+- **Foc continuu** shows which apps keep the screen awake, and **Fără ceapă** mutes one app's notifications for an hour.
+- Romanian search keywords for apps and settings.
 
 ## What's new in 1.0 „Burtă”
 
@@ -40,7 +67,7 @@ its own app store and an installer. The jokes live in the names, never in the er
   graphical **`.deb` / `.AppImage`** installer (`ciorba-pkg-install`).
 - **System, installer & docs:** **Control la bucătărie** anonymized diagnostics in **Despre CiorbaOS**, optional Btrfs pre-upgrade
   snapshots (**Înapoi la ultima ciorbă bună**), Romanian LUKS Plymouth styling with automated encryption option in Calamares,
-  VM screensaver auto-tuning, `fprintd` + 80% battery limit helper, **Actualizator CiorbaOS** (`ciorba-upgrade`), user
+  VM screensaver auto-tuning, `fprintd` + 80% battery limit helper, **Actualizator** (`ciorba-upgrade`), user
   customization hooks ([docs/CUSTOMIZING.md](docs/CUSTOMIZING.md)), manual install-test CI workflow, and interactive browser
   preview + RO/EN user docs on `os.ciorba.me` (`.github/pages/{preview,docs}.html`).
 
@@ -127,10 +154,11 @@ Press **Esc** for startup messages or run `journalctl -b -p err` for the current
 | Installer | **Instalează CiorbaOS** | [Calamares](https://calamares.io), BIOS + UEFI |
 | Files / Terminal / Text editor | Cămara / Oala / Lingura | Nautilus / kitty / Text Editor |
 | Settings / System monitor | Condimente / Cuptor | GNOME Settings / System Monitor |
+| Polonic Desktop apps (2.0) | Cămara, Oala, Lingura, Vitrina, Cuptor, Abac, Televizorul, Condimente, Tava, Poză la oală, Volum, Bluetooth | Thunar, xfce4-terminal, Mousepad, Ristretto, task manager, Galculator, mpv, XFCE settings, Clipman, screenshooter, PulseAudio volume, Blueman |
 | Quick settings (ours) | Gusturi | look, accent, wallpaper, dock |
 | Browser / Calculator | Gustă / Abac | Epiphany / Calculator |
 | Disks / Archives / Videos | Frigider / Borcan / Televizorul | Disks / File Roller / Totem |
-| Terminal (shows images) | **Oala** | kitty, the only terminal; `ciorbafetch` prints system info next to a photo of ciorbă |
+| Terminal (shows images) | **Oala** | kitty on Bors Desktop (xfce4-terminal on Polonic); `ciorbafetch` prints system info next to a photo of ciorbă |
 
 Renamed apps keep their real function as a search keyword ("Terminal" still finds Oala).
 
@@ -164,7 +192,8 @@ are tuned a little faster than stock GNOME (details below) and always honour the
 ## Get it
 
 Grab the ISO from the **[Releases page](../../releases)**: `ciorbaos-<version>-amd64.iso` for ordinary PCs and VMs,
-`ciorbaos-<version>-arm64.iso` for ARM (see below), each with a `.sha256`. Releases are made by the workflows
+`ciorbaos-<version>-arm64.iso` for ARM (see below), each with a `.sha256`. From 2.0 on, the Polonic Desktop
+edition is `ciorbaos-polonic-<version>-<arch>.iso`, next to the Bors Desktop one. Releases are made by the workflows
 (**Actions → "Build CiorbaOS ISO"**), which also keep every build as an artifact. When an ISO is bigger than
 GitHub's 2 GiB file limit it comes in `.partNN` pieces:
 
@@ -186,21 +215,23 @@ Write it to a USB stick with balenaEtcher, Fedora Media Writer or `dd`. A virtua
 partitions in Frigider and restart the installer. Calamares hides it on mounted disks and inactive RAID.
 Leave the installation media mounted. For a copy failure, check `/var/log/ciorba-rsync.log` in the live session.
 
-Minimum: 2 GB RAM (4 recommended), 10 GB disk, 64-bit PC, BIOS or UEFI. Secure Boot uses Ubuntu's signed
-shim and GRUB.
+Minimum: 10 GB disk, 64-bit PC, BIOS or UEFI (amd64). The installer refuses to run with less than 1.7 GB of memory (a
+2 GB PC passes). Bors Desktop is meant for 4 GB of memory or more. Secure Boot uses Ubuntu's signed shim and GRUB.
 
 ## arm64 (ARM computers and VMs)
 
 There is a second, separate build for 64-bit ARM: **Actions → "Build CiorbaOS ISO (arm64)" → Run workflow**
-(artifact `ciorbaos-iso-arm64`; releases carry both ISOs, `ciorbaos-0.4.0-arm64.iso`). It uses the same scripts
+(artifacts `ciorbaos-iso-arm64-bors` and `ciorbaos-iso-arm64-polonic`; releases carry every ISO, e.g. `ciorbaos-0.4.0-arm64.iso`). It uses the same scripts
 (`ARCH=arm64`) on GitHub's native arm runner and is **UEFI only**: there is no BIOS on arm64, and the
 Secure Boot path is the same signed shim + GRUB but is not boot-tested. It is meant for ARM VMs, for example
 UTM, VMware Fusion or Parallels on an Apple Silicon Mac, or QEMU's `virt` machine, and for ARM PCs/boards that
 boot standard UEFI ISOs.
 
-**Untested:** nothing about arm64 has been verified until a CI run of that workflow exists. Its QEMU boot test is
-best effort (GitHub's arm runners may have no KVM, so it can be slow and is allowed to fail). The package list is
-`build/packages.list` plus `build/packages-arm64.list`; all of it was checked to exist for arm64 on Noble.
+**Status:** both arm64 editions are built, and their UEFI boot tests pass in CI. The boot test runs under emulation
+(the arm runners have no KVM, so it is slow: up to 20 minutes per attempt, one retry) and it is required: a release
+waits for it. The package lists are `build/packages.list`, `build/packages-arm64.list` and the edition's list
+(`build/packages-bors.list` or `build/packages-polonic.list`). **Untested:** installing on arm64 (the real installer
+has only run on amd64), and real arm hardware.
 Some apps (for example proprietary builds on Flathub) may not have arm64 versions.
 
 ## Raspberry Pi 5
@@ -220,8 +251,10 @@ The first USB boot and microSD install still need a test on a physical Pi 5.
 
 ## Build it yourself (CI)
 
-The workflow `.github/workflows/build-iso.yml` runs `build/build.sh` on an Ubuntu 24.04 runner, then boots the ISO
-in QEMU three ways (BIOS, UEFI, UEFI + Secure Boot), saving screenshots and the serial log as artifacts.
+The workflow `.github/workflows/build-iso.yml` runs `build/build.sh` on an Ubuntu 24.04 runner for each edition
+(`DESKTOP=bors` and `DESKTOP=polonic`), then boots each ISO in QEMU (BIOS, UEFI, UEFI + Secure Boot; the Polonic BIOS test
+gets 2 GB of memory), saving screenshots and the serial log as artifacts. `.github/workflows/checks.yml` runs the local tests
+first, and no release is published before every build and boot test passes (see [tests/README.md](tests/README.md)).
 Releases are made by the workflows, never by hand: **every push to the `deploy` branch** builds the ISO(s), boot-tests
 them and publishes a release whose title and description are the commit message. Tags count up per minor version
 (`v0.2.0`, `v0.2.1`, ...; the minor comes from `OS_VERSION` in `build/config.env`). The amd64 and arm64 workflows attach
@@ -232,10 +265,12 @@ Pipeline (`build/stages/`): `deps → art → bootstrap → customize → squash
 * `art`: `artwork/generate.py` renders icons, wallpapers, GRUB/Plymouth/installer images from the supplied
   brand images in `assets/` (and hand-written SVG for everything else).
 * `bootstrap`: `debootstrap` Ubuntu noble, minimal.
-* `customize`: art, then `overlay/` (a tree that mirrors `/`), then `build/chroot/setup.sh` inside the chroot.
+* `customize`: art, then `overlay/` (a tree that mirrors `/`), then `build/chroot/setup.sh` inside the chroot, which runs
+  `build/chroot/desktop-<edition>.sh` for the edition.
 * `iso`: hybrid BIOS + UEFI image with `xorriso`, casper live boot, md5/sha256 sums.
 
-Package list: `build/packages.list` (installed with `--no-install-recommends`; no snapd, no Firefox snap, no cloud-init).
+Package lists: `build/packages.list` (common), `build/packages-<edition>.list` and `build/packages-<arch>.list`. They are
+installed with `--no-install-recommends`: no snapd, no Firefox snap, no cloud-init.
 
 ## License
 
@@ -273,17 +308,22 @@ Ciorba Store and Bun venit running under a virtual display, the gauge logic with
 **Covered by CI on every push (amd64 and arm64):** the whole build, GRUB menu, casper live boot, GDM auto-login, the
 Bors session reaching a desktop (screenshots are saved as artifacts), BIOS + UEFI + Secure Boot on amd64 and UEFI on arm64.
 
-**Not tested until real hardware or a hand-run VM exists:** a complete Calamares install to disk (including the app
-presets and the proprietary-driver option), the installed system's first boot, installing apps from Ciorba Store
-(apt through pkexec, Flatpak through Flathub), printing, VMware/VirtualBox guest integration, the update
-notification inside a real GNOME Shell, the Plymouth logo position on VMware, and anything arm64 beyond the QEMU boot.
+**Covered by CI for both 2.0 editions:** the boot tests above, and the manual `install-test.yml` (a real install through the
+installer in QEMU, amd64, five scenarios, then the installed system is booted and checked) and `upgrade-test.yml` (a real APT
+upgrade of the 1.0.0 release to the 2.0 packages). They found an accounts-daemon ordering problem (fixed in the unit, not yet proven on a boot)
+and a black boot background (a workaround only; its cause is unknown).
+
+**Still not tested:** installing on arm64, real hardware, Wi-Fi, disks that already hold another system, manual
+partitioning, encryption, booting an upgraded 1.0.0 system, printing, VMware/VirtualBox guest integration, the update
+notification inside a real GNOME Shell, the Plymouth logo position on VMware, and installing apps from Ciorba Store
+(apt through pkexec, Flatpak through Flathub).
 
 ## Repo map
 
 ```
 assets/     supplied brand images (logo, wallpapers, photo, avatar)
 artwork/    generate.py (build-time rendering), prepare_assets.py (one-off import of the supplied images)
-build/      host-side pipeline (ARCH=amd64|arm64); chroot/setup.sh runs inside the image; ci/boot-test.py is the QEMU smoke test
+build/      host-side pipeline (ARCH=amd64|arm64, DESKTOP=bors|polonic); chroot/setup.sh and chroot/desktop-<edition>.sh run inside the image; packages-<edition>.list per desktop; ci/boot-test.py is the QEMU smoke test
 overlay/    files copied into the image (mirrors the root filesystem), including all app code
 tests/      quick local checks (see tests/README.md)
 AGENTS.md   handoff log + style guide for whoever continues the work (human or AI)

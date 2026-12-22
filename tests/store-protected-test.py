@@ -12,6 +12,7 @@ import importlib.machinery
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
 import types
@@ -44,9 +45,13 @@ helper.__file__ = HELPER
 loader.exec_module(helper)
 
 DPKG = {"gdm3": "|optional", "libfoo": "|optional", "coreutils": "yes|required", "libbar": "|important",
-        "vlc": "|optional", "vlc-plugin": "|optional"}
+        "vlc": "|optional", "vlc-plugin": "|optional", "libxfconf": "|optional", "xfconf": "|optional",
+        "mousepad": "|optional", "greeter-lib": "|optional"}
 SIM = {"gdm3": ["gdm3"], "libfoo": ["libfoo", "gdm3"], "vlc": ["vlc", "vlc-plugin"], "libbar": ["libbar"],
-       "bigapp": [f"bigapp-{i}" for i in range(60)], "ghost": None}
+       "bigapp": [f"bigapp-{i}" for i in range(60)], "ghost": None,
+       # Polonic Desktop
+       "libxfconf": ["libxfconf", "xfconf"], "mousepad": ["mousepad"],
+       "greeter-lib": ["greeter-lib", "lightdm-gtk-greeter"]}
 
 
 def fake_run(cmd, **kw):
@@ -68,6 +73,9 @@ check(helper.protected_reason("libbar") is not None, "helper refuses a Priority:
 check(helper.protected_reason("bigapp") is not None, "helper refuses a removal that drags 60 packages along")
 check(helper.protected_reason("vlc") is None, "helper allows an ordinary app (vlc + its plugin)")
 check(helper.protected_reason("ghost") is None, "helper leaves unknown packages to apt-get itself")
+check("xfconf" in (helper.protected_reason("libxfconf") or ""), "Polonic: refuses a library that would take xfconf")
+check("lightdm" in (helper.protected_reason("greeter-lib") or ""), "Polonic: refuses taking the login screen along")
+check(helper.protected_reason("mousepad") is None, "Polonic: helper allows an ordinary app (mousepad)")
 
 # -- the Store's own (cheap) check on the real dpkg database
 src = open(STORE, encoding="utf-8").read()
@@ -75,10 +83,17 @@ start = src.index("PROTECTED_APT = re.compile(")
 end = src.index("class GetButton")
 ns = {"re": re, "subprocess": subprocess, "functools": __import__("functools")}
 exec(src[start:end], ns)
-if subprocess.run(["dpkg-query", "-W", "dpkg"], capture_output=True).returncode == 0:
+if shutil.which("dpkg-query") and subprocess.run(["dpkg-query", "-W", "dpkg"], capture_output=True).returncode == 0:
     check(ns["apt_protected"]("dpkg"), "Store locks dpkg (Essential)")
 for name in ("gdm3", "gnome-shell", "ubuntu-session", "linux-image-generic", "network-manager"):
     check(ns["apt_protected"](name), f"Store locks {name}")
+for name in ("lightdm", "lightdm-gtk-greeter", "sddm", "xfce4-session", "xfce4-panel", "xfce4-settings",
+             "xfce4-terminal", "xfce4-power-manager", "xfce4-notifyd", "xfwm4", "xfdesktop4", "xfconf", "thunar",
+             "policykit-1-gnome", "plasma-desktop", "plasma-workspace", "ciorba-desktop-polonic"):
+    check(ns["apt_protected"](name), f"Store locks {name}")
+for name in ("mousepad", "ristretto", "galculator", "xfce4-screenshooter", "xfce4-panel-profiles",
+             "xfce4-power-manager-plugins", "xfce4-taskmanager", "thunar-archive-plugin", "xfburn", "deja-dup"):
+    check(not ns["apt_protected"](name), f"Store leaves {name} removable")
 for name in ("vlc", "gimp", "htop", "libreoffice-writer", "transmission-gtk"):
     check(not ns["apt_protected"](name), f"Store leaves {name} removable")
 

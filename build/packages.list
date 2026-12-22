@@ -55,7 +55,6 @@ language-pack-gnome-ro
 hunspell-ro
 hyphen-ro
 mythes-ro
-gnome-user-docs-ro
 python3
 python3-apt
 python3-gi
@@ -63,7 +62,6 @@ gir1.2-gtk-4.0
 gir1.2-soup-3.0
 mpv
 gir1.2-adw-1
-gir1.2-gnomedesktop-4.0
 
 ## --- kernel, firmware, live boot -------------------------------------------
 linux-image-generic
@@ -94,58 +92,35 @@ squashfs-tools
 gvfs-backends
 gvfs-fuse
 
-## --- the desktop (Bors) ----------------------------------------------------
-ubuntu-session
-gdm3
-gnome-shell
-gnome-shell-extension-ubuntu-dock
-gnome-shell-extension-appindicator
-gnome-shell-extension-desktop-icons-ng
-gnome-shell-extension-ubuntu-tiling-assistant
-gnome-control-center
-gnome-settings-daemon
+## --- low memory -------------------------------------------------------------
+# Compressed swap in RAM and an early OOM killer (settings in overlay/usr/lib). The zram
+# module comes with linux-modules-extra (generic) or linux-modules (raspi). Both are universe.
+systemd-zram-generator
+earlyoom
+
 gnome-keyring
 libpam-gnome-keyring
-nautilus
-kitty
-python3-nautilus
-chafa
 dconf-cli
-xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk
-xdg-user-dirs-gtk
 yaru-theme-gtk
 yaru-theme-icon
-yaru-theme-gnome-shell
 yaru-theme-sound
 dmz-cursor-theme
-xcursor-themes
 xorg
 xserver-xorg-input-all
-mesa-vulkan-drivers
 libgl1-mesa-dri
-gnome-backgrounds
-ubuntu-wallpapers
 fonts-ubuntu
 fonts-noto-core
 fonts-noto-color-emoji
 fonts-liberation
 fonts-dejavu-core
-fonts-cantarell
-ibus
-ibus-gtk3
-ibus-gtk4
-im-config
-gnome-bluetooth-3-common
 power-profiles-daemon
 upower
 
 ## --- hardware plumbing ------------------------------------------------------
 network-manager
 network-manager-gnome
-network-manager-openvpn-gnome
 wpasupplicant
-modemmanager
 bluez
 rfkill
 pipewire-pulse
@@ -159,12 +134,9 @@ qemu-guest-agent
 open-vm-tools
 open-vm-tools-desktop
 laptop-detect
-fwupd
 alsa-ucm-conf
 ubuntu-drivers-common
 software-properties-gtk
-fprintd
-libpam-fprintd
 
 ## --- printers, scanners, Bluetooth, network discovery -----------------------
 # Condimente's Printers panel needs the CUPS daemon, cups-pk-helper and the system-config-printer
@@ -177,13 +149,9 @@ cups-pk-helper
 system-config-printer-common
 system-config-printer-udev
 printer-driver-cups-pdf
-printer-driver-gutenprint
-printer-driver-brlaser
-hplip
 sane-airscan
 avahi-daemon
 libnss-mdns
-gnome-bluetooth-sendto
 bluez-obexd
 
 ## --- updates ----------------------------------------------------------------
@@ -192,19 +160,8 @@ unattended-upgrades
 
 ## --- everyday apps ---------------------------------------------------------
 epiphany-browser
-gnome-text-editor
-gnome-calculator
-gnome-system-monitor
 gnome-disk-utility
-gnome-logs
-evince
-eog
-totem
 file-roller
-gnome-font-viewer
-gnome-characters
-gnome-tweaks
-gnome-shell-extension-prefs
 gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
@@ -212,29 +169,18 @@ gstreamer1.0-plugins-ugly
 gstreamer1.0-libav
 ffmpegthumbnailer
 flatpak
-yelp
 zenity
-
-## --- backups: "Murături" (rename-apps.py) -----------------------------------
-deja-dup
 
 ## --- the installer ---------------------------------------------------------
 calamares
 qml-module-qtquick2
 qml-module-qtquick-controls2
 qml-module-qtquick-layouts
+qml-module-qtquick-window2
 libxcb-cursor0
 qt5-style-plugins
 
-# Piper
+## --- helpers: xdg-utils, event sounds, openssl ----------------------------
 xdg-utils
-gnome-shell-extension-gsconnect
 gnome-session-canberra
 openssl
-sshfs
-gir1.2-gsound-1.0
-gir1.2-upowerglib-1.0
-
-# Native Wine on both architectures. Steam adds i386 on amd64.
-wine
-wine64

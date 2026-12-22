@@ -1,0 +1,56 @@
+# Packages for the Polonic Desktop edition (XFCE 4.18, LightDM, X11). Added on top of packages.list
+# for the Polonic ISO. build/packages-polonic-$ARCH.list is separate.
+# One package per line, '#' = comment. Each line is a bare package name (no inline comments).
+
+## --- session ----------------------------------------------------------------
+xfce4-session
+xfce4-panel
+xfwm4
+xfdesktop4
+xfce4-settings
+xfconf
+xfce4-appfinder
+xfce4-notifyd
+xfce4-power-manager
+xfce4-power-manager-plugins
+xfce4-pulseaudio-plugin
+xfce4-whiskermenu-plugin
+xfce4-xkb-plugin
+xfce4-clipman-plugin
+xfce4-screensaver
+xcape
+xinput
+policykit-1-gnome
+accountsservice
+
+## --- files and apps ----------------------------------------------------------
+thunar
+thunar-volman
+thunar-archive-plugin
+tumbler
+xdg-user-dirs-gtk
+xfce4-terminal
+xfce4-taskmanager
+xfce4-screenshooter
+mousepad
+ristretto
+galculator
+evince
+pavucontrol
+blueman
+system-config-printer
+
+## --- theme and tools ----------------------------------------------------------
+gnome-themes-extra
+adwaita-icon-theme
+x11-utils
+libnotify-bin
+
+## --- video decoding, both arches ----------------------------------------------
+mesa-vdpau-drivers
+vdpau-driver-all
+vainfo
+
+# --- iso only ---   (Bors keeps GDM when Polonic is added to it)
+lightdm
+lightdm-gtk-greeter

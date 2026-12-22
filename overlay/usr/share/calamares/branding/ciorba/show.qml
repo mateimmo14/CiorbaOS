@@ -3,6 +3,7 @@
 // nothing here jokes about the installation itself.
 import QtQuick 2.0;
 import calamares.slideshow 1.0;
+import "Desktops.js" as Desktops
 
 Presentation {
     id: presentation
@@ -14,9 +15,14 @@ Presentation {
         onTriggered: presentation.goToNextSlide()
     }
 
+    readonly property var edition: Desktops.desktops.filter(function (d) { return d.id === Desktops.current })[0]
+
     function caption(title, text) {
         return "<b>" + title + "</b><br/>" + text
     }
+
+    // the slideshow widget is white behind the slides, which only cover its middle
+    Rectangle { anchors.fill: parent; color: "#FFF4DE" }
 
     Slide {
         Image { anchors.fill: parent; source: "slide1.png"; fillMode: Image.PreserveAspectCrop }
@@ -27,7 +33,7 @@ Presentation {
                 anchors { fill: parent; margins: 18 }
                 color: "#FFF4DE"; font.pixelSize: 17; wrapMode: Text.WordWrap
                 verticalAlignment: Text.AlignVCenter
-                text: caption("Bors Desktop", "Un desktop cald și rapid, construit pe GNOME. Proaspăt din oală.")
+                text: caption(presentation.edition.name, presentation.edition.intro)
             }
         }
     }

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+[Desktop Entry]
+Name=Polonic Desktop
+Comment=Desktopul ușor din CiorbaOS
+Exec=startxfce4
+TryExec=startxfce4
+Type=Application
+DesktopNames=XFCE

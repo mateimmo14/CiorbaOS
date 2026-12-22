@@ -6,9 +6,12 @@
 Live session (boot=casper): leads with "Install CiorbaOS" and always shows.
 Installed system: shows the look picker and shortcuts; `--autostart` only
 opens it while "show at login" is still on.
+What is shown follows the running session (ciorba_session.session()), not the installed schemas.
 """
 import os
+import subprocess
 import sys
+import threading
 
 import gi
 
@@ -19,19 +22,26 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 # The look/accent/extension logic and widgets are shared with Gusturi (ciorba-gusturi).
 sys.path.insert(0, os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba")
 import ciorba_look as look  # noqa: E402
+import ciorba_lowend as lowend  # noqa: E402
+import ciorba_session  # noqa: E402
 from ciorba_look import (  # noqa: E402,F401  (re-exported: tests/welcome-accent-test.py and old callers use these names)
     ACCENTS, DEFAULT_ACCENT, LOOKS, PREVIEW_DIR, AccentPicker, LookPicker, accent_block, accent_by_id, accent_css,
     apply_accent_block, bors_settings, desktop_info, interface_settings, launch_desktop, minutes_ro, more_switches_group,
     read_accent, read_accent_id, section_header, write_accent)
 
 APP_ID = "os.ciorba.Welcome"
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 PROJECT_URL = "https://github.com/mateimmo14/ciorbaos"
 UI_CSS = os.environ.get("CIORBA_UI_CSS", "/usr/share/ciorba/ciorba-ui.css")
 STATE_DIR = os.environ.get("CIORBA_STATE_DIR", os.path.join(GLib.get_user_config_dir(), "ciorba"))
 SKIP_FLAG = os.path.join(STATE_DIR, "welcome-skip")
 MISSING_APPS = "/var/lib/ciorba/apps-not-installed"  # written by the installer job (ciorbaapps)
 DRIVERS_MARK = "drivere"  # line in that file when the installer's proprietary-drivers step failed
+DESKTOP_MARK = "desktop:"  # "desktop:<id>" line in that file when an extra desktop chosen in the installer failed
+DESKTOP_NAMES = {"bors": "Bors Desktop", "polonic": "Polonic Desktop"}
+SESSION_FILES = {"bors": "/usr/share/wayland-sessions/bors.desktop", "polonic": "/usr/share/xsessions/polonic.desktop"}
+LOGIN_MANAGER_FILE = "/etc/X11/default-display-manager"  # which login screen starts at the next boot
+STORE_HELPER = os.environ.get("CIORBA_STORE_HELPER", "/usr/lib/ciorba/store-helper")
 DRIVERS_DESKTOP = "software-properties-drivers.desktop"  # "Additional Drivers", renamed Drivere
 DRIVERS_FALLBACK = ["software-properties-gtk", "--open-tab=4"]
 BACKUP_DESKTOP = "org.gnome.DejaDup.desktop"  # "Murături" (Déjà Dup)
@@ -79,6 +89,36 @@ def _combo_row_enum(settings, key, title, subtitle, choices):
     return row
 
 
+def parse_missing(lines):
+    """(apps, drivers_failed, desktop_ids) from the lines of the installer's apps-not-installed file."""
+    lines = [ln.strip() for ln in lines if ln.strip()]
+    apps = [ln for ln in lines if ln != DRIVERS_MARK and not ln.startswith(DESKTOP_MARK)]
+    desktops = [ln[len(DESKTOP_MARK):] for ln in lines if ln.startswith(DESKTOP_MARK)]
+    return apps, DRIVERS_MARK in lines, desktops
+
+
+def login_manager():
+    try:
+        with open(LOGIN_MANAGER_FILE, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def install_desktop(desktop_id):
+    """Add the other desktop through pkexec. Returns "ok", "restart" (ok, but the login screen changes at the next
+    boot), "login" (ok, but the login settings could not be updated) or "failed"."""
+    before = login_manager()
+    try:
+        code = subprocess.run(["pkexec", STORE_HELPER, "desktop-install", desktop_id], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, check=False).returncode
+    except OSError:
+        return "failed"
+    if code == 0:
+        return "ok" if login_manager() == before else "restart"
+    return "login" if code == 4 else "failed"
+
+
 def is_live():
     if os.environ.get("CIORBA_WELCOME_LIVE"):  # tests only
         return True
@@ -93,10 +133,12 @@ class WelcomeWindow(Adw.ApplicationWindow):
     def __init__(self, app, live):
         super().__init__(application=app, title="Bun venit în CiorbaOS", default_width=720, default_height=780)
         self.live = live
+        self.polonic = ciorba_session.session() == "polonic"
         self.settings = interface_settings()
-        self._bors = bors_settings()
-        self._dock = look.schema_settings("org.gnome.shell.extensions.dash-to-dock")
-        self._color = look.schema_settings("org.gnome.settings-daemon.plugins.color")
+        # With both desktops installed the Bors and GNOME schemas also exist in Polonic, where nothing reads them.
+        self._bors = None if self.polonic else bors_settings()
+        self._dock = None if self.polonic else look.schema_settings("org.gnome.shell.extensions.dash-to-dock")
+        self._color = None if self.polonic else look.schema_settings("org.gnome.settings-daemon.plugins.color")
         self._keep = [s for s in (self.settings, self._bors, self._dock, self._color) if s is not None]
         self._lite_guard = False
 
@@ -107,7 +149,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
         else:
             self._header_title = Adw.WindowTitle(
                 title="Bun venit în CiorbaOS",
-                subtitle="Pasul 1 din 4 · Aspect & Condiment",
+                subtitle="",  # filled by _update_step_ui
             )
             header.set_title_widget(self._header_title)
         view.add_top_bar(header)
@@ -117,13 +159,12 @@ class WelcomeWindow(Adw.ApplicationWindow):
         if not live and os.path.exists(MISSING_APPS):
             try:
                 with open(MISSING_APPS, encoding="utf-8") as f:
-                    names = [ln.strip() for ln in f if ln.strip()]
+                    lines = f.readlines()
             except OSError:
-                names = []
-            # "drivere" is not an app: it means the proprietary-driver option of the installer could not run.
-            drivers_missing = DRIVERS_MARK in names
-            names = [n for n in names if n != DRIVERS_MARK]
-            if names or not drivers_missing:
+                lines = []
+            # "drivere" and "desktop:<id>" are not apps: the drivers option or an extra desktop could not be installed.
+            names, drivers_missing, desktops = parse_missing(lines)
+            if names or not (drivers_missing or desktops):
                 more = f" ({', '.join(names[:4])}{'…' if len(names) > 4 else ''})" if names else ""
                 banner = Adw.Banner(title=f"Unele aplicații alese la instalare nu s-au descărcat{more}.",
                                     button_label="Deschide Ciorba Store", revealed=True)
@@ -135,6 +176,10 @@ class WelcomeWindow(Adw.ApplicationWindow):
                                     button_label="Deschide Drivere", revealed=True)
                 banner.connect("button-clicked", self._open_drivers_for_missing)
                 view.add_top_bar(banner)
+            for desktop_id in dict.fromkeys(desktops):
+                banner = self._desktop_banner(desktop_id)
+                if banner is not None:
+                    view.add_top_bar(banner)
 
         self.toasts = Adw.ToastOverlay()
         view.set_content(self.toasts)
@@ -163,28 +208,40 @@ class WelcomeWindow(Adw.ApplicationWindow):
         title = Gtk.Label(label="Bun venit în CiorbaOS")
         title.add_css_class("hero-title-plain")
         hero.append(title)
-        sub = Gtk.Label(label=f"Bors Desktop · versiunea {VERSION} „Burtă”")
+        sub = Gtk.Label(label=f"{ciorba_session.desktop_name()} · versiunea {VERSION} „Perișoare”")
         sub.add_css_class("section-sub")
         hero.append(sub)
         return hero
 
-    def _build_shortcuts_group(self, include_extras=False):
+    def _shortcut_entries(self, include_extras):
+        """(title, subtitle, icon, desktop id) rows for the running session."""
+        if self.polonic:
+            gusturi = "Aspect, culoare și fundal"
+            settings = ("Ecran, tastatură, mouse și alte setări", "xfce-settings-manager.desktop")
+            terminal = "xfce4-terminal.desktop"
+        else:
+            gusturi = "Aspect, culoare, fundal, animații și dock"
+            settings = ("Rețea, ecran, sunet, conturi", "org.gnome.Settings.desktop")
+            terminal = "kitty.desktop"
         entries = [
             ("Ciorba Store", "Aplicații din Ubuntu și Flathub, zero snap-uri", "os.ciorba.Store", "os.ciorba.Store.desktop"),
-            ("Gusturi", "Aspect, culoare, fundal, animații și dock", "os.ciorba.Gusturi", GUSTURI_DESKTOP),
-            ("Condimente", "Rețea, ecran, sunet, conturi", "preferences-system-symbolic", "org.gnome.Settings.desktop"),
+            ("Gusturi", gusturi, "os.ciorba.Gusturi", GUSTURI_DESKTOP),
+            ("Condimente", settings[0], "preferences-system-symbolic", settings[1]),
             ("Drivere", "Pentru placa video și Wi-Fi, dacă ceva nu merge", ("jockey", "preferences-system-symbolic"), DRIVERS_DESKTOP),
             ("Murături", "Copii de rezervă ale fișierelor tale", ("org.gnome.DejaDup", "drive-harddisk-symbolic"), BACKUP_DESKTOP),
         ]
         if include_extras:
-            entries.extend([
-                ("Ciorba Connect", "Legătură cu telefonul prin KDE Connect / GSConnect", ("phone", "phone-symbolic"), CONNECT_DESKTOP),
-                ("Cartea de bucate", "Scurtături de tastatură și dicționar CiorbaOS", ("os.ciorba.Cheatsheet", "help-contents-symbolic"), CHEATSHEET_DESKTOP),
-            ])
+            if not self.polonic:  # GSConnect is a GNOME Shell extension
+                entries.append(("Ciorba Connect", "Legătură cu telefonul prin KDE Connect / GSConnect", ("phone", "phone-symbolic"), CONNECT_DESKTOP))
+            entries.append(("Cartea de bucate", "Scurtături de tastatură și dicționar CiorbaOS", ("os.ciorba.Cheatsheet", "help-contents-symbolic"), CHEATSHEET_DESKTOP))
         entries.extend([
-            ("Oala", "Terminal", "utilities-terminal-symbolic", "kitty.desktop"),
+            ("Oala", "Terminal", "utilities-terminal-symbolic", terminal),
             ("Gustă", "Browser web", "web-browser-symbolic", "org.gnome.Epiphany.desktop"),
         ])
+        return entries
+
+    def _build_shortcuts_group(self, include_extras=False):
+        entries = self._shortcut_entries(include_extras)
         shortcuts = Adw.PreferencesGroup()
         for label, sub_, icon, desktop in entries:
             if desktop in OPTIONAL_DESKTOPS and desktop_info(desktop) is None:
@@ -238,16 +295,8 @@ class WelcomeWindow(Adw.ApplicationWindow):
         card.append(row)
         col.append(card)
 
-        # --- look picker (shared with Gusturi; here only the two looks, the day/night switch is below) ---
-        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
-            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
-                                                        "se potrivesc singure."))
-            col.append(LookPicker(self.settings, PREVIEW_DIR))
-
-        # --- accent colour -------------------------------------------------------
-        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
-                                                     "Mai multe gusturi găsești în Gusturi."))
-        col.append(AccentPicker(self.toasts, self._bors))
+        # --- look picker and accent colour (shared with Gusturi; here only the two looks) ---
+        self._append_look_sections(col)
 
         # --- shortcuts ---------------------------------------------------------
         col.append(section_header("Începe de aici", "Aplicațiile de bază, cu nume de bucătărie."))
@@ -261,6 +310,20 @@ class WelcomeWindow(Adw.ApplicationWindow):
             box.append(more)
             col.append(box)
 
+    def _append_look_sections(self, col):
+        if self.polonic:
+            look_text = "Întunecat sau luminos: alege tema care îți place."
+            accent_text = "Culoarea butoanelor, a selecției și a cursorului: în aplicații și în Oala. Mai multe gusturi găsești în Gusturi."
+        else:
+            look_text = "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) se potrivesc singure."
+            accent_text = ("Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
+                           "Mai multe gusturi găsești în Gusturi.")
+        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
+            col.append(section_header("Alege-ți zeama", look_text))
+            col.append(LookPicker(self.settings, PREVIEW_DIR))
+        col.append(section_header("Condimentul tău", accent_text))
+        col.append(AccentPicker(self.toasts, self._bors))
+
     def _build_wizard_page(self, col):
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True, vexpand=True)
         clamp = Adw.Clamp(maximum_size=620, margin_top=12, margin_bottom=24, margin_start=18, margin_end=18)
@@ -269,12 +332,12 @@ class WelcomeWindow(Adw.ApplicationWindow):
         return scroller
 
     def _build_wizard_view(self, view):
-        steps = [
-            ("1. Aspect", "Aspect & Condiment", self._step_aspect),
-            ("2. Masă & Mod ușor", "Aranjarea mesei & Mod ușor", self._step_layout),
-            ("3. Obiceiuri & Vreme", "Obiceiuri & Vreme", self._step_habits),
-            ("4. Aplicații", "Aplicații & Conectare", self._step_apps),
-        ]
+        steps = [("Aspect", "Aspect & Condiment", self._step_aspect)]
+        if not self.polonic:  # layouts, Mod ușor, habits, weather and night light are all Bors or GNOME features
+            steps += [("Masă & Mod ușor", "Aranjarea mesei & Mod ușor", self._step_layout),
+                      ("Obiceiuri & Vreme", "Obiceiuri & Vreme", self._step_habits)]
+        steps.append(("Aplicații", "Aplicații" if self.polonic else "Aplicații & Conectare", self._step_apps))
+        steps = [(f"{n}. {short}", full, builder) for n, (short, full, builder) in enumerate(steps, 1)]
         self._step_meta = steps
         self._current_step = 0
         self._step_guard = False
@@ -342,19 +405,16 @@ class WelcomeWindow(Adw.ApplicationWindow):
     def _step_aspect(self):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         col.append(self._build_hero(88))
-        if self.settings is not None and os.path.isdir(PREVIEW_DIR):
-            col.append(section_header("Alege-ți zeama", "Întunecat sau luminos: fundalul, tema, dock-ul și Oala (terminalul) "
-                                                        "se potrivesc singure."))
-            col.append(LookPicker(self.settings, PREVIEW_DIR))
-        col.append(section_header("Condimentul tău", "Culoarea butoanelor, a selecției și a cursorului: în aplicații, în dock și în Oala. "
-                                                     "Mai multe gusturi găsești în Gusturi."))
-        col.append(AccentPicker(self.toasts, self._bors))
+        self._append_look_sections(col)
         return col
 
     def _step_layout(self):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         col.append(section_header("Aranjarea mesei & Mod ușor",
                                   "Potrivește desktopul după ecranul tău și alege dacă vrei efecte ușoare."))
+        suggestion = self._build_lowend_suggestion()
+        if suggestion is not None:
+            col.append(suggestion)
         col.append(look.layout_chooser_group(self._bors, self._dock))
 
         lite_group = Adw.PreferencesGroup(
@@ -377,6 +437,49 @@ class WelcomeWindow(Adw.ApplicationWindow):
         lite_group.add(self.lite_row)
         col.append(lite_group)
         return col
+
+    def _build_lowend_suggestion(self):
+        """One suggestion on the layout step: a weak PC is offered Mod ușor. It never switches it on by itself."""
+        if not look.has_key(self._bors, "lite-mode-enabled") or self._bors.get_boolean("lite-mode-enabled"):
+            return None
+        try:
+            result = lowend.detect()
+        except Exception:  # a failed check must never stop the app from opening
+            return None
+        if not result.weak:
+            return None
+        names = {lowend.REASON_LOW_RAM: "puțină memorie (4 GB sau mai puțin)",
+                 lowend.REASON_SPINNING: "un disc mecanic sau un stick USB"}
+        found = " și ".join(names[r] for r in result.reasons if r in names)
+        group = Adw.PreferencesGroup()
+        row = Adw.ActionRow(
+            title="Calculatorul vrea o fiertură mai ușoară",
+            subtitle=f"Am văzut {found}. Modul ușor face desktopul mai ușor de rulat, cu mai puține efecte "
+                     "și mai puține lucruri care rulează în fundal. Îl poți opri oricând din Gusturi.",
+        )
+        button = Gtk.Button(label="Pornește Modul ușor", valign=Gtk.Align.CENTER)
+        button.add_css_class("pill")
+        button.connect("clicked", self._enable_lowend_suggestion)
+        row.add_suffix(button)
+        group.add(row)
+
+        # Also goes away when Mod ușor is turned on with the switch below or from Gusturi.
+        # The handler is disconnected when the window is destroyed, so it never touches a dead group.
+        def on_lite_changed(bors, key):
+            if bors.get_boolean(key):
+                group.set_visible(False)
+
+        handler = self._bors.connect("changed::lite-mode-enabled", on_lite_changed)
+        self.connect("destroy", lambda *_: self._bors.disconnect(handler))
+        return group
+
+    def _enable_lowend_suggestion(self, _button):
+        try:
+            look.enable_lite_mode(self.settings, self._bors)
+        except Exception:
+            self.toasts.add_toast(Adw.Toast(title="Nu am putut porni Modul ușor. Poți încerca din nou sau din Gusturi."))
+            return
+        self.toasts.add_toast(Adw.Toast(title="Modul ușor este pornit. Îl poți opri din Gusturi."))
 
     def _step_habits(self):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
@@ -418,8 +521,11 @@ class WelcomeWindow(Adw.ApplicationWindow):
 
     def _step_apps(self):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
-        col.append(section_header("Aplicații & Conectare",
-                                  "Uneltele de bază, Cartea de bucate și legătura cu telefonul."))
+        if self.polonic:
+            col.append(section_header("Aplicații", "Uneltele de bază și Cartea de bucate."))
+        else:
+            col.append(section_header("Aplicații & Conectare",
+                                      "Uneltele de bază, Cartea de bucate și legătura cu telefonul."))
         col.append(self._build_shortcuts_group(include_extras=True))
 
         grp = Adw.PreferencesGroup()
@@ -491,6 +597,39 @@ class WelcomeWindow(Adw.ApplicationWindow):
         launch_desktop(DRIVERS_DESKTOP, DRIVERS_FALLBACK)
         banner.set_revealed(False)
 
+    def _desktop_banner(self, desktop_id):
+        """Banner for an extra desktop the installer could not add; None when unknown or installed since."""
+        name = DESKTOP_NAMES.get(desktop_id)
+        if name is None or os.path.exists(SESSION_FILES[desktop_id]):
+            return None
+        banner = Adw.Banner(title=f"{name} nu s-a instalat. Calculatorul funcționează normal fără el.",
+                            button_label="Încearcă din nou", revealed=True)
+        banner.connect("button-clicked", self._retry_desktop, desktop_id, name)
+        return banner
+
+    def _retry_desktop(self, banner, desktop_id, name):
+        title = banner.get_title()
+        banner.set_title(f"Se instalează {name}. Are nevoie de internet și poate dura câteva minute.")
+        banner.set_button_label("")
+
+        def finished(result):
+            if result == "ok":
+                banner.set_revealed(False)
+                self.toasts.add_toast(Adw.Toast(title=f"{name} e pe masă! Îl alegi la autentificare."))
+            elif result == "restart":  # stays on screen: until then the old login screen is still the one running
+                banner.set_title(f"{name} s-a instalat. Repornește calculatorul ca să treci la noul ecran de "
+                                 "autentificare, apoi îl alegi acolo.")
+            elif result == "login":
+                banner.set_title(f"{name} s-a instalat, dar setările de autentificare nu s-au putut actualiza.")
+            else:
+                banner.set_title(title)
+                banner.set_button_label("Încearcă din nou")
+                self.toasts.add_toast(Adw.Toast(title=f"Nu am putut instala {name}. Verifică internetul și "
+                                                      "spațiul liber, apoi încearcă din nou."))
+            return GLib.SOURCE_REMOVE
+
+        threading.Thread(target=lambda: GLib.idle_add(finished, install_desktop(desktop_id)), daemon=True).start()
+
     def _ensure_visible(self):
         self.set_opacity(1.0)
         return GLib.SOURCE_REMOVE
@@ -519,6 +658,7 @@ class WelcomeApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name(APP_ID)  # Polonic's taskbar shows the window's own icon
         look.load_app_css(UI_CSS)
 
     def do_activate(self):

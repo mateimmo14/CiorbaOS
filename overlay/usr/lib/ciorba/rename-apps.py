@@ -10,6 +10,11 @@ for "Files" or "Terminal" in the overview still finds Cămara and Oala.
 
 Safe to run any number of times; it runs after every apt/dpkg operation so the
 copies follow package updates.
+
+The Polonic Desktop apps are renamed only when that desktop is installed. With both desktops installed,
+each launcher of a doubled app is also limited to its own session, so nobody sees two "Cămara".
+A system with Bors Desktop alone gets no Polonic names; it only hides mpv, which plays the screensaver and the
+radio there (Televizorul is Totem). Polonic keeps mpv as its Televizorul.
 """
 import os
 import re
@@ -17,6 +22,12 @@ import sys
 
 SRC = "/usr/share/applications"
 DST = "/usr/local/share/applications"
+SYSROOT = "/"  # where the installed desktops are looked for
+AUTOSTART = "/etc/xdg/autostart"
+
+# a desktop is installed when both its session file and its core program are there
+BORS_FILES = ("usr/share/wayland-sessions/bors.desktop", "usr/bin/gnome-shell")
+POLONIC_FILES = ("usr/share/xsessions/polonic.desktop", "usr/bin/xfce4-session")
 
 # desktop file : (Name, GenericName, extra keywords)
 RENAMES = {
@@ -47,11 +58,64 @@ RENAMES = {
     "htop.desktop":                    ("Termometrul", "Procese în terminal (htop)", "htop;top;processes;task manager;terminal;thermometer;procese;procesor;memorie;terminal"),
 }
 
+# Polonic Desktop apps, desktop file : (Name, GenericName, extra keywords, Comment). The stock comments
+# are replaced too: several are English only or name the desktop underneath.
+POLONIC = {
+    "thunar.desktop":                  ("Cămara", "Fișiere", "files;folders;file manager;thunar;pantry;fișiere;foldere;dosare;manager de fișiere", "Fișierele și dosarele tale"),
+    "xfce4-terminal.desktop":          ("Oala", "Terminal", "terminal;shell;console;command line;pot;consolă;linie de comandă", "Scrie comenzi în terminal"),
+    "org.xfce.mousepad.desktop":       ("Lingura", "Editor de text", "text;editor;notepad;mousepad;spoon;notițe;scris", "Scrie și modifică texte"),
+    "org.xfce.ristretto.desktop":      ("Vitrina", "Vizualizator de imagini", "images;photos;pictures;viewer;ristretto;display cabinet;imagini;fotografii;poze", "Privește poze și imagini"),
+    "xfce4-taskmanager.desktop":       ("Cuptor", "Monitor de sistem", "task manager;processes;cpu;memory;oven;procese;procesor;memorie", "Vezi ce programe rulează și cât consumă"),
+    "galculator.desktop":              ("Abac", "Calculator", "calculator;math;abacus;galculator;calcule;matematică", "Calcule simple și științifice"),
+    "pavucontrol.desktop":             ("Volum", "Control volum sunet", "volume;sound;audio;mixer;microphone;volum;sunet;microfon;boxe;căști", "Reglează sunetul și microfonul"),
+    "mpv.desktop":                     ("Televizorul", "Videoclipuri", "video;movies;player;media;mpv;television;filme;redare;muzică", "Redă filme și muzică"),
+    "xfce-settings-manager.desktop":   ("Condimente", "Setări de sistem", "settings;preferences;control center;config;system settings;wifi;display;sound;setări;preferințe;configurare;condimente", "Toate setările calculatorului"),
+    "xfce4-screenshooter.desktop":     ("Poză la oală", "Captură de ecran", "screenshot;screen capture;print screen;captură;ecran;poză", "Fă o poză ecranului"),
+    "xfce4-clipman.desktop":           ("Tava", "Istoric clipboard", "clipboard;clipman;history;tray;copy;paste;copiere;lipire;istoric", "Ține minte ce ai copiat"),
+    "blueman-manager.desktop":         ("Bluetooth", "Dispozitive Bluetooth", "bluetooth;blueman;headphones;speaker;căști;boxă;asociere;împerechere", "Conectează dispozitive Bluetooth"),
+    # not doubles, but their stock names are English only or show the desktop underneath
+    "thunar-settings.desktop":         ("Setările Cămării", "Setările managerului de fișiere", "thunar;files;settings;fișiere;setări", "Alege cum arată Cămara"),
+    "org.xfce.mousepad-settings.desktop": ("Setările Lingurii", "Setările editorului de text", "mousepad;editor;settings;text;setări", "Alege cum arată Lingura"),
+    "xfce4-terminal-settings.desktop": ("Setările Oalei", "Setările terminalului", "terminal;settings;setări;consolă", "Alege cum arată Oala"),
+    "xfce4-clipman-settings.desktop":  ("Setările Tăvii", "Setările istoricului clipboard", "clipboard;clipman;settings;setări;istoric", "Alege ce ține minte Tava"),
+    "xfce4-screensaver-preferences.desktop": ("Protector de ecran", "Protector de ecran și blocare", "screensaver;lock;blank;protector;blocare;ecran", "Alege când se stinge și se blochează ecranul"),
+}
+
+# stock comments that name the desktop underneath, on launchers that keep their name
+COMMENTS = {
+    "xfce4-power-manager-settings.desktop": "Baterie, curent și stingerea ecranului",
+    "xfce4-session-logout.desktop":    "Ieșire, repornire sau oprire",
+    # English only on noble
+    "blueman-adapters.desktop":        "Setările adaptoarelor Bluetooth",
+    "xfce-session-settings.desktop":   "Alege ce pornește odată cu desktopul",
+    "xfce4-color-settings.desktop":    "Alege profilele de culoare",
+    "xfce4-mime-settings.desktop":     "Alege cu ce aplicație se deschide fiecare fișier",
+    "xfce4-settings-editor.desktop":   "Editează setările una câte una",
+}
+
+# with both desktops installed: these show only in Bors ...
+BORS_ONLY = (
+    "org.gnome.Nautilus.desktop", "kitty.desktop", "org.gnome.TextEditor.desktop", "org.gnome.Calculator.desktop",
+    "org.gnome.SystemMonitor.desktop", "org.gnome.eog.desktop", "org.gnome.Totem.desktop",
+    "org.gnome.Settings.desktop", "org.gnome.tweaks.desktop",
+)
+# ... and these (plus everything in POLONIC) only in Polonic
+POLONIC_ONLY = ("thunar-bulk-rename.desktop", "thunar-volman-settings.desktop", "xfce4-appfinder.desktop")
+# autostart entries without a desktop limit, which would add a second tray applet to Bors
+POLONIC_AUTOSTART = ("blueman.desktop",)
+AUTOSTART_MARK = "X-Ciorba-Session-Only=true\nOnlyShowIn=XFCE;\n"
+
 # launchers whose stock icon name is a generic one other places use too (dialogs, panels): our copy
 # points at a CiorbaOS-only icon name instead (drawn in artwork/appicons.py), so nothing else changes
 ICONS = {
     "gnome-language-selector.desktop": "ciorba-limba",        # stock: preferences-desktop-locale
     "nm-connection-editor.desktop":    "ciorba-robinet",      # stock: preferences-system-network
+}
+
+# These stock Settings panels stay out of the grid and open directly from search.
+PANEL_KEYWORDS = {
+    "gnome-bluetooth-panel.desktop": "căști;boxă;asociere;împerechere",
+    "gnome-sound-panel.desktop": "căști;boxă;difuzoare;microfon;ieșire audio;intrare audio",
 }
 
 # launchers hidden from the grid (copy with NoDisplay=true; the app itself keeps working)
@@ -61,15 +125,41 @@ HIDE = {
     "calamares.desktop",
 }
 
+# hidden when Bors is the only desktop (with Polonic too, mpv is limited to the Polonic session instead)
+BORS_HIDE = ("mpv.desktop",)
+
 GROUP = re.compile(r"^\[(.+)\]\s*$")
 DROP = re.compile(r"^(Name|GenericName)(\[[^\]]*\])?=")
 ICON = re.compile(r"^Icon=")
+COMMENT = re.compile(r"^Comment(\[[^\]]*\])?=")
+SHOW_IN = re.compile(r"^(OnlyShowIn|NotShowIn)=")
 NODISPLAY = re.compile(r"^NoDisplay=")
-KEYWORDS = re.compile(r"^Keywords=(.*)$")
+KEYWORDS = re.compile(r"^(Keywords(?:\[ro(?:_RO)?\])?)=(.*)$")
 
 
-def convert(text, name, generic, extra, icon=None):
-    out, group, seen_kw = [], None, False
+def add_keywords(text, extra):
+    """Append aliases to the default and Romanian keyword lists used by GNOME."""
+    lines = text.splitlines()
+    start = lines.index("[Desktop Entry]") + 1
+    has_default = False
+    for i in range(start, len(lines)):
+        if GROUP.match(lines[i]):
+            break
+        match = KEYWORDS.match(lines[i])
+        if match:
+            key, existing = match.groups()
+            has_default |= key == "Keywords"
+            keywords = {}
+            for keyword in filter(None, (existing + ";" + extra).split(";")):
+                keywords.setdefault(keyword.casefold(), keyword)
+            lines[i] = f"{key}=" + ";".join(keywords.values()) + ";"
+    if not has_default:
+        lines.insert(start, f"Keywords={extra};")
+    return "\n".join(lines) + "\n"
+
+
+def convert(text, name, generic, extra, icon=None, comment=None):
+    out, group = [], None
     for line in text.splitlines():
         m = GROUP.match(line)
         if m:
@@ -78,31 +168,29 @@ def convert(text, name, generic, extra, icon=None):
             if group == "Desktop Entry":
                 out.append(f"Name={name}")
                 out.append(f"GenericName={generic}")
+                if comment:
+                    out.append(f"Comment={comment}")
             continue
         if group == "Desktop Entry":
             if DROP.match(line):
                 if line.startswith("Name=") and not any(l.startswith("X-Ciorba-Original-Name=") for l in out):
                     out.append("X-Ciorba-Original-Name=" + line.split("=", 1)[1])
                 continue
+            if comment and COMMENT.match(line):
+                continue
             if line == "Exec=gnome-control-center":
                 line = "Exec=ciorba-settings"
             if icon and ICON.match(line):
                 out.append(f"Icon={icon}")
                 continue
-            k = KEYWORDS.match(line)
-            if k:
-                seen_kw = True
-                existing = k.group(1).rstrip(";")
-                out.append("Keywords=" + (existing + ";" if existing else "") + extra + ";")
-                continue
         out.append(line)
-    if not seen_kw:
-        # add Keywords inside the main group (right after the header block we created)
-        for i, l in enumerate(out):
-            if l.startswith("GenericName="):
-                out.insert(i + 1, f"Keywords={extra};")
-                break
-    return "\n".join(out) + "\n"
+    return add_keywords("\n".join(out), extra)
+
+
+def add_panel_keywords(text, extra):
+    # Use the same ownership marker as renamed launchers so uninstalls clean up the copy.
+    text = add_keywords(text, extra)
+    return re.sub(r"(?m)^Name=(.*)$", r"Name=\1\nX-Ciorba-Original-Name=\1", text, count=1)
 
 
 def hide(text):
@@ -125,20 +213,116 @@ def hide(text):
     return "\n".join(out) + "\n"
 
 
-def jobs():
+def mark(text):
+    """Add our ownership marker, so the copy is cleaned up when it is not needed any more."""
+    if "X-Ciorba-Original-Name=" in text:
+        return text
+    return re.sub(r"(?m)^Name=(.*)$", r"Name=\1\nX-Ciorba-Original-Name=\1", text, count=1)
+
+
+def set_comment(text, comment):
+    out, group = [], None
+    for line in text.splitlines():
+        m = GROUP.match(line)
+        if m:
+            group = m.group(1)
+            out.append(line)
+            if group == "Desktop Entry":
+                out.append(f"Comment={comment}")
+            continue
+        if not (group == "Desktop Entry" and COMMENT.match(line)):
+            out.append(line)
+    return mark("\n".join(out) + "\n")
+
+
+def only_show_in(text, desktop):
+    """Limit the launcher to one session (main group only)."""
+    out, group = [], None
+    for line in text.splitlines():
+        m = GROUP.match(line)
+        if m:
+            group = m.group(1)
+            out.append(line)
+            if group == "Desktop Entry":
+                out.append(f"OnlyShowIn={desktop};")
+            continue
+        if not (group == "Desktop Entry" and SHOW_IN.match(line)):
+            out.append(line)
+    return mark("\n".join(out) + "\n")
+
+
+def polonic_convert(fname, text):
+    name, generic, extra, comment = POLONIC[fname]
+    text = convert(text, name, generic, extra, comment=comment)
+    if fname == "mpv.desktop":  # hardware video decoding where it is safe: these are weak PCs
+        text = re.sub(r"(?m)^Exec=mpv (?!--hwdec)", "Exec=mpv --hwdec=auto-safe ", text)
+    return text
+
+
+def installed():
+    """(Bors Desktop installed, Polonic Desktop installed)"""
+    def there(files):
+        return all(os.path.isfile(os.path.join(SYSROOT, f)) for f in files)
+    return there(BORS_FILES), there(POLONIC_FILES)
+
+
+def jobs(bors=True, polonic=False):
     """(desktop file, function that turns the stock text into ours)"""
     for fname, (name, generic, extra) in RENAMES.items():
         yield fname, (lambda t, n=name, g=generic, e=extra, i=ICONS.get(fname): convert(t, n, g, e, i))
+    for fname, extra in PANEL_KEYWORDS.items():
+        yield fname, (lambda t, e=extra: add_panel_keywords(t, e))
     for fname in sorted(HIDE):
         yield fname, hide
+    if not polonic:
+        if bors:
+            for fname in BORS_HIDE:
+                yield fname, hide
+        return
+    for fname in POLONIC:
+        yield fname, (lambda t, f=fname: polonic_convert(f, t))
+    for fname, comment in COMMENTS.items():
+        yield fname, (lambda t, c=comment: set_comment(t, c))
+
+
+def all_jobs(bors, polonic):
+    """jobs() plus the session limits, as {desktop file: function}; None means "no copy wanted"."""
+    out = dict.fromkeys((*POLONIC, *COMMENTS, *BORS_ONLY, *POLONIC_ONLY))
+    out.update(jobs(bors, polonic))
+    if bors and polonic:
+        for files, desktop in ((BORS_ONLY, "GNOME"), ((*POLONIC, *POLONIC_ONLY), "XFCE")):
+            for fname in files:
+                make = out[fname] or (lambda t: t)
+                out[fname] = lambda t, m=make, d=desktop: only_show_in(m(t), d)
+    return out
+
+
+def limit_autostart(both):
+    """Autostart files have no override folder that works in every session, so the packaged file is
+    edited in place; our two lines are removed again when only one desktop is left."""
+    for fname in POLONIC_AUTOSTART:
+        path = os.path.join(AUTOSTART, fname)
+        try:
+            with open(path, encoding="utf-8") as f:
+                old = f.read()
+        except OSError:
+            continue
+        new = old.replace(AUTOSTART_MARK, "")
+        if both and not re.search(r"(?m)^(OnlyShowIn|NotShowIn)=", new):
+            new = new.replace("[Desktop Entry]\n", "[Desktop Entry]\n" + AUTOSTART_MARK, 1)
+        if new != old:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(new)
 
 
 def main():
     os.makedirs(DST, exist_ok=True)
     changed = 0
-    for fname, make in jobs():
+    bors, polonic = installed()
+    limit_autostart(bors and polonic)
+    for fname, make in all_jobs(bors, polonic).items():
         src = os.path.join(SRC, fname)
-        if not os.path.isfile(src):
+        if make is None or not os.path.isfile(src):
             # the app was removed (Ciorba Store, apt): do not leave a launcher that points nowhere
             stale = os.path.join(DST, fname)
             try:

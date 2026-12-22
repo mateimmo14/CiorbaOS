@@ -3,13 +3,47 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {caffeineUntil, isCaffeineExpired, caffeineRemainingRo} from './caffeine-logic.js';
+import {AWAKE_INHIBIT_FLAGS, awakeInhibitorLabels, caffeineUntil, isCaffeineExpired, caffeineRemainingRo} from './caffeine-logic.js';
 
 const SESSION_BUS_NAME = 'org.gnome.SessionManager';
 const SESSION_OBJ_PATH = '/org/gnome/SessionManager';
 const SESSION_IFACE = 'org.gnome.SessionManager';
-const INHIBIT_FLAGS = 8 | 4; // idle + suspend
 const POLL_EXPIRY_SECONDS = 15;
+
+function callSession(path, iface, method, replyType, cancellable) {
+    return new Promise((resolve, reject) => {
+        Gio.DBus.session.call(
+            SESSION_BUS_NAME, path, iface, method, null, new GLib.VariantType(replyType),
+            Gio.DBusCallFlags.NONE, 1500, cancellable,
+            (bus, result) => {
+                try {
+                    const [value] = bus.call_finish(result).deepUnpack();
+                    resolve(value);
+                } catch (e) {
+                    reject(e);
+                }
+            }
+        );
+    });
+}
+
+export async function listAwakeInhibitors(cancellable) {
+    const paths = await callSession(SESSION_OBJ_PATH, SESSION_IFACE, 'GetInhibitors', '(ao)', cancellable);
+    const inhibitors = await Promise.allSettled(paths.map(async path => {
+        const call = (method, type) => callSession(path, `${SESSION_IFACE}.Inhibitor`, method, type, cancellable);
+        const flags = await call('GetFlags', '(u)');
+        if (!(flags & AWAKE_INHIBIT_FLAGS))
+            return [];
+        const [appId, reason] = await Promise.all([call('GetAppId', '(s)'), call('GetReason', '(s)')]);
+        return [{appId, reason, flags}];
+    }));
+    // An app can release its inhibitor between listing and inspecting it.
+    const active = inhibitors.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    return awakeInhibitorLabels(active, appId => {
+        const desktopId = appId.endsWith('.desktop') ? appId : `${appId}.desktop`;
+        return appId && Gio.DesktopAppInfo.new(desktopId)?.get_display_name();
+    });
+}
 
 export class CaffeineController {
     constructor(settings, onChange = null) {
@@ -192,7 +226,7 @@ export class CaffeineController {
                 SESSION_OBJ_PATH,
                 SESSION_IFACE,
                 'Inhibit',
-                new GLib.Variant('(susu)', ['bors-shell@ciorba.os', 0, 'Mod Cafeină activ', INHIBIT_FLAGS]),
+                new GLib.Variant('(susu)', ['bors-shell@ciorba.os', 0, 'Foc continuu activ', AWAKE_INHIBIT_FLAGS]),
                 new GLib.VariantType('(u)'),
                 Gio.DBusCallFlags.NONE,
                 1500,

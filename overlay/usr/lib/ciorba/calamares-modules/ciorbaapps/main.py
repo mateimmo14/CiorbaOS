@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-# CiorbaOS Calamares job: install the app preset and the extra apps picked in the installer.
+# CiorbaOS Calamares job: install the extra desktop, the app preset and the extra apps picked in the installer,
+# then set the login session and automatic login.
 #
 # Why our own job instead of Calamares' stock `packages` module? The stock module treats a
 # failed install as fatal, and this step runs AFTER the disk was partitioned and copied. A
@@ -9,19 +10,34 @@
 # VLC. So here every failure is logged and skipped; the apps that did not make it are listed
 # in /var/lib/ciorba/apps-not-installed and "Bun venit" offers to retry them in Ciorba Store.
 #
-# Inputs (Calamares global storage, written by the two packagechooser instances):
+# An extra desktop is added by store-helper, which works completely or puts the packages back, so the ISO's own
+# desktop is always there to log in to. A failed one is noted as "desktop:<id>"; Bun venit retries it the same way.
+#
+# Inputs (Calamares global storage, written by the packagechooser instances and the users page):
 #   packagechooser_presets  one preset id            e.g. "birou"
 #   packagechooser_apps     comma-separated app ids  e.g. "vlc,gimp,drivers"
+#   packagechooser_desktops comma-separated ids      e.g. "polonic"
+#   autoLoginUser           login name, only when automatic login is ticked
 # The id -> apt packages tables live in /etc/calamares/modules/ciorbaapps.conf. An id can also carry a
 # `command` (the "drivers" choice runs `ubuntu-drivers install` in the target, after the packages).
 import os
 import platform
 import shutil
+import subprocess
+import time
 
 import libcalamares
 from libcalamares.utils import debug, target_env_call, warning
 
 FALLBACK_DNS = ("1.1.1.1", "9.9.9.9")
+# Small files over plain http, tried in order; the first is on the server the packages come from.
+MIRROR = "archive.ubuntu.com/ubuntu" if platform.machine() == "x86_64" else "ports.ubuntu.com/ubuntu-ports"
+ONLINE_URLS = (f"http://{MIRROR}/dists/noble/Release.gpg", "http://detectportal.firefox.com/success.txt",
+               "http://example.com")
+# In the target. Adds a desktop completely or not at all, and keeps the ISO's own session as the default one.
+DESKTOP_INSTALL = ["/usr/lib/ciorba/store-helper", "desktop-install"]
+DESKTOP_DONE = (0, 4)  # 4: installed, but the login settings could not be updated
+SET_LOGIN = "/usr/lib/ciorba/set-display-manager"
 status = "Se adaugă aplicațiile alese…"
 
 
@@ -101,12 +117,16 @@ class TargetDns:
         elif os.path.exists(self.path):
             self.saved = ("file", self.path + ".ciorba-bak")
             shutil.move(self.path, self.saved[1])
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(self.path, "w", encoding="utf-8") as f:
-            f.write("".join(f"nameserver {n}\n" for n in _host_nameservers()))
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(self.path, "w", encoding="utf-8") as f:
+                f.write("".join(f"nameserver {n}\n" for n in _host_nameservers()))
+        except OSError:
+            self.__exit__()  # never leave the installed system without its own resolv.conf
+            raise
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *_exc):
         try:
             os.remove(self.path)
         except OSError:
@@ -122,11 +142,112 @@ APT = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "-q", "-y", "--no-ins
        "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "install"]
 
 
+def _edition(root, cfg):
+    """The desktop this ISO was built with."""
+    try:
+        with open(os.path.join(root, "etc/ciorba/edition"), encoding="utf-8") as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                if key == "DESKTOP" and value.strip("\"'") in cfg.get("desktops", {}):
+                    return value.strip("\"'")
+    except OSError:
+        pass
+    return "bors"
+
+
+def chosen_desktops(gs, cfg, edition):
+    ids = [i.strip() for i in str(gs.value("packagechooser_desktops") or "").split(",")]
+    return [i for i in dict.fromkeys(ids) if i in cfg.get("desktops", {}) and i != edition]
+
+
+def _installed(root):
+    """Names of the packages that are completely installed in the target."""
+    names, name = set(), None
+    try:
+        with open(os.path.join(root, "var/lib/dpkg/status"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Package: "):
+                    name = line[9:].strip()
+                elif line.startswith("Status: ") and line.split()[-1] == "installed":
+                    names.add(name)
+    except OSError:
+        pass
+    return names
+
+
+def _say(text, progress):
+    global status
+    status = text
+    libcalamares.job.setprogress(progress)
+
+
+def _online():
+    """Is there internet right now? Calamares' own `hasInternet` is from when the installer was opened, so it is
+    not used. Gives up after about a minute; without a network it takes a few seconds."""
+    for attempt in range(2):
+        if attempt:
+            time.sleep(5)
+        for url in ONLINE_URLS:
+            try:
+                if subprocess.run(["curl", "-fsS", "-m", "8", "-o", "/dev/null", url],
+                                  stdin=subprocess.DEVNULL, timeout=10).returncode == 0:
+                    return True
+            except subprocess.TimeoutExpired:
+                pass
+            except OSError as error:
+                warning(f"ciorbaapps: cannot test the network, trying anyway: {error}")
+                return True
+    return False
+
+
+def _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing):
+    """Install everything chosen. `missing` starts full and loses each thing that made it."""
+    if steam and target_env_call(["dpkg", "--add-architecture", "i386"]) != 0:
+        warning("ciorbaapps: could not enable i386 for Steam")
+    _say("Se verifică internetul…", 0.02)
+    if not _online():
+        warning("ciorbaapps: no internet, skipping: " + " ".join(missing))
+        return
+
+    with TargetDns(root):
+        for n, ident in enumerate(desktops):
+            _say(f"Se instalează {cfg['desktops'][ident]}…", 0.05 + 0.35 * n / len(desktops))
+            result = target_env_call(DESKTOP_INSTALL + [ident])
+            if result in DESKTOP_DONE:
+                missing.remove("desktop:" + ident)
+            if result != 0:
+                warning(f"ciorbaapps: desktop '{ident}': store-helper returned {result}")
+        target_env_call(["apt-get", "-q", "update"])
+        # one big transaction first (fast); if it fails, fall back to one package at a time
+        start = 0.4 if desktops else 0.1
+        _say("Se adaugă aplicațiile alese…", start)
+        if pkgs and target_env_call(APT + pkgs) == 0:
+            for pkg in pkgs:
+                missing.remove(pkg)
+        elif pkgs:
+            warning("ciorbaapps: bulk install failed, trying one by one")
+            for n, pkg in enumerate(pkgs, 1):
+                if target_env_call(APT + [pkg]) == 0:
+                    missing.remove(pkg)
+                libcalamares.job.setprogress(start + (0.9 - start) * n / len(pkgs))
+        libcalamares.job.setprogress(0.9)
+        # commands (proprietary drivers): last, so a broken driver build can never block the apps above
+        for ident, argv, marker in cmds:
+            if target_env_call(["env", "DEBIAN_FRONTEND=noninteractive"] + argv) == 0:
+                missing.remove(marker)
+            else:
+                warning(f"ciorbaapps: '{ident}' ({' '.join(argv)}) failed")
+        libcalamares.job.setprogress(1.0)
+
+
 def run():
     gs = libcalamares.globalstorage
     cfg = libcalamares.job.configuration
     root = gs.value("rootMountPoint")
-    pkgs = chosen_packages(gs, cfg) + ["ciorba-screensavers"]
+    edition = _edition(root, cfg)
+    special = cfg.get("editions", {}).get(edition, {})
+    replace = special.get("replace", {})
+    pkgs = [replace.get(p, p) for p in chosen_packages(gs, cfg)] + special.get("always", [])
     presets = set((gs.value("packagechooser_presets") or "").split(","))
     if presets & {"dezvoltator", "complet"}:
         # The verified editor is on the ISO, even if the network is down.
@@ -137,44 +258,39 @@ def run():
     steam = bool(presets & {"jocuri", "complet"}) and platform.machine() == "x86_64"
     if steam:
         pkgs += ["steam-installer", "wine32:i386"]
+    present = _installed(root)
+    pkgs = [p for p in pkgs if p not in present]
     cmds = chosen_commands(gs, cfg)
-    if not pkgs and not cmds:
-        debug("ciorbaapps: nothing extra was chosen")
-        return None
-    if steam and target_env_call(["dpkg", "--add-architecture", "i386"]) != 0:
-        warning("ciorbaapps: could not enable i386 for Steam")
-    if not gs.value("hasInternet"):
-        warning("ciorbaapps: no internet, skipping: " + " ".join(pkgs + [m for _i, _c, m in cmds]))
-        _remember(root, pkgs + [m for _i, _c, m in cmds])
-        return None
-
-    failed = []
-    with TargetDns(root):
-        target_env_call(["apt-get", "-q", "update"])
-        # one big transaction first (fast); if it fails, fall back to one package at a time
-        libcalamares.job.setprogress(0.1)
-        if pkgs and target_env_call(APT + pkgs) != 0:
-            warning("ciorbaapps: bulk install failed, trying one by one")
-            for n, pkg in enumerate(pkgs, 1):
-                if target_env_call(APT + [pkg]) != 0:
-                    failed.append(pkg)
-                libcalamares.job.setprogress(0.1 + 0.8 * n / len(pkgs))
-        libcalamares.job.setprogress(0.9)
-        # commands (proprietary drivers): last, so a broken driver build can never block the apps above
-        for ident, argv, marker in cmds:
-            if target_env_call(["env", "DEBIAN_FRONTEND=noninteractive"] + argv) != 0:
-                warning(f"ciorbaapps: '{ident}' ({' '.join(argv)}) failed")
-                failed.append(marker)
-        libcalamares.job.setprogress(1.0)
-    if failed:
-        warning("ciorbaapps: could not install: " + " ".join(failed))
-        _remember(root, failed)
+    desktops = chosen_desktops(gs, cfg, edition)
+    missing = ["desktop:" + d for d in desktops] + pkgs + [marker for _i, _c, marker in cmds]
+    # Calamares treats an exception here as a failed installation, so nothing below may escape.
+    try:
+        if missing:
+            _install(gs, cfg, root, desktops, pkgs, cmds, steam, missing)
+        else:
+            debug("ciorbaapps: nothing extra was chosen")
+    except Exception as error:
+        warning(f"ciorbaapps: stopped early: {error!r}")
+    # Outside every early return above: automatic login must work offline and without extra apps.
+    user = gs.value("autoLoginUser")
+    try:
+        if user and target_env_call([SET_LOGIN, "--autologin", str(user)]) != 0:
+            warning("ciorbaapps: could not set automatic login")
+    except Exception as error:
+        warning(f"ciorbaapps: login settings failed: {error!r}")
+    if missing:
+        warning("ciorbaapps: could not install: " + " ".join(missing))
+        try:
+            _remember(root, missing)
+        except OSError as error:
+            warning(f"ciorbaapps: could not write the note for Bun venit: {error}")
     return None
 
 
 def _remember(root, pkgs):
     """Leave a note for Bun venit so the user can finish the job from Ciorba Store (or Drivere:
-    the line "drivere" is not a package, it stands for the proprietary-drivers option)."""
+    the line "drivere" is not a package, it stands for the proprietary-drivers option; "desktop:<id>" is an
+    extra desktop)."""
     d = os.path.join(root, "var/lib/ciorba")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "apps-not-installed"), "w", encoding="utf-8") as f:

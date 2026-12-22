@@ -88,6 +88,27 @@ check("Keywords=language;limbă;" in out, "keywords added when the stock file ha
 out = ra.convert(SAMPLE_HTOP, "Termometrul", "Procese în terminal (htop)", "htop;procese")
 check("Icon=htop\n" in out, "icon untouched when no override is given")
 check("Keywords=system;process;task;htop;procese;" in out, "stock keywords kept, ours appended")
+panel = """[Desktop Entry]
+Name=Sound
+Name[ro]=Sunet
+Exec=gnome-control-center sound
+NoDisplay=true
+Keywords=Audio;
+Keywords[ro]=Volum;Căști;
+Keywords[ro_RO]=Audio;
+Keywords[de]=Lautstärke;
+
+[Desktop Action Test]
+Keywords=Test;
+"""
+out = dict(ra.jobs())["gnome-sound-panel.desktop"](panel)
+check("Name[ro]=Sunet\n" in out and "NoDisplay=true\n" in out, "the panel keeps its name and stays hidden in the grid")
+check("Exec=gnome-control-center sound\n" in out, "the panel opens directly")
+check("Keywords=Audio;căști;" in out, "panel aliases appear in the default index")
+check("Keywords[ro]=Volum;Căști;boxă;" in out, "Romanian locale keeps upstream keywords and gets aliases")
+check("Keywords[ro_RO]=Audio;căști;" in out, "region-specific Romanian keywords also get aliases")
+check("Keywords[de]=Lautstärke;\n" in out and out.endswith("Keywords=Test;\n"), "other languages and desktop actions are untouched")
+check(ra.add_keywords(out, ra.PANEL_KEYWORDS["gnome-sound-panel.desktop"]) == out, "adding aliases twice does not duplicate entries")
 hid = ra.hide(SAMPLE_CALA)
 mg = main_group(hid)
 check(mg.count("NoDisplay=") == 1 and "NoDisplay=true" in mg, "calamares hidden exactly once in the main group")
@@ -105,7 +126,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if f.endswith(".desktop"):
                 shutil.copy(os.path.join(real, f), src)
     for name, text in (("gnome-language-selector.desktop", SAMPLE_LANG), ("htop.desktop", SAMPLE_HTOP),
-                       ("calamares.desktop", SAMPLE_CALA)):
+                       ("calamares.desktop", SAMPLE_CALA), ("gnome-sound-panel.desktop", panel)):
         if not os.path.exists(os.path.join(src, name)):
             open(os.path.join(src, name), "w", encoding="utf-8").write(text)
     ra.SRC, ra.DST = src, dst
@@ -125,8 +146,111 @@ with tempfile.TemporaryDirectory() as tmp:
             check(not errors, f"desktop-file-validate {f}: {errors}")
         print(f"validated {len(first)} renamed launchers from {real}")
     os.remove(os.path.join(src, "calamares.desktop"))   # installer purged after install
+    os.remove(os.path.join(src, "gnome-sound-panel.desktop"))
     ra.main()
     check(not os.path.exists(os.path.join(dst, "calamares.desktop")), "hidden copy removed with its app")
+    check(not os.path.exists(os.path.join(dst, "gnome-sound-panel.desktop")), "search panel copy removed with its app")
+
+# --- three states: Bors only, Polonic only, both desktops ------------------------------------------
+BLUEMAN = "[Desktop Entry]\nName=Blueman Applet\nExec=blueman-applet\nType=Application\n"
+
+
+def sample(fname):
+    return ("[Desktop Entry]\nType=Application\nName=Stock %s\nName[ro]=Original\nComment=Made for Xfce\n"
+            "Comment[ro]=Pentru Xfce\nExec=%s\nNotShowIn=KDE;\n\n[Desktop Action a]\nName=A\n"
+            % (fname.replace("xfce", "x"), "mpv --player-operation-mode=pseudo-gui -- %U" if fname == "mpv.desktop" else "app"))
+
+
+every = sorted({*ra.RENAMES, *ra.PANEL_KEYWORDS, *ra.HIDE, *ra.POLONIC, *ra.COMMENTS, *ra.BORS_ONLY, *ra.POLONIC_ONLY})
+
+
+def read(folder):
+    return {f: open(os.path.join(folder, f), encoding="utf-8").read() for f in os.listdir(folder)}
+
+
+def keys(text, key):
+    return re.findall(r"(?m)^%s=(.*)$" % re.escape(key), main_group(text))
+
+
+def run_state(tmp, desktops):
+    """main() in a fresh system root where `desktops` are installed; returns what each launcher looks like."""
+    root = os.path.join(tmp, "root")
+    shutil.rmtree(root, ignore_errors=True)
+    for installed, files in (("bors", ra.BORS_FILES), ("polonic", ra.POLONIC_FILES)):
+        if installed in desktops:
+            for f in files:
+                os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
+                open(os.path.join(root, f), "w").close()
+    ra.SYSROOT = root
+    ra.main()
+    return read(ra.DST)
+
+
+def shown(launchers, desktop):
+    """Names visible in the menu of a session whose XDG_CURRENT_DESKTOP contains `desktop`."""
+    names = []
+    for text in launchers.values():
+        only, never = keys(text, "OnlyShowIn"), keys(text, "NotShowIn")
+        if keys(text, "NoDisplay") == ["true"] or (only and desktop not in only[0].split(";")) \
+                or (never and desktop in never[0].split(";")):
+            continue
+        names += keys(text, "Name")[:1]
+    return names
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    ra.SRC, ra.DST = os.path.join(tmp, "src"), os.path.join(tmp, "dst")
+    ra.AUTOSTART = os.path.join(tmp, "autostart")
+    os.makedirs(ra.SRC)
+    os.makedirs(ra.AUTOSTART)
+    for f in every:
+        open(os.path.join(ra.SRC, f), "w", encoding="utf-8").write(sample(f))
+    applet = os.path.join(ra.AUTOSTART, "blueman.desktop")
+    open(applet, "w", encoding="utf-8").write(BLUEMAN)
+    today = {f: make(sample(f)) for f, make in ra.jobs()}  # RENAMES, panels and HIDE: what Bors always got
+
+    bors = run_state(tmp, {"bors"})
+    check(bors == today, "Bors only: the copies differ from the plain Bors renames")
+    check(not any(f in bors for f in ra.POLONIC if f not in ra.BORS_HIDE), "Bors only: a Polonic app was renamed")
+    check(keys(bors["mpv.desktop"], "NoDisplay") == ["true"] and "Televizorul" not in bors["mpv.desktop"],
+          "Bors only: mpv must be hidden (Televizorul is Totem there)")
+    check(open(applet, encoding="utf-8").read() == BLUEMAN, "Bors only: the Bluetooth autostart was touched")
+
+    both = run_state(tmp, {"bors", "polonic"})
+    for f in ra.BORS_ONLY:
+        check(keys(both[f], "OnlyShowIn") == ["GNOME;"] and not keys(both[f], "NotShowIn"), f"both: {f} must show only in Bors")
+    for f in (*ra.POLONIC, *ra.POLONIC_ONLY):
+        check(keys(both[f], "OnlyShowIn") == ["XFCE;"] and not keys(both[f], "NotShowIn"), f"both: {f} must show only in Polonic")
+        check("X-Ciorba-Original-Name=" in both[f], f"both: {f} has no cleanup marker")
+    for desktop in ("GNOME", "XFCE"):
+        names = shown(both, desktop)
+        twice = sorted({n for n in names if names.count(n) > 1})
+        check(not twice, f"both: {desktop} menu shows {twice} twice")
+    for desktop in ("GNOME", "XFCE"):
+        check("Televizorul" in shown(both, desktop), f"both: {desktop} has its own Televizorul")
+    check("Cămara" in shown(both, "GNOME") and "Cămara" in shown(both, "XFCE"), "both: each session keeps its Cămara")
+    text = open(applet, encoding="utf-8").read()
+    check(keys(text, "OnlyShowIn") == ["XFCE;"], "both: the Blueman applet must not start in Bors")
+    again = run_state(tmp, {"bors", "polonic"})
+    check(again == both and open(applet, encoding="utf-8").read() == text, "both: running again changes something")
+
+    polonic = run_state(tmp, {"polonic"})
+    check(open(applet, encoding="utf-8").read() == BLUEMAN, "Polonic only: the Bluetooth autostart is restored")
+    check(not any(keys(polonic[f], "OnlyShowIn") for f in polonic), "Polonic only: no session limits needed")
+    check(not any(f in polonic for f in ra.POLONIC_ONLY), "Polonic only: copies made just for the limit are removed")
+    check(keys(polonic["thunar.desktop"], "Name") == ["Cămara"], "Polonic only: Thunar is Cămara")
+    check("Televizorul" in shown(polonic, "XFCE") and keys(polonic["mpv.desktop"], "Name") == ["Televizorul"],
+          "Polonic only: mpv is the visible Televizorul")
+    check(keys(polonic["mpv.desktop"], "Exec") == ["mpv --hwdec=auto-safe --player-operation-mode=pseudo-gui -- %U"],
+          "Polonic: mpv decodes in hardware")
+    for f in (*ra.POLONIC, *ra.COMMENTS):
+        comment = keys(polonic[f], "Comment")
+        check(len(comment) == 1 and "Comment[" not in main_group(polonic[f]), f"{f}: one Romanian comment, stock ones dropped")
+        visible = " ".join(keys(polonic[f], "Name") + keys(polonic[f], "GenericName") + comment)
+        check("xfce" not in visible.lower() and not re.search("[şţŞŢ]", visible), f"{f} shows: {visible}")
+
+    back = run_state(tmp, {"bors"})
+    check(back == today, "after Polonic is gone, Bors gets the same files as before")
 
 # --- names: Romanian, no cedilla, no duplicates ------------------------------------------------
 names = [v[0] for v in ra.RENAMES.values()]
@@ -156,6 +280,10 @@ for f in ra.RENAMES:
     icon = ra.ICONS.get(f, STOCK_ICON.get(f))
     check(icon is not None, f"no known stock icon for {f} (add it to STOCK_ICON)")
     check(icon in appicons.APP_ICONS, f"{f} still uses a stock icon ({icon})")
+for icon in ("org.xfce.thunar", "org.xfce.terminal", "org.xfce.mousepad", "org.xfce.ristretto", "org.xfce.taskmanager",
+             "org.xfce.screenshooter", "org.xfce.settings.manager", "xfce4-clipman-plugin", "galculator", "mpv",
+             "blueman", "multimedia-volume-control"):  # stock Icon= of the renamed Polonic apps
+    check(icon in appicons.APP_ICONS, f"a Polonic app still uses a stock icon ({icon})")
 for name, fn in appicons.APP_ICONS.items():
     svg = fn()
     check(svg.startswith("<svg") and svg.endswith("</svg>"), f"icon {name} is not an SVG")

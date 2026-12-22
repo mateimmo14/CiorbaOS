@@ -5,6 +5,7 @@
 # exactly this; see .github/workflows/build-iso.yml).
 #
 #   sudo ./build/build.sh            # full build -> out/ciorbaos-<version>-amd64.iso
+#   sudo DESKTOP=polonic ./build/build.sh   # the light edition -> out/ciorbaos-polonic-<version>-amd64.iso
 #   sudo STAGES="iso" ./build/build.sh   # re-run only some stages
 #
 # Stages (run in this order): deps art bootstrap customize squashfs iso

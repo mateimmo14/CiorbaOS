@@ -109,4 +109,10 @@ assert.notStrictEqual(L.dotsColor('light', '#F2C14E'), '#F2C14E', 'lemon is dark
 assert.match(L.dotsColor('light', '#F2C14E'), /^#[0-9A-F]{6}$/);
 assert.strictEqual(L.dotsColor('light', 'junk'), '#E2552B');
 assert.strictEqual(L.dockTable('light', '#F2C14E')['custom-theme-running-dots-color'], L.dotsColor('light', '#F2C14E'));
+// desktop icon labels: dark only on the light look, white again on the dark one
+assert.strictEqual(L.DESKTOP_ICONS_SCHEMA, 'org.gnome.shell.extensions.ding');
+assert.strictEqual(L.DESKTOP_ICONS_KEY, 'dark-text-in-labels');
+assert.strictEqual(L.darkLabels(L.lookOf('prefer-light')), true);
+assert.strictEqual(L.darkLabels(L.lookOf('default')), true);
+assert.strictEqual(L.darkLabels(L.lookOf('prefer-dark')), false);
 console.log('look-logic: ok');

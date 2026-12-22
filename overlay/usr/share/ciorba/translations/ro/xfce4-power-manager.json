@@ -1,0 +1,18 @@
+{
+ "%s (%i%%)\n%s until fully charged": "%s (%i%%)\n%s până la încărcare completă",
+ "%s (%i%%)\nEstimated time left is %s": "%s (%i%%)\nTimp rămas estimat: %s",
+ "%s is currently inhibiting power management": "%s oprește acum economisirea de energie",
+ "<b>%s %s</b>\n%0.0f%% - %s remaining": "<b>%s %s</b>\n%0.0f%% - %s rămase",
+ "<b>%s %s</b>\n%0.0f%% - %s until full": "<b>%s %s</b>\n%0.0f%% - %s până la plin",
+ "<b>%s %s</b>\nCurrent charge: %0.0f%%": "<b>%s %s</b>\nÎncărcare: %0.0f%%",
+ "<b>%s %s</b>\nFully charged": "<b>%s %s</b>\nÎncărcată complet",
+ "<b>%s %s</b>\nFully charged - %s remaining": "<b>%s %s</b>\nÎncărcată complet - %s rămase",
+ "<b>Display power management</b>": "<b>Economisirea energiei ecranului</b>",
+ "An application is currently disabling the automatic sleep. Doing this action now may damage the working state of this application.\nAre you sure you want to hibernate the system?": "O aplicație a oprit acum somnul automat. Dacă faci asta, îi poți strica lucrul.\nSigur vrei să hibernezi sistemul?",
+ "Brightness step count:": "Numărul de trepte de luminozitate:",
+ "Failed to connect to power manager": "Nu mă pot conecta la managerul de consum",
+ "Power Manager Plugin Settings": "Setările consumului",
+ "Status notifications": "Notificări de stare",
+ "System tray icon": "Iconiță în zona de notificări",
+ "None of the screen lock tools ran successfully, the screen will not be locked.\nDo you still want to continue to suspend the system?": "Ecranul nu a putut fi blocat.\nVrei totuși să suspenzi sistemul?"
+}

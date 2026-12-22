@@ -26,13 +26,13 @@ night-light-schedule-automatic=true
 theme-name='Ciorba'
 
 [org.gnome.desktop.background]
-picture-uri='file:///usr/share/backgrounds/ciorba/smantana.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-uri='file:///usr/share/backgrounds/ciorba/default-light.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ciorba/default-dark.jpg'
 picture-options='zoom'
 primary-color='#2B1810'
 
 [org.gnome.desktop.screensaver]
-picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-uri='file:///usr/share/backgrounds/ciorba/default-dark.jpg'
 primary-color='#2B1810'
 
 [org.gnome.desktop.session]
@@ -77,8 +77,8 @@ font-name='Ubuntu Sans 11'
 color-scheme='prefer-dark'
 
 [org.gnome.desktop.background:GNOME-Greeter]
-picture-uri='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/ciorba/ciorba-de-seara.jpg'
+picture-uri='file:///usr/share/backgrounds/ciorba/default-dark.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ciorba/default-dark.jpg'
 picture-options='zoom'
 primary-color='#2B1810'
 

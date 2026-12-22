@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# A real APT upgrade of a published release to the packages of a build run, in a chroot (build/ci/upgrade-test.sh).
+name: Upgrade test
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_tag:
+        description: Release to upgrade from
+        required: true
+        default: v1.0.0
+      run_id:
+        description: Run of "Build CiorbaOS ISO" whose ciorba-debs artifact to upgrade to
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FROM_TAG: ${{ inputs.from_tag }}
+      RUN_ID: ${{ inputs.run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends squashfs-tools dpkg-dev apt-utils
+      - name: Download the release and the packages
+        run: |
+          gh release download "$FROM_TAG" --dir "$RUNNER_TEMP/iso" --pattern '*amd64.iso' --pattern '*amd64.iso.part*'
+          gh run download "$RUN_ID" --name ciorba-debs --dir "$RUNNER_TEMP/debs"
+      - name: Upgrade
+        run: sudo bash build/ci/upgrade-test.sh "$RUNNER_TEMP/iso" "$RUNNER_TEMP/debs" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-report
+          path: ${{ runner.temp }}/out
+          retention-days: 14

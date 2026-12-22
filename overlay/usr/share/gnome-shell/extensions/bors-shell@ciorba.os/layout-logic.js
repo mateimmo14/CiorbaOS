@@ -53,6 +53,22 @@ export function liteModeOverrides() {
     };
 }
 
+// Seconds between two checks of each background poll: [normal, Mod ușor].
+// gaugeHidden: the CPU gauge is off in the top bar, only its "too hot" notification still needs samples.
+const POLL_INTERVALS = {
+    gauge: [5, 15],
+    gaugeHidden: [30, 60],
+    soup: [60, 120],
+    break: [30, 60],                 // at most 2 * Break.TICK_MS, or working time would be undercounted
+    weather: [15 * 60, 60 * 60],
+};
+
+export function pollInterval(kind, lite) {
+    if (!Object.hasOwn(POLL_INTERVALS, kind))
+        throw new Error(`unknown poll: ${kind}`);
+    return POLL_INTERVALS[kind][lite ? 1 : 0];
+}
+
 function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

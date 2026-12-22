@@ -1,39 +1,82 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 from datetime import date
+import os
 import sys
 
 import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gtk  # noqa: E402
 
+_LIB_DIR = os.environ.get("CIORBA_LIB_DIR") or "/usr/lib/ciorba"
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+
+import ciorba_calendar  # noqa: E402
+
+# The last field says what is in the pot: "post" (no meat, eggs or dairy),
+# "lactate" (eggs or dairy, no meat) or "carne".
 RECIPES = (
     ("Ciorbă de cartofi", "4 cartofi, 1 morcov, 1 ceapă, 250 ml borș, leuștean",
      "Călește ceapa și morcovul, apoi adaugă cartofii și 1,5 l de apă. Fierbe 20 de minute. "
-     "Adaugă borșul, mai lasă 5 minute și presară leuștean."),
+     "Adaugă borșul, mai lasă 5 minute și presară leuștean.", "post"),
     ("Ciorbă de fasole", "400 g fasole fiartă, 1 morcov, 1 ceapă, 1 ardei, 200 ml suc de roșii, cimbru",
      "Fierbe legumele tocate în 1,5 l de apă timp de 20 de minute. Adaugă fasolea, sucul de roșii "
-     "și cimbrul. Mai fierbe 10 minute și potrivește cu sare și oțet."),
+     "și cimbrul. Mai fierbe 10 minute și potrivește cu sare și oțet.", "post"),
     ("Ciorbă de dovlecei", "2 dovlecei, 2 roșii, 1 ceapă, 1 morcov, lămâie, mărar",
      "Fierbe ceapa și morcovul 10 minute în 1,5 l de apă. Adaugă dovleceii și roșiile cuburi, "
-     "mai fierbe 15 minute și acrește cu zeamă de lămâie. Servește cu mărar."),
+     "mai fierbe 15 minute și acrește cu zeamă de lămâie. Servește cu mărar.", "post"),
     ("Ciorbă de legume cu tarhon", "1 morcov, 1 ceapă, 2 cartofi, 150 g fasole verde, tarhon, oțet",
      "Fierbe morcovul și ceapa în 1,5 l de apă. După 10 minute adaugă cartofii și fasolea verde. "
-     "Fierbe până se înmoaie, apoi adaugă tarhon tocat și o lingură de oțet."),
+     "Fierbe până se înmoaie, apoi adaugă tarhon tocat și o lingură de oțet.", "post"),
+    ("Ciorbă de linte", "250 g linte, 1 morcov, 1 ceapă, 1 țelină mică, 200 ml suc de roșii, leuștean",
+     "Spală lintea. Fierbe legumele tocate în 1,5 l de apă timp de 10 minute, apoi adaugă lintea. "
+     "Fierbe 25 de minute, pune sucul de roșii, mai lasă 5 minute, sărează și presară leuștean.", "post"),
+    ("Ciorbă de salată verde cu ou", "2 salate verzi, 4 fire de ceapă verde, 2 ouă, 200 g smântână, mărar, oțet",
+     "Călește ceapa, adaugă 1,5 l de apă și adu la fierbere. Pune salata ruptă și fierbe 5 minute. "
+     "Fă din ouă o omletă subțire, taie-o fâșii și adaug-o în oală. Amestecă smântâna cu puțină "
+     "zeamă fierbinte, toarn-o înapoi și acrește cu oțet. Presară mărar.", "lactate"),
+    ("Ciorbă de perișoare", "500 g carne tocată, 50 g orez, 1 ou, 1 morcov, 1 ceapă, 1 ardei, 500 ml borș, leuștean",
+     "Fierbe legumele tocate în 2 l de apă timp de 15 minute. Amestecă bine carnea cu orezul, oul, "
+     "sare și piper, formează perișoare și pune-le în zeama care fierbe. Lasă 30 de minute la foc mic. "
+     "Adaugă borșul fiert separat și leușteanul.", "carne"),
+    ("Ciorbă de pui à la grec", "500 g pui, 1 morcov, 1 ceapă, 1 țelină mică, 2 gălbenușuri, 200 g smântână, lămâie",
+     "Fierbe puiul în 2 l de apă cu sare, spumează, apoi adaugă legumele și fierbe până se frăgezește "
+     "carnea. Scoate puiul, desfă-l în bucăți și pune-l la loc. Bate gălbenușurile cu smântâna, "
+     "subțiază-le cu zeamă fierbinte și toarnă-le în oală fără să mai fiarbă. Acrește cu lămâie.", "carne"),
 )
+
+# Which recipes fit each kind of day.
+ALLOWED = {"post": {"post"}, "branza": {"post", "lactate"}, "none": {"post", "lactate", "carne"}}
+
+
+def pick(day):
+    """Return (recipe, note): the same recipe all day, and why the choice was narrowed."""
+    kind, reason = ciorba_calendar.fasting(day)
+    choices = [recipe for recipe in RECIPES if recipe[3] in ALLOWED[kind]]
+    note = ""
+    if kind == "post":
+        note = f"Zi de post (ortodox): {reason}. Azi e o ciorbă de post."
+    elif kind == "branza":
+        note = f"{reason} (ortodox): azi gătim fără carne."
+    return choices[day.toordinal() % len(choices)], note
 
 
 def activate(app):
     if app.props.active_window:
         app.props.active_window.present()
         return
-    title, ingredients, method = RECIPES[date.today().toordinal() % len(RECIPES)]
+    (title, ingredients, method, _diet), note = pick(date.today())
     window = Adw.ApplicationWindow(application=app, title="Ciorba zilei",
-                                   default_width=460, default_height=380)
+                                   default_width=460, default_height=460)
     toolbar = Adw.ToolbarView()
     toolbar.add_top_bar(Adw.HeaderBar())
     page = Adw.PreferencesPage()
+    if note:
+        notice = Adw.PreferencesGroup()
+        notice.add(Adw.ActionRow(title=note, title_lines=0))
+        page.add(notice)
     recipe = Adw.PreferencesGroup(title=title, description="4 porții")
     for label, content in (("Ingrediente", ingredients), ("Preparare", method)):
         row = Adw.ActionRow(title=label, subtitle=content, subtitle_lines=0)
@@ -46,5 +89,6 @@ def activate(app):
 
 if __name__ == "__main__":
     application = Adw.Application(application_id="os.ciorba.CiorbaZilei")
+    Gtk.Window.set_default_icon_name(application.get_application_id())  # Polonic's taskbar shows the window's own icon
     application.connect("activate", activate)
     sys.exit(application.run())

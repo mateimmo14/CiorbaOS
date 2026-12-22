@@ -1,0 +1,12 @@
+{
+ "An error occurred when deleting image '%s' from disk": "Imaginea „%s” nu a putut fi ștearsă de pe disc",
+ "An error occurred when sending image '%s' to trash": "Imaginea „%s” nu a putut fi mutată la coș",
+ "Apply to all workspaces": "Aplică pe toate spațiile de lucru",
+ "Could not load directory": "Dosarul nu a putut fi încărcat",
+ "Failed to print the image": "Imaginea nu a putut fi tipărită",
+ "Fast and lightweight image viewer": "Vizualizator de imagini rapid și ușor",
+ "No supported image type found in the directory": "Nu există imagini suportate în dosar",
+ "Print the current image": "Tipărește imaginea curentă",
+ "Unsupported mime type": "Tip de fișier nesuportat",
+ "_Copy image to clipboard": "_Copiază imaginea în clipboard"
+}

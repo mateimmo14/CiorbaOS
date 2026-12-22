@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: PolyForm-Strict-1.0.0
+# Sourced by every X session, so act only in Polonic.
+if [ "${DESKTOP_SESSION:-}" = polonic ]; then
+    # xfconfd, which reads the defaults in /etc/xdg/xdg-polonic, is started by D-Bus and gets the environment
+    # of the bus, not of this session. 60x11-common_xdg_path has set XDG_CONFIG_DIRS by now, but only dbus-x11
+    # (not installed here) would tell the bus. Same as its 95dbus_update-activation-env, for this session only.
+    if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+        (
+            unset XDG_SEAT XDG_SEAT_PATH XDG_SESSION_ID XDG_SESSION_PATH XDG_VTNR
+            dbus-update-activation-environment --systemd --all
+        )
+    fi
+    # GTK 4 apps draw with Cairo: old graphics cards often have slow or broken OpenGL. Not told to the bus: it
+    # can outlive this session by a few seconds, and Bors must not inherit it.
+    export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+fi

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 mateimmo14
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -12,7 +11,6 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {addEntry, formatPreview, isSensitiveApp} from './clipboard-logic.js';
 
-const POLL_INTERVAL_MS = 1200;
 const KEYBINDING_NAME = 'bors-clipboard';
 
 export class ClipboardManager {
@@ -24,7 +22,7 @@ export class ClipboardManager {
         this._lastText = '';
         this._signals = [];
         this._keybindingAdded = false;
-        this._timer = 0;
+        this._selectionId = 0;
 
         this._clipboard = St.Clipboard.get_default();
         this._button = new PanelMenu.Button(0.5, 'Tava (istoric clipboard)');
@@ -82,11 +80,11 @@ export class ClipboardManager {
 
         this._rebuildMenu();
         this._updateVisibility();
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_INTERVAL_MS, () => {
-            if (this._destroyed)
-                return GLib.SOURCE_REMOVE;
-            this._pollClipboard();
-            return GLib.SOURCE_CONTINUE;
+        // Mutter announces every new clipboard owner, so there is nothing to poll.
+        this._selection = global.display.get_selection();
+        this._selectionId = this._selection.connect('owner-changed', (_selection, type) => {
+            if (type === Meta.SelectionType.SELECTION_CLIPBOARD)
+                this._readClipboard();
         });
     }
 
@@ -137,27 +135,28 @@ export class ClipboardManager {
         }
     }
 
-    _pollClipboard() {
+    _readClipboard() {
         if (this._destroyed || this._paused || !this._isEnabled())
             return;
-        if (isSensitiveApp(this._focusedWmClass()))
-            return;
+        const sensitive = isSensitiveApp(this._focusedWmClass());
         try {
             this._clipboard.get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => {
                 if (this._destroyed || this._paused || !this._isEnabled())
-                    return;
-                if (isSensitiveApp(this._focusedWmClass()))
                     return;
                 if (typeof text !== 'string' || text.trim().length === 0)
                     return;
                 if (text === this._lastText)
                     return;
                 this._lastText = text;
+                // Not recorded. Remembered as last seen: if the password manager quits, Mutter takes over
+                // the clipboard and announces the same text again, with another window focused.
+                if (sensitive || isSensitiveApp(this._focusedWmClass()))
+                    return;
                 this._entries = addEntry(this._entries, text);
                 this._rebuildMenu();
             });
         } catch (e) {
-            logError(e, 'bors-shell: clipboard poll failed');
+            logError(e, 'bors-shell: clipboard read failed');
         }
     }
 
@@ -194,10 +193,11 @@ export class ClipboardManager {
 
     destroy() {
         this._destroyed = true;
-        if (this._timer) {
-            GLib.Source.remove(this._timer);
-            this._timer = 0;
+        if (this._selectionId) {
+            this._selection.disconnect(this._selectionId);
+            this._selectionId = 0;
         }
+        this._selection = null;
         if (this._keybindingAdded) {
             try {
                 Main.wm.removeKeybinding(KEYBINDING_NAME);

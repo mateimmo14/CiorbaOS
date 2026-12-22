@@ -39,6 +39,7 @@ def _load_css():
 class Radio(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID)
+        Gtk.Window.set_default_icon_name(APP_ID)  # Polonic's taskbar shows the window's own icon
         self.cfg = radio_data.load_config()
         self.player = None
         self.retry = 0

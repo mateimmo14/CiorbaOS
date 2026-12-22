@@ -20,7 +20,7 @@ if [ ! -r /cdrom/casper/filesystem.squashfs ]; then
 fi
 # Calamares hides full-disk erase if even one partition is mounted.
 # Let the user resolve this before Calamares scans disks. Never force an unmount.
-if findmnt -rn -o TARGET | grep -Eq '^/(run/)?media/' && command -v zenity >/dev/null; then
+if findmnt -rn -o TARGET | grep -Eq '^/(run/)?media/' && command -v zenity >/dev/null && command -v gnome-disks >/dev/null; then
     zenity --question --title="Partiții montate" \
         --text="Dacă vrei să ștergi un disc întreg, demontează mai întâi partițiile lui în Frigider. Nu demonta suportul de instalare." \
         --ok-label="Deschide Frigider" --cancel-label="Continuă instalarea" && {
@@ -28,4 +28,10 @@ if findmnt -rn -o TARGET | grep -Eq '^/(run/)?media/' && command -v zenity >/dev
         exit 0
     }
 fi
-exec sudo -E env QT_QPA_PLATFORM=xcb PATH=/usr/lib/ciorba/calamares-modules/bin:/usr/sbin:/usr/bin:/sbin:/bin calamares "$@"
+# Until Calamares closes, no screensaver may cover it and no laptop may go to sleep.
+if command -v gnome-session-inhibit >/dev/null 2>&1; then
+    gnome-session-inhibit --inhibit idle:suspend --reason "Se instalează CiorbaOS" --inhibit-only >/dev/null 2>&1 &
+    trap "kill $! 2>/dev/null" EXIT
+fi   # Polonic: live-session.sh
+sudo -E env QT_QPA_PLATFORM=xcb PATH=/usr/lib/ciorba/calamares-modules/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    systemd-inhibit --what=idle:sleep:handle-lid-switch --who=CiorbaOS --why="Se instalează CiorbaOS" calamares "$@"

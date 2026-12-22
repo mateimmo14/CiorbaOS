@@ -1,0 +1,75 @@
+# Packages for the Bors Desktop edition (GNOME 46, GDM, Wayland). Added on top of packages.list
+# for the Bors ISO and by the Bors desktop package. build/packages-$ARCH.list is separate.
+# One package per line, '#' = comment. Each line is a bare package name (no inline comments).
+
+## --- the desktop (Bors) ----------------------------------------------------
+ubuntu-session
+gdm3
+gnome-shell
+gnome-shell-extension-ubuntu-dock
+gnome-shell-extension-appindicator
+gnome-shell-extension-desktop-icons-ng
+gnome-shell-extension-ubuntu-tiling-assistant
+gnome-control-center
+gnome-settings-daemon
+nautilus
+python3-nautilus
+kitty
+xdg-desktop-portal-gnome
+xdg-user-dirs-gtk
+yaru-theme-gnome-shell
+gnome-backgrounds
+ubuntu-wallpapers
+fonts-cantarell
+ibus
+ibus-gtk3
+ibus-gtk4
+im-config
+gnome-bluetooth-3-common
+gnome-bluetooth-sendto
+gnome-user-docs-ro
+gir1.2-gnomedesktop-4.0
+xcursor-themes
+chafa
+mesa-vulkan-drivers
+
+## --- everyday apps (GNOME) ----------------------------------------------------
+gnome-text-editor
+gnome-calculator
+gnome-system-monitor
+gnome-logs
+eog
+totem
+evince
+gnome-font-viewer
+gnome-characters
+gnome-shell-extension-prefs
+yelp
+deja-dup
+
+## --- Piper and later additions ------------------------------------------------
+gnome-shell-extension-gsconnect
+sshfs
+gir1.2-gsound-1.0
+gir1.2-upowerglib-1.0
+
+## --- hardware plumbing (Bors) -------------------------------------------------
+fwupd
+fprintd
+libpam-fprintd
+modemmanager
+network-manager-openvpn-gnome
+
+## --- Citește eticheta: offline text recognition (Romanian + English) ---------
+tesseract-ocr
+tesseract-ocr-ron
+
+# --- iso only ---   (not installed when Bors is added to another edition)
+# Native Wine on both architectures. Steam adds i386 on amd64.
+wine
+wine64
+tesseract-ocr-eng
+gnome-tweaks
+printer-driver-gutenprint
+printer-driver-brlaser
+hplip

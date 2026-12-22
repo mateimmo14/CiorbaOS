@@ -23,7 +23,7 @@ disc_name="$OS_NAME $OS_VERSION"
 if [ -n "$OS_CODENAME" ]; then
   disc_name="$disc_name \"$OS_CODENAME\""
 fi
-echo "$disc_name - Release $ARCH ($(date -u +%Y%m%d))" > "$ISO_DIR/.disk/info"
+echo "$disc_name - $DESKTOP_NAME - Release $ARCH ($(date -u +%Y%m%d))" > "$ISO_DIR/.disk/info"
 echo "full_cd/single" > "$ISO_DIR/.disk/cd_type"
 touch "$ISO_DIR/ciorbaos"
 
@@ -35,7 +35,7 @@ case "$ARCH" in
   arm64) SERIAL_CONSOLE="ttyAMA0,115200" ;;
 esac
 sed -e "s/@OS_NAME@/$OS_NAME/g" -e "s/@OS_VERSION@/$OS_VERSION/g" -e "s/@OS_CODENAME@/$OS_CODENAME/g" \
-    -e "s/@SERIAL_CONSOLE@/$SERIAL_CONSOLE/g" \
+    -e "s/@DESKTOP_NAME@/$DESKTOP_NAME/g" -e "s/@SERIAL_CONSOLE@/$SERIAL_CONSOLE/g" \
     "$ROOT/build/iso/grub.cfg" > "$ISO_DIR/boot/grub/grub.cfg"
 cp "$ART/grub-bg.png" "$ISO_DIR/boot/grub/ciorba.png"
 cp /usr/share/grub/unicode.pf2 "$ISO_DIR/boot/grub/unicode.pf2"

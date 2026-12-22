@@ -53,13 +53,14 @@ EOF
 printf '%s \\n \\l\n\n' "${PRETTY}" > /etc/issue
 printf '%s\n' "${PRETTY}" > /etc/issue.net
 
-# --- Bors is the only session offered at the login screen ---------------------
+# --- only our own sessions (Bors, Polonic) are offered at the login screen ------
 for f in /usr/share/wayland-sessions/ubuntu.desktop /usr/share/wayland-sessions/ubuntu-wayland.desktop \
          /usr/share/xsessions/ubuntu.desktop /usr/share/xsessions/ubuntu-xorg.desktop \
          /usr/share/wayland-sessions/gnome.desktop /usr/share/wayland-sessions/gnome-wayland.desktop \
          /usr/share/xsessions/gnome.desktop /usr/share/xsessions/gnome-xorg.desktop \
          /usr/share/xsessions/gnome-classic.desktop /usr/share/wayland-sessions/gnome-classic.desktop \
-         /usr/share/xsessions/gnome-classic-xorg.desktop /usr/share/wayland-sessions/gnome-classic-wayland.desktop; do
+         /usr/share/xsessions/gnome-classic-xorg.desktop /usr/share/wayland-sessions/gnome-classic-wayland.desktop \
+         /usr/share/xsessions/xfce.desktop; do
   if [ -f "$f" ] && ! grep -q '^NoDisplay=true' "$f"; then
     printf '\nNoDisplay=true\nHidden=true\n' >> "$f"
   fi

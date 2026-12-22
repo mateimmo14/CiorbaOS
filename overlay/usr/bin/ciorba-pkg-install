@@ -567,6 +567,7 @@ class PkgInstallApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        Gtk.Window.set_default_icon_name("system-software-install")  # Polonic's taskbar shows the window's own icon
         load_css()
 
     def _ensure_window(self):
