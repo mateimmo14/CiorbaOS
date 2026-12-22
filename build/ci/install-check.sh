@@ -40,11 +40,14 @@ automatic_login() {  # yes|no: what the installer was told
 }
 
 # A unit that failed and was started again is not in `systemctl --failed`, but the user saw the failure on the
-# boot screen. Only messages of the system's own systemd (PID 1) count.
+# boot screen. When units wait for each other in a circle, systemd drops one of them, not always the same one.
+# Only messages of the system's own systemd (PID 1) count; the earliest ones come through the kernel's log.
 journal() {
   local log unit units why
-  log=$(journalctl -b _PID=1 -o cat --no-pager)
+  log=$(journalctl -b -o cat --no-pager _PID=1 + _TRANSPORT=kernel SYSLOG_IDENTIFIER=systemd)
   if [ -z "$log" ]; then fail "the journal of this start is empty"; return; fi
+  why=$(grep -E 'ordering cycle on|deleted to break|Unable to break cycle' <<<"$log" | sort -u | paste -sd ';' -)
+  if [ -z "$why" ]; then ok "no ordering cycle"; else fail "ordering cycle: $why"; fi
   units=$(sed -nE -e 's/^([^ ]+): Failed with result .*/\1/p' -e '/^Failed to start /{s///;s/ - .*//;s/\.$//;p;}' <<<"$log" | sort -u)
   if [ -z "$units" ]; then ok "no unit failed since the start"; return; fi
   while read -r unit; do

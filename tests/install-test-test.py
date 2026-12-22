@@ -86,8 +86,12 @@ def journal(text):
         return subprocess.run(["bash", CHECK, "journal"], env=env, check=True, capture_output=True, text=True).stdout
 
 
-assert journal(GOOD) == "OK no unit failed since the start\n"
-assert journal(GOOD + BAD + GOOD) == f"FAIL accounts-daemon.service failed since the start (now active): {WHY}\n"
+CYCLE = """mnt-hgfs.mount: Found ordering cycle on open-vm-tools.service/start
+mnt-hgfs.mount: Job open-vm-tools.service/start deleted to break ordering cycle starting with mnt-hgfs.mount/start
+"""
+assert journal(GOOD) == "OK no ordering cycle\nOK no unit failed since the start\n"
+assert journal(CYCLE + GOOD) == f"FAIL ordering cycle: {CYCLE.strip().replace(chr(10), ';')}\nOK no unit failed since the start\n"
+assert journal(GOOD + BAD + GOOD) == f"OK no ordering cycle\nFAIL accounts-daemon.service failed since the start (now active): {WHY}\n"
 assert journal(GOOD + "Failed to start a.service.\nb@1.service: Failed with result 'timeout'.\n").count("FAIL ") == 2
 assert journal("").startswith("FAIL ")
 print("install-test-test: OK")
