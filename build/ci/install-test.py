@@ -1,481 +1,620 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Strict-1.0.0
 # SPDX-FileCopyrightText: 2026 mateimmo14
-"""Automated two-phase QEMU install and bootability harness for CiorbaOS.
+"""Install CiorbaOS from a live ISO onto an empty virtual disk, then boot that disk and check it
+(used by .github/workflows/install-test.yml, amd64 only: the arm64 runners have no KVM).
 
-Phase 1 creates a 16 GiB qcow2 disk and boots the CiorbaOS ISO with the virtio
-disk attached, capturing the serial console log and PNG screenshots.
-Phase 2 removes the ISO completely and boots strictly from the qcow2 disk to
-verify installed UEFI bootability.
+    install-test.py --iso ISO --scenario NAME --out DIR [--patch-live] [--dry-run]
 
-Use --dry-run to inspect the full plan and QEMU command lines without running
-or requiring QEMU. Standard library only.
+Phase 1 boots the ISO, starts "Instalează CiorbaOS" and goes through the real Calamares pages with keyboard and
+mouse, presses the install button, waits for the job sequence, and restarts from the last page.
+Phase 2 boots the disk alone, with nothing changed on it. On a text console it logs in as the new user and starts a
+serial login (`systemctl start serial-getty@ttyS0`); build/ci/install-check.sh then checks the system from there.
+Finally somebody logs in (automatically, or by typing the password at the login screen) and the desktop is checked.
+
+DIR gets a PNG of every page and login step, the serial logs, Calamares' session.log and report.txt.
+Left out: a disk that already has another system, manual partitioning, encryption, Wi-Fi, real hardware.
+--patch-live copies the installer files of this checkout (LIVE_FILES, the .ts files, the QML modules of packages.list)
+over those of the ISO, to test a fix in them without a new ISO. It needs lrelease. Standard library only.
 """
 import argparse
+import base64
+import hashlib
+import importlib.util
+import io
+import json
 import os
 import re
-import shlex
 import shutil
 import socket
-import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import time
-import zlib
 
-OVMF_DIR = "/usr/share/OVMF"
-AAVMF_DIR = "/usr/share/AAVMF"
-DISK_SIZE = "16G"
-
-# The display manager is GDM (Bors), LightDM or SDDM (Polonic); the graphical target is reached either way.
-SUCCESS = re.compile(
-    r"Started .*(GNOME Display Manager|gdm|Light Display Manager|lightdm|Simple Desktop Display Manager|sddm)"
-    r"|Reached target .*Graphical Interface",
-    re.I,
-)
-TROUBLE = re.compile(r"Kernel panic|emergency mode", re.I)
-# Fatal at once: the login manager itself failed (only the login manager units; optional units do not match).
-LOGIN_FAILED = re.compile(
-    r"\b(?:gdm3?|lightdm|sddm)\.service: Failed"
-    r"|Failed to start .*(?:Display Manager|gdm3?|lightdm|sddm)",
-    re.I,
-)
-WARNING = re.compile(r"Dependency failed for|Failed to mount", re.I)
-# Same policy as boot-test.py: check only the last frame, after a settle time, with a retry window.
-SETTLE_SECONDS = 25
-BLACK_GRACE_SECONDS = 120
+HERE = os.path.dirname(os.path.abspath(__file__))
+OVERLAY = os.path.join(HERE, "..", "..", "overlay")
+BUILD = os.path.join(HERE, "..")
+LIVE_FILES = ["etc/calamares/modules/welcome.conf", "etc/calamares/modules/users.conf",
+              "usr/lib/ciorba/calamares-modules/ciorbaapps/main.py", "usr/bin/ciorba-installer",
+              "usr/share/ciorba/translations/ro/calamares-python.json"]
 
 
-def read_ppm(path):
-    with open(path, "rb") as f:
-        data = f.read()
-    tokens, pos = [], 0
-    while len(tokens) < 4:
-        while data[pos:pos + 1].isspace():
-            pos += 1
-        if data[pos:pos + 1] == b"#":
-            pos = data.index(b"\n", pos) + 1
+def _load_boot_test():
+    spec = importlib.util.spec_from_file_location("boot_test", os.path.join(HERE, "boot-test.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+bt = _load_boot_test()
+
+# edition: the ISO; add: tick the other desktop; app: tick Gufw; memory: of both phases, in MB.
+SCENARIOS = {
+    "bors": dict(edition="bors", add=False, app=False, autologin=True, mode="uefi", memory=4096),
+    "polonic": dict(edition="polonic", add=False, app=False, autologin=False, mode="bios", memory=2048),
+    "bors-polonic": dict(edition="bors", add=True, app=True, autologin=False, mode="uefi", memory=4096),
+    "polonic-bors": dict(edition="polonic", add=True, app=False, autologin=True, mode="bios", memory=4096),
+    "polonic-autologin": dict(edition="polonic", add=False, app=False, autologin=True, mode="uefi", memory=2048),
+}
+WIDTH, HEIGHT = 1920, 1080
+LIVE_USER = "ciorba"
+USER = "ana"
+# Only characters on the same key in the US and Romanian layouts ([ ] ; ' \ ` are letters on the latter).
+PASSWORD = "ciorba-cu-perisoare-24"
+KEYS = {" ": "spc", "-": "minus", ".": "dot", "/": "slash", ",": "comma", "=": "equal", "@": "shift-2"}
+CREAM = (255, 244, 222)   # background of the installer pages (stylesheet.qss)
+
+
+def key_for(ch):
+    if ch in KEYS:
+        return KEYS[ch]
+    if re.fullmatch(r"[a-z0-9]", ch):
+        return ch
+    if re.fullmatch(r"[A-Z]", ch):
+        return "shift-" + ch.lower()
+    raise ValueError(f"not safe to type on every layout: {ch!r}")
+
+
+def pixel(frame, x, y):
+    i = (y * frame[0] + x) * 3
+    return tuple(frame[2][i:i + 3])
+
+
+def close_to(a, b, tolerance=6):
+    return all(abs(p - q) <= tolerance for p, q in zip(a, b))
+
+
+def changed(a, b, step=6, tolerance=12):
+    """Share of sampled pixels that differ between two frames (1.0 if the sizes differ)."""
+    if a[:2] != b[:2]:
+        return 1.0
+    w, h, x, y = a[0], a[1], a[2], b[2]
+    different = total = 0
+    for row in range(0, h, step):
+        for i in range(row * w * 3, (row + 1) * w * 3, step * 3):
+            total += 1
+            different += any(abs(x[i + c] - y[i + c]) > tolerance for c in range(3))
+    return different / total
+
+
+def page(frame):
+    """(left, top, bottom) of the installer's page, found by its cream left margin. The window is centred, but its
+    frame has another size on each desktop, and the summary makes the window higher."""
+    run = 0
+    for y in range(frame[1]):
+        if close_to(pixel(frame, 645, y), CREAM):
+            run += 1
             continue
-        start = pos
-        while not data[pos:pos + 1].isspace():
-            pos += 1
-        tokens.append(data[start:pos])
-    pos += 1
-    w, h = int(tokens[1]), int(tokens[2])
-    return w, h, data[pos:pos + w * h * 3]
-
-
-def write_png(path, w, h, rgb):
-    raw = b"".join(b"\x00" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
-
-    def chunk(tag, body):
-        c = struct.pack(">I", len(body)) + tag + body
-        return c + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
-
-    with open(path, "wb") as f:
-        f.write(
-            b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw, 6))
-            + chunk(b"IEND", b"")
-        )
-
-
-def near_black(w, h, rgb, share=0.95, max_level=2):
-    """True when (almost) the whole frame is one dark colour (quantised 8 levels per channel, grid sampled).
-    Same rule as boot-test.py: a dark wallpaper or a normal desktop is not near-black."""
-    if w <= 0 or h <= 0 or len(rgb) < w * h * 3:
-        return False
-    step = max(1, min(w, h) // 180)
-    counts, n = {}, 0
-    for y in range(0, h, step):
-        base = y * w * 3
-        for x in range(0, w * 3, step * 3):
-            i = base + x
-            key = (rgb[i] >> 3, rgb[i + 1] >> 3, rgb[i + 2] >> 3)
-            counts[key] = counts.get(key, 0) + 1
-            n += 1
-    if not n:
-        return False
-    key, top = max(counts.items(), key=lambda kv: kv[1])
-    return top >= share * n and max(key) <= max_level
-
-
-def load_frame(path):
-    """(w, h, rgb) of a complete screendump, or None while QEMU is still writing it."""
-    if not os.path.exists(path) or os.path.getsize(path) <= 100:
-        return None
-    try:
-        w, h, rgb = read_ppm(path)
-    except (ValueError, IndexError):
-        return None
-    return (w, h, rgb) if w and h and len(rgb) >= w * h * 3 else None
-
-
-def _menu_bar_pixel(r, g, b):
-    if r >= 220 and 55 <= g <= 125 and 55 <= b <= 125:
-        return True
-    return 140 <= r <= 200 and g <= 30 and b <= 30
-
-
-def grub_menu_visible(w, h, rgb):
-    need = 300
-    for y in range(0, h, 2):
+        if run >= 500:
+            break
         run = 0
-        base = y * w * 3
-        for x in range(w):
-            i = base + x * 3
-            if _menu_bar_pixel(rgb[i], rgb[i + 1], rgb[i + 2]):
-                run += 1
-                if run >= need:
-                    return True
-            else:
-                run = 0
-    return False
+    else:
+        raise RuntimeError("no installer page on the screen")
+    left = 645
+    while close_to(pixel(frame, left - 1, y - 10), CREAM):
+        left -= 1
+    return left, y - run, y
 
 
-class Monitor:
+def autologin_box(frame, left, top):
+    """The y of the check box for automatic login. ISOs before 2.0 final have "Require strong passwords." above it."""
+    for offset in (356, 329):
+        if close_to(pixel(frame, left + 16, top + offset), (255, 255, 255), 2):
+            return top + offset
+    raise RuntimeError("no empty check box for automatic login on the users page")
+
+
+def qemu_cmd(iso, scenario, tmp, disk, log):
+    """boot-test's machine with the disk, a full HD screen, a tablet and a serial console we can type on.
+    Without iso: the disk alone, with the firmware settings the installer left behind."""
+    stored = os.path.join(tmp, "vars.fd")
+    kept = None
+    if not iso and os.path.exists(stored):
+        kept = stored + ".installed"
+        shutil.copy(stored, kept)
+    cmd, kvm = bt.qemu_cmd(iso or "", scenario["mode"], tmp, log, os.path.join(tmp, "mon.sock"), scenario["memory"])
+    if kept:
+        os.replace(kept, stored)
+    cmd[cmd.index("-smp") + 1] = "4"
+    i = cmd.index("-vga")
+    cmd[i:i + 2] = ["-vga", "none", "-device", f"VGA,edid=on,xres={WIDTH},yres={HEIGHT},vgamem_mb=64",
+                    "-device", "qemu-xhci", "-device", "usb-tablet"]
+    i = cmd.index("-serial")
+    cmd[i:i + 2] = ["-chardev", f"socket,id=console,path={tmp}/serial.sock,server=on,wait=off,logfile={log}",
+                    "-serial", "chardev:console"]
+    i = cmd.index("-cdrom")
+    if not iso:
+        del cmd[i:i + 4]   # and "-boot d"
+    cmd += ["-qmp", f"unix:{tmp}/qmp.sock,server=on,wait=off",
+            "-drive", f"file={disk},if=none,id=disk0,format=qcow2,cache=unsafe", "-device", "virtio-blk-pci,drive=disk0"]
+    return cmd, kvm
+
+
+class Serial:
+    """A root shell on the serial console."""
+
     def __init__(self, path):
-        self.path = path
-        self.sock = None
-
-    def connect(self, tries=50):
-        for _ in range(tries):
+        self.sock = socket.socket(socket.AF_UNIX)
+        for _ in range(50):
             try:
-                s = socket.socket(socket.AF_UNIX)
-                s.connect(self.path)
-                s.settimeout(2)
-                self.sock = s
-                try:
-                    s.recv(4096)
-                except OSError:
-                    pass
-                return
+                self.sock.connect(path)
+                break
             except OSError:
                 time.sleep(0.2)
-        raise RuntimeError("Cannot connect to QEMU monitor socket")
-
-    def cmd(self, text):
-        self.sock.sendall(text.encode() + b"\n")
-        time.sleep(0.15)
-        try:
-            self.sock.recv(65536)
-        except OSError:
-            pass
-
-    def close(self):
-        if self.sock is not None:
-            try:
-                self.sock.close()
-            except OSError:
-                pass
-            self.sock = None
-
-
-def firmware_paths(arch):
-    if arch == "arm64":
-        return f"{AAVMF_DIR}/AAVMF_CODE.fd", f"{AAVMF_DIR}/AAVMF_VARS.fd"
-    return f"{OVMF_DIR}/OVMF_CODE_4M.fd", f"{OVMF_DIR}/OVMF_VARS_4M.fd"
-
-
-def disk_create_cmd(disk):
-    return ["qemu-img", "create", "-f", "qcow2", disk, DISK_SIZE]
-
-
-def build_qemu_cmd(arch, disk, vars_fd, serial, mon, kvm, iso=None):
-    code_fd, _ = firmware_paths(arch)
-    if arch == "arm64":
-        machine = "virt,gic-version=max" + (",accel=kvm" if kvm else ",accel=tcg")
-        cpu = "host" if kvm else "max,pauth-impdef=on"
-        cmd = [
-            "qemu-system-aarch64",
-            "-machine", machine,
-            "-m", "4096",
-            "-smp", "2",
-            "-cpu", cpu,
-            "-display", "none",
-            "-device", "virtio-gpu-pci",
-            "-device", "qemu-xhci",
-            "-device", "usb-kbd",
-            "-drive", f"if=pflash,format=raw,readonly=on,file={code_fd}",
-            "-drive", f"if=pflash,format=raw,file={vars_fd}",
-        ]
-        if iso is not None:
-            cmd += [
-                "-drive", f"file={iso},if=none,id=cd0,media=cdrom,format=raw,readonly=on",
-                "-device", "virtio-scsi-pci,id=scsi0",
-                "-device", "scsi-cd,bus=scsi0.0,drive=cd0,bootindex=0",
-            ]
-        disk_bootindex = 1 if iso is not None else 0
-        cmd += [
-            "-drive", f"file={disk},if=none,id=hd0,format=qcow2",
-            "-device", f"virtio-blk-pci,drive=hd0,bootindex={disk_bootindex}",
-            "-serial", f"file:{serial}",
-            "-monitor", f"unix:{mon},server,nowait",
-            "-nic", "user,model=virtio-net-pci",
-            "-no-reboot",
-        ]
-        return cmd
-
-    machine = "q35" + (",accel=kvm" if kvm else ",accel=tcg")
-    cpu = "host" if kvm else "max"
-    cmd = [
-        "qemu-system-x86_64",
-        "-machine", machine,
-        "-m", "4096",
-        "-smp", "2",
-        "-cpu", cpu,
-        "-display", "none",
-        "-vga", "std",
-        "-drive", f"if=pflash,format=raw,readonly=on,file={code_fd}",
-        "-drive", f"if=pflash,format=raw,file={vars_fd}",
-    ]
-    if iso is not None:
-        cmd += [
-            "-drive", f"file={iso},if=none,id=cd0,media=cdrom,format=raw,readonly=on",
-            "-device", "ide-cd,drive=cd0,bootindex=0",
-        ]
-    disk_bootindex = 1 if iso is not None else 0
-    cmd += [
-        "-drive", f"file={disk},if=none,id=hd0,format=qcow2",
-        "-device", f"virtio-blk-pci,drive=hd0,bootindex={disk_bootindex}",
-        "-serial", f"file:{serial}",
-        "-monitor", f"unix:{mon},server,nowait",
-        "-nic", "user,model=virtio-net-pci",
-        "-no-reboot",
-    ]
-    return cmd
-
-
-def run_phase(phase_name, cmd, serial, mon_path, out_dir, tmp_dir, timeout, select_serial_grub=True):
-    open(serial, "w").close()
-    print(f"[{phase_name}] Starting QEMU (timeout={timeout}s)")
-    print(f"[{phase_name}] Command: {shlex.join(cmd)}")
-    qemu = subprocess.Popen(cmd)
-    verdict, reason = False, "timeout"
-    m = Monitor(mon_path)
-    try:
-        m.connect()
-        t0 = time.time()
-        keys_sent = not select_serial_grub
-        last_shot = 0.0
-        done_at = None
-        black_since = None
-        warned = None
-        ppm = os.path.join(tmp_dir, f"{phase_name}.ppm")
-        while time.time() - t0 < timeout:
-            if qemu.poll() is not None:
-                reason = f"QEMU exited early with code {qemu.returncode}"
-                break
-            now = time.time() - t0
-            m.cmd(f"screendump {ppm}")
-            if os.path.exists(ppm) and os.path.getsize(ppm) > 100:
-                try:
-                    w, h, rgb = read_ppm(ppm)
-                except (ValueError, IndexError):
-                    w = h = 0
-                if w and not keys_sent and grub_menu_visible(w, h, rgb):
-                    write_png(os.path.join(out_dir, f"{phase_name}-1-grub-menu.png"), w, h, rgb)
-                    print(f"[{phase_name}] GRUB menu detected at {now:.0f}s; selecting verbose/serial entry")
-                    for key in ("down", "down", "ret"):
-                        m.cmd(f"sendkey {key}")
-                        time.sleep(0.4)
-                    keys_sent = True
-                elif w and now - last_shot >= 45:
-                    write_png(os.path.join(out_dir, f"{phase_name}-t{int(now):04d}s.png"), w, h, rgb)
-                    last_shot = now
-            text = open(serial, errors="replace").read()
-            trouble_match = TROUBLE.search(text)
-            if trouble_match:
-                reason = f"boot trouble in serial log: {trouble_match.group(0)}"
-                break
-            if LOGIN_FAILED.search(text):
-                line = next((ln for ln in text.splitlines() if LOGIN_FAILED.search(ln)), "")
-                reason = f"login manager failed: {line.strip()[:200]}"
-                break
-            if warned is None and WARNING.search(text):
-                line = next((ln for ln in text.splitlines() if WARNING.search(ln)), "")
-                warned = line.strip()[:200]
-                print(f"[{phase_name}] warning in serial log (non-fatal): {warned}")
-            if SUCCESS.search(text) and done_at is None:
-                done_at = now
-                print(f"[{phase_name}] display manager reached at {now:.0f}s")
-            if done_at is not None and now - done_at >= SETTLE_SECONDS:
-                # Only the last screendump counts (taken at the top of this iteration).
-                frame = load_frame(ppm)
-                if frame is None:
-                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
-                        verdict, reason = True, "display manager started (no readable final screenshot)"
-                        break
-                elif not near_black(*frame):
-                    write_png(os.path.join(out_dir, f"{phase_name}-9-final.png"), *frame)
-                    verdict, reason = True, "display manager started"
-                    break
-                else:
-                    if black_since is None:
-                        black_since = now
-                        print(f"[{phase_name}] final frame is near-black {now - done_at:.0f}s after the display manager; re-checking")
-                    if now - done_at >= SETTLE_SECONDS + BLACK_GRACE_SECONDS:
-                        write_png(os.path.join(out_dir, f"{phase_name}-9-final.png"), *frame)
-                        reason = (f"final screenshot is near-black {now - done_at:.0f}s after the display manager "
-                                  "started (no login screen drawn)")
-                        break
-            time.sleep(1 if not keys_sent else 3)
         else:
-            if select_serial_grub and not keys_sent:
-                reason = "GRUB menu never appeared"
-            else:
-                reason = "no display manager within the time limit"
-            if black_since is not None:
-                reason += " (last frame was near-black)"
-            if warned:
-                reason += f" (serial log warned: {warned})"
-    finally:
-        m.close()
-        qemu.terminate()
+            raise RuntimeError("cannot reach the serial console")
+        self.text, self.count = "", 0
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        while True:
+            try:
+                data = self.sock.recv(65536)
+            except OSError:
+                return
+            if not data:
+                return
+            self.text += data.decode("utf-8", "replace")
+
+    def send(self, text):
+        self.sock.sendall(text.encode())
+
+    def wait(self, pattern, start, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            found = re.search(pattern, self.text[start:], re.S)
+            if found:
+                return found
+            time.sleep(0.3)
+        return None
+
+    def login(self, user, password, timeout=120):
+        """Whatever the console shows (a login prompt, a shell, or nothing yet), end up in a quiet root shell."""
+        end, root = time.time() + timeout, False
+        while time.time() < end:
+            start = len(self.text)
+            self.send("\n")
+            time.sleep(3)
+            tail = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07", "", self.text[start:]).rstrip()
+            if tail.endswith("login:"):
+                start = len(self.text)
+                self.send(user + "\n")
+                if self.wait(r"assword: ?$|[$#] $", start, 20) and "assword" in self.text[start:]:
+                    self.send(password + "\n")
+                time.sleep(4)
+            elif tail.endswith("#"):
+                root = True
+                break
+            elif tail.endswith("$"):
+                start = len(self.text)
+                self.send("sudo -k; LC_ALL=C sudo -p 'sudo-pw:' bash --norc\n")
+                if self.wait(r"\nsudo-pw:", start, 6):
+                    self.send(password + "\n")
+                time.sleep(3)
+        if not root:
+            raise RuntimeError("no root shell on the serial console: " + repr(self.text[-300:]))
+        self.send("bind 'set enable-bracketed-paste off'; dmesg -n 1; stty -echo cols 400; PS1=; PS2=\n")
+        time.sleep(2)
+
+    def run(self, command, timeout=60):
+        """(exit code, output) of one command."""
+        self.count += 1
+        start = len(self.text)
+        self.send(f"{command}\necho \"<$?:{self.count}>\"\n")
+        found = self.wait(rf"^(.*?)<(\d+):{self.count}>", start, timeout)
+        if not found:
+            raise RuntimeError(f"no answer on the serial console within {timeout}s: {command[:80]}")
+        return int(found[2]), found[1].replace("\r", "").strip()
+
+    def put(self, data, path):
+        """Write a file, without needing the network of the guest."""
+        lines = base64.encodebytes(data).decode().splitlines()
+        self.run(f": > {path}.b64")
+        for i in range(0, len(lines), 30):
+            self.run(f"cat >> {path}.b64 <<'END'\n" + "\n".join(lines[i:i + 30]) + "\nEND")
+        self.run(f"base64 -d {path}.b64 > {path}; rm {path}.b64")
+        if hashlib.sha256(data).hexdigest() not in self.run(f"sha256sum {path}")[1]:
+            raise RuntimeError(f"{path} arrived damaged")
+
+
+class Guest:
+    def __init__(self, cmd, tmp, out):
+        self.tmp, self.out = tmp, out
+        self.proc = subprocess.Popen(cmd)
         try:
-            qemu.wait(10)
+            self.mon = bt.Monitor(os.path.join(tmp, "mon.sock"))
+            self.mon.connect()
+            self.serial = Serial(os.path.join(tmp, "serial.sock"))
+            self.qmp = socket.socket(socket.AF_UNIX)
+            self.qmp.connect(os.path.join(tmp, "qmp.sock"))
+            self.qmp.settimeout(10)
+            self.answers = self.qmp.makefile("rb")
+            self.answers.readline()
+            self.ask("qmp_capabilities")
+        except Exception:
+            self.stop()
+            raise
+
+    def stop(self):
+        self.proc.terminate()
+        try:
+            self.proc.wait(10)
         except subprocess.TimeoutExpired:
-            qemu.kill()
-            qemu.wait(5)
-    print(f"[{phase_name}] {'PASS' if verdict else 'FAIL'}: {reason}")
-    return verdict, reason
+            self.proc.kill()
+
+    def ask(self, command, **arguments):
+        self.qmp.sendall(json.dumps({"execute": command, "arguments": arguments}).encode() + b"\n")
+        while True:
+            answer = json.loads(self.answers.readline() or '{"error": "closed"}')
+            if "error" in answer:
+                raise RuntimeError(f"QMP {command}: {answer['error']}")
+            if "return" in answer:
+                return
+
+    def move(self, x, y):
+        self.ask("input-send-event", events=[
+            {"type": "abs", "data": {"axis": axis, "value": round(pos * 32767 / (size - 1))}}
+            for axis, pos, size in (("x", x, WIDTH), ("y", y, HEIGHT))])
+
+    def click(self, x, y):
+        self.move(x, y)
+        time.sleep(0.4)
+        for down in (True, False):
+            self.ask("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
+            time.sleep(0.15)
+        time.sleep(1.5)   # a slow page takes the focus late, and the first letters would go elsewhere
+
+    def park(self):
+        self.move(WIDTH - 2, HEIGHT // 2)
+
+    def key(self, name, pause=0.3):
+        self.mon.cmd(f"sendkey {name}")
+        time.sleep(pause)
+
+    def type(self, text):
+        for ch in text:
+            self.key(key_for(ch), 0.08)
+        time.sleep(0.5)
+
+    def frame(self):
+        ppm = os.path.join(self.tmp, "frame.ppm")
+        if os.path.exists(ppm):
+            os.remove(ppm)
+        self.mon.cmd(f"screendump {ppm}")
+        for _ in range(50):
+            frame = bt.load_frame(ppm)
+            if frame:
+                return frame
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"QEMU exited with code {self.proc.returncode}")
+            time.sleep(0.2)
+        raise RuntimeError("no screendump from QEMU")
+
+    def shot(self, name, frame=None):
+        frame = frame or self.frame()
+        bt.write_png(os.path.join(self.out, name + ".png"), *frame)
+        print(f"    saved {name}.png")
+        return frame
+
+    def settle(self, timeout=60, quiet=3):
+        """The frame once `quiet` comparisons in a row show (almost) no change, or at the timeout."""
+        end, last, calm = time.time() + timeout, self.frame(), 0
+        while time.time() < end and calm < quiet:
+            time.sleep(2)
+            now = self.frame()
+            calm = calm + 1 if changed(last, now) <= 0.003 and not bt.near_black(*now) else 0
+            last = now
+        return last
+
+    def wait_change(self, before, minimum, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            time.sleep(2)
+            if changed(before, self.frame()) >= minimum:
+                return
+        raise RuntimeError(f"nothing changed on the screen within {timeout}s")
 
 
-def print_dry_run_plan(args, kvm, timeout, disk_cmd, phase1_cmd, phase2_cmd, vars_fd):
-    print("CiorbaOS Install Test Plan (dry-run)")
-    print(f"  Architecture : {args.arch}")
-    print(f"  ISO          : {args.iso}")
-    print(f"  Disk (16 GiB): {args.disk}")
-    print(f"  Output dir   : {args.out}")
-    print(f"  KVM          : {'yes' if kvm else 'no (TCG emulation)'}")
-    print(f"  Timeout/phase: {timeout}s")
-    print(f"  UEFI NVRAM   : {vars_fd}")
-    print()
-    print("[Step 0] Create 16 GiB qcow2 disk:")
-    print(f"  {shlex.join(disk_cmd)}")
-    print()
-    print("[Phase 1] Boot ISO + attached virtio qcow2 disk (capture serial log + screenshots):")
-    print(f"  {shlex.join(phase1_cmd)}")
-    print()
-    print("[Phase 2] Boot strictly from installed qcow2 disk (NO ISO attached):")
-    print(f"  {shlex.join(phase2_cmd)}")
+def boot_live(g):
+    """Start the first entry of the boot menu, like everybody, and wait for the live desktop."""
+    chosen, end = False, time.time() + 600
+    while time.time() < end:
+        if not chosen and bt.grub_menu_visible(*g.frame()):
+            g.key("ret")
+            chosen = True
+            time.sleep(60)
+        if chosen:
+            # This works once the desktop is there; the console answers a moment later.
+            g.key("alt-f2", 2.5)
+            g.type("sudo systemctl start serial-getty@ttyS0")
+            g.key("ret", 5)
+            if "login:" in g.serial.text:
+                g.park()
+                g.shot("00-live-desktop", g.settle(120, quiet=5))
+                return
+            g.key("esc")
+            time.sleep(15)
+        time.sleep(1)
+    raise RuntimeError("the live desktop did not start" if chosen else "no GRUB menu")
 
 
-def parse_args(argv=None):
-    ap = argparse.ArgumentParser(
-        description="Automated two-phase QEMU install and disk-boot harness for CiorbaOS."
-    )
-    ap.add_argument("--iso", required=True, help="Path to the CiorbaOS ISO image")
-    ap.add_argument("--disk", required=True, help="Path to the 16 GiB qcow2 disk image to create and test")
-    ap.add_argument("--arch", choices=("amd64", "arm64"), default="amd64", help="Target architecture (default: amd64)")
-    ap.add_argument("--out", default="install-test-out", help="Directory for serial logs and PNG screenshots")
-    ap.add_argument(
-        "--timeout",
-        type=int,
-        default=0,
-        help="Per-phase timeout in seconds (default: 420 with KVM, 1500 amd64 TCG, 2400 arm64 TCG)",
-    )
-    ap.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print the disk creation and Phase 1 / Phase 2 QEMU commands without requiring QEMU",
-    )
-    return ap.parse_args(argv)
+def patch_live(serial):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        for name in LIVE_FILES:
+            tar.add(os.path.join(OVERLAY, name), name)
+        for name in ("calamares", "kb"):
+            with tempfile.NamedTemporaryFile(suffix=".qm") as qm:
+                subprocess.run(["/usr/lib/qt5/bin/lrelease", "-silent", f"{BUILD}/installer/{name}_ro.ts", "-qm", qm.name],
+                               check=True)
+                os.chmod(qm.name, 0o644)
+                tar.add(qm.name, f"usr/share/calamares/lang/{name}_ro.qm")
+    serial.put(data.getvalue(), "/tmp/live.tgz")
+    with open(f"{BUILD}/packages.list", encoding="utf-8") as f:
+        qml = " ".join(re.findall(r"^qml-module-\S+", f.read(), re.M))
+    with open(f"{BUILD}/chroot/setup.sh", encoding="utf-8") as f:
+        casper = re.search(r"^sed .* /sbin/casper-stop$", f.read(), re.M)[0]
+    # apt also runs rebrand.sh, which merges the translations
+    code, text = serial.run("tar -xzf /tmp/live.tgz -C / --no-same-owner && rm /tmp/live.tgz && " + casper +
+                            f" && apt-get -q update >/tmp/apt.log 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get -q -y "
+                            f"install --no-install-recommends {qml} >>/tmp/apt.log 2>&1 || (tail -5 /tmp/apt.log; false)", 400)
+    if code:
+        raise RuntimeError("could not patch the live system: " + text)
 
 
-def main(argv=None):
-    args = parse_args(argv)
-    kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
-    timeout = args.timeout or (420 if kvm else (2400 if args.arch == "arm64" else 1500))
+def install(g, scenario, patch):
+    boot_live(g)
+    g.serial.login(LIVE_USER, "")
+    if patch:
+        patch_live(g.serial)
+    g.serial.run("pkill -f /usr/bin/ciorba-welcome")
+    before = g.settle(20)
+    g.key("alt-f2", 2.5)
+    g.type("ciorba-installer")
+    g.key("ret", 1)
+    g.park()
+    g.wait_change(before, 0.1, 90)
+    time.sleep(10)   # the welcome page checks the network first
+    frame = g.settle(60)
+    left, top, _ = page(frame)
 
-    disk_cmd = disk_create_cmd(args.disk)
+    def forward(name, key="alt-u"):
+        nonlocal frame
+        g.shot(name, g.settle(10))
+        g.key(key, 1)
+        g.park()
+        try:
+            g.wait_change(frame, 0.005, 60)
+        except RuntimeError:
+            g.shot(name + "-stuck")
+            raise RuntimeError(f"the installer did not leave the page {name}") from None
+        frame = g.settle(45)
 
-    if args.dry_run:
-        preview_tmp = os.path.join(tempfile.gettempdir(), "ciorba-install-test-dryrun")
-        vars_fd = os.path.join(preview_tmp, "vars.fd")
-        phase1_serial = os.path.join(args.out, "phase1-serial.log")
-        phase2_serial = os.path.join(args.out, "phase2-serial.log")
-        phase1_mon = os.path.join(preview_tmp, "phase1-mon.sock")
-        phase2_mon = os.path.join(preview_tmp, "phase2-mon.sock")
-        phase1_cmd = build_qemu_cmd(args.arch, args.disk, vars_fd, phase1_serial, phase1_mon, kvm, iso=args.iso)
-        phase2_cmd = build_qemu_cmd(args.arch, args.disk, vars_fd, phase2_serial, phase2_mon, kvm, iso=None)
-        print_dry_run_plan(args, kvm, timeout, disk_cmd, phase1_cmd, phase2_cmd, vars_fd)
-        return 0
+    for name in ("01-welcome", "02-locale", "03-keyboard"):
+        forward(name)
+    for offset in (78, 64, 92, 50):   # "Șterge discul"; all above the row for manual partitioning
+        g.click(left + 16, top + offset)
+        g.park()
+        time.sleep(3)
+        if changed(frame, g.frame()) >= 0.004:
+            break
+    else:
+        raise RuntimeError("could not select the erase option on the partition page")
+    frame = g.settle(20)
+    forward("04-partition")
 
-    qemu_bin = "qemu-system-aarch64" if args.arch == "arm64" else "qemu-system-x86_64"
-    for tool in ("qemu-img", qemu_bin):
-        if shutil.which(tool) is None:
-            print(f"ERROR: Required tool not found on PATH: {tool}", file=sys.stderr)
-            return 2
+    g.click(left + 109, top + 60)
+    g.type(USER)
+    for x in (109, 315):
+        g.click(left + x, top + 288)
+        g.type(PASSWORD)
+    if scenario["autologin"]:
+        g.click(left + 16, autologin_box(g.frame(), left, top))
+    g.park()
+    frame = g.settle(20)
+    forward("05-users")
+    forward("06-presets")
+    if scenario["add"]:
+        g.click(left + 162, top + 129)
+        g.park()
+        frame = g.settle(20)
+    forward("07-desktops")
+    if scenario["app"]:
+        g.click(left + 162, top + 429)
+        g.park()
+        frame = g.settle(20)
+    forward("08-apps")
 
-    if not os.path.isfile(args.iso):
-        print(f"ERROR: ISO file not found: {args.iso}", file=sys.stderr)
-        return 2
-
-    code_fd, vars_src = firmware_paths(args.arch)
-    for fw in (code_fd, vars_src):
-        if not os.path.isfile(fw):
-            print(f"ERROR: Required UEFI firmware file not found: {fw}", file=sys.stderr)
-            return 2
-
-    os.makedirs(args.out, exist_ok=True)
-    disk_dir = os.path.dirname(os.path.abspath(args.disk))
-    if disk_dir:
-        os.makedirs(disk_dir, exist_ok=True)
-
-    print(f"[setup] Creating 16 GiB qcow2 disk at {args.disk}")
-    print(f"[setup] Command: {shlex.join(disk_cmd)}")
-    res = subprocess.run(disk_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print(f"ERROR: qemu-img create failed (exit {res.returncode}): {res.stderr.strip()}", file=sys.stderr)
-        return 2
-
-    tmp_dir = tempfile.mkdtemp(prefix="ciorba-install-")
+    g.shot("09-summary", frame)
+    left, _, bottom = page(frame)
+    g.click(left + 648, bottom - 24)
+    g.wait_change(frame, 0.003, 20)
+    g.shot("10-confirm", g.settle(10))
+    g.key("ret", 1)
+    g.park()
+    started = time.time()
+    _, log = g.serial.run("ls /root/.cache/calamares/session.log /home/*/.cache/calamares/session.log 2>/dev/null | head -1")
+    if not log:
+        raise RuntimeError("Calamares has no session.log")
+    # The exec phase is over once nothing below Calamares runs and its log has the last job (umount) or a failure.
+    shots = 0
+    while True:
+        spent = time.time() - started
+        if spent > shots * 60:
+            g.shot(f"11-install-{shots:02d}min")
+            shots += 1
+        _, state = g.serial.run(f"grep -aE 'Starting job|Installation failed' {log} | tail -1; "
+                                "pgrep -x calamares >/dev/null && echo runs")
+        if not state.endswith("runs"):
+            raise RuntimeError("Calamares is gone during the installation")
+        if re.search(r"Installation failed|\(\s*(\d+)\s*/\s*\1\s*\)", state):
+            break
+        if spent > 2700:
+            raise RuntimeError(f"the installation is not over after 45 minutes; it is at: {state}")
+        time.sleep(5)
+    time.sleep(15)
+    print(f"    installation took {time.time() - started:.0f}s; last job: {state}")
+    seen = g.shot("12-finished-untouched", g.settle(30))
+    g.move(WIDTH // 2, 4)
+    g.park()
+    frame = g.settle(30)
+    if changed(seen, frame) > 0.05:   # a screensaver had covered the installer
+        g.shot("12-finished", frame)
+    for name, command in (("calamares-session.log", f"base64 {log}"),
+                          ("disk-after-install.txt", "(lsblk -f; free -m; df -h / /cdrom) | base64")):
+        with open(os.path.join(g.out, name), "wb") as f:
+            f.write(base64.b64decode(g.serial.run(command, 300)[1]))
+    if "Installation failed" in state:
+        raise RuntimeError("Calamares says that the installation failed (12-finished.png, calamares-session.log)")
+    # "Repornește acum" is ticked: the last button restarts, and QEMU leaves instead (-no-reboot).
+    left, _, bottom = page(frame)
+    g.click(left + 775, bottom - 24)
     try:
-        vars_fd = os.path.join(tmp_dir, "vars.fd")
-        shutil.copyfile(vars_src, vars_fd)
+        time.sleep(20)
+        g.shot("13-restart")
+    except RuntimeError:
+        pass
+    for _ in range(40):
+        try:
+            g.proc.wait(5)
+            break
+        except subprocess.TimeoutExpired:
+            g.key("ret")   # casper: "remove the installation medium, then press ENTER"
+    else:
+        g.shot("14-no-restart")
+        raise RuntimeError("the computer did not restart from the last page")
 
-        phase1_serial = os.path.join(args.out, "phase1-serial.log")
-        phase1_mon = os.path.join(tmp_dir, "phase1-mon.sock")
-        phase1_cmd = build_qemu_cmd(args.arch, args.disk, vars_fd, phase1_serial, phase1_mon, kvm, iso=args.iso)
-        p1_ok, p1_reason = run_phase(
-            "phase1",
-            phase1_cmd,
-            phase1_serial,
-            phase1_mon,
-            args.out,
-            tmp_dir,
-            timeout,
-            select_serial_grub=True,
-        )
-        if not p1_ok:
-            print(f"[summary] FAIL in Phase 1 (ISO + virtio disk boot): {p1_reason}", file=sys.stderr)
-            return 1
 
-        phase2_serial = os.path.join(args.out, "phase2-serial.log")
-        phase2_mon = os.path.join(tmp_dir, "phase2-mon.sock")
-        phase2_cmd = build_qemu_cmd(args.arch, args.disk, vars_fd, phase2_serial, phase2_mon, kvm, iso=None)
-        p2_ok, p2_reason = run_phase(
-            "phase2",
-            phase2_cmd,
-            phase2_serial,
-            phase2_mon,
-            args.out,
-            tmp_dir,
-            timeout,
-            select_serial_grub=False,
-        )
-        if not p2_ok:
-            print(f"[summary] FAIL in Phase 2 (installed qcow2 disk boot, no ISO): {p2_reason}", file=sys.stderr)
-            return 1
+def check(g, scenario):
+    """Boot the installed disk and return the lines of install-check.sh."""
+    edition = scenario["edition"]
+    desktops = [edition] + ([{"bors": "polonic", "polonic": "bors"}[edition]] if scenario["add"] else [])
+    start = time.time()
+    first = g.frame()
+    try:
+        g.wait_change(first, 0.02, 60)
+        time.sleep(4)
+        g.shot("20-boot")
+    except RuntimeError:
+        pass
+    time.sleep(75)
+    g.park()
+    screen = g.shot("21-first-screen", g.settle(120, quiet=5))
+    if bt.near_black(*screen):
+        raise RuntimeError("the installed system shows only a black screen (21-first-screen.png)")
+    g.key("ctrl-alt-f3", 4)
+    g.type(USER)
+    g.key("ret", 3)
+    g.type(PASSWORD)
+    g.key("ret", 5)
+    g.type("sudo systemctl start serial-getty@ttyS0")
+    g.key("ret", 3)
+    g.type(PASSWORD)
+    g.key("ret", 5)
+    g.shot("22-text-console")
+    g.type("exit")
+    g.key("ret", 1)
+    g.serial.login(USER, PASSWORD)
+    with open(os.path.join(HERE, "install-check.sh"), "rb") as f:
+        g.serial.put(f.read(), "/run/install-check.sh")
 
-        print("[summary] PASS: Phase 1 (ISO + disk) and Phase 2 (disk-only boot) succeeded")
+    def script(arguments, timeout):
+        return g.serial.run("bash /run/install-check.sh " + arguments, timeout)[1].splitlines()
+
+    lines = [f"INFO text login after {time.time() - start:.0f}s"]
+    lines += script(f"boot {edition} '{' '.join(desktops)}' {'yes' if scenario['autologin'] else 'no'} "
+                    f"'{'gufw' if scenario['app'] else ''}'", 900)
+    # Back to the login screen or the desktop.
+    g.serial.run("for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do "
+                 "loginctl show-session $s -p Type --value | grep -qE 'x11|wayland' && "
+                 "chvt $(loginctl show-session $s -p VTNr --value); done")
+    time.sleep(5)
+    if not scenario["autologin"]:
+        g.shot("23-login-screen", g.settle(30))
+        if "bors" in desktops:   # GDM: the user is preselected, Enter asks for the password
+            g.key("ret", 4)
+            g.shot("24-login-password")
+        g.type(PASSWORD)
+        g.key("ret", 1)
+        time.sleep(50)
+    g.park()
+    g.shot("25-desktop", g.settle(120, quiet=5))
+    lines += script(f"session {edition}", 200)
+    g.shot("26-empty-desktop", g.settle(30))
+    with open(os.path.join(g.out, "journal-warnings.txt"), "wb") as f:
+        f.write(base64.b64decode(g.serial.run("journalctl -b -p warning --no-pager | tail -c 200000 | base64", 120)[1]))
+    return lines
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--iso", required=True)
+    ap.add_argument("--scenario", choices=list(SCENARIOS), required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--patch-live", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="print both QEMU commands and stop")
+    a = ap.parse_args()
+    scenario = SCENARIOS[a.scenario]
+    os.makedirs(a.out, exist_ok=True)
+    report = []
+    with tempfile.TemporaryDirectory(prefix="ciorba-install-") as tmp:
+        # The image grows to about 15 GB; keep it beside the ISO, /tmp may be small.
+        disk = os.path.join(os.path.dirname(os.path.abspath(a.iso)), "install-disk.qcow2")
+        if not a.dry_run:
+            subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "40G"], check=True)
+        for phase, iso in (("install", a.iso), ("check", None)):
+            cmd, kvm = qemu_cmd(iso, scenario, tmp, disk, os.path.join(a.out, f"serial-{phase}.log"))
+            print(f"--- {phase} ({a.scenario}, KVM={'yes' if kvm else 'NO'})\n   ", " ".join(cmd), flush=True)
+            if a.dry_run:
+                continue
+            g = Guest(cmd, tmp, a.out)
+            try:
+                if iso:
+                    install(g, scenario, a.patch_live)
+                    report.append("OK installed and restarted")
+                else:
+                    report += check(g, scenario)
+            except Exception as e:
+                report.append(f"FAIL {phase}: {e}")
+                try:
+                    g.shot(f"fail-{phase}")
+                except Exception:
+                    pass
+                break
+            finally:
+                g.stop()
+    if a.dry_run:
         return 0
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+    text = "\n".join(report) + "\n"
+    with open(os.path.join(a.out, "report.txt"), "w") as f:
+        f.write(text)
+    print(text)
+    return 1 if any(line.startswith("FAIL") for line in report) else 0
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)
     sys.exit(main())

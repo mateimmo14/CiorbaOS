@@ -64,7 +64,8 @@ python3 -I tests/dex-test.py               # ciorba_dex: offline glossary, dexon
 python3 -I tests/display-manager-test.py   # set-display-manager and set-default-avatar on fake roots (every dpkg case)
 python3 -I tests/diag-test.py              # ciorba_diag and ciorba-info diagnostics
 python3 -I tests/hardware-test.py          # fingerprint support and the battery charge limit (packaging checks too)
-python3 -I tests/image-build-test.py       # build/stages/40-customize.sh for both editions, with stand-ins for mount, chroot, dpkg-deb (needs bash)
+python3 -I tests/image-build-test.py       # build/stages/40-customize.sh for both editions, with stand-ins for mount, chroot, dpkg-deb, lrelease (needs bash)
+python3 -I tests/install-test-test.py      # build/ci/install-test.py without a virtual machine: scenarios, pages, screen geometry (needs bash)
 python3 -I tests/look-followers-test.py    # GTK3 block, kitty palette, dock dot colour (compared with look-logic.js when node is there)
 python3 -I tests/package-lists-test.py     # build/packages*.list: common + bors equals the old Bors list, no duplicates
 python3 -I tests/packages-test.py          # which package owns which file (build/updates/packages.py), exclude lists (no dpkg)
