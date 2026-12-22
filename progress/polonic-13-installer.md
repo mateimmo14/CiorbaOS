@@ -22,3 +22,5 @@ Status: main part committed; follow-ups in progress (login manager check against
 
 ## Untested
 QML page and slideshow, real apt/dpkg (including the clean-up after a failure), any real installation.
+
+Follow-ups: login manager check done; store-helper desktop-install written and shared by the installer job. Next: Bun venit, tests, preset text.
