@@ -2,3 +2,6 @@
 Status: started. Reading design sections 1, 11, 12 and the code.
 Files: README.md, AGENTS.md, tests/README.md, docs/CUSTOMIZING.md
 Next: read the design and notes, then edit each file.
+Facts gathered (code wins): ISO names ciorbaos[-polonic]-<ver>-<arch>.iso; /etc/ciorba/edition (missing = bors); /usr/share/ciorba/desktops/<id>/ (packages.list + session .deb of the other edition); Polonic names in rename-apps.py POLONIC dict (Settings = Condimente, generic Setări de sistem, same as Bors); Polonic Oala = xfce4-terminal; update-notify uses 24 h cooldown (design said 6 h: code wins); CUSTOMIZING recipes section WRONG: user recipes are Gusturi look presets (name, description, look, accent, layout), read by Gusturi only, not ciorba-zilei; screensavers/Animații are Bors-only.
+Tests: all tests/*.py listed; macOS python3 -I run: 0 fail except gi/yaml-needing ones; gauge-logic.test.mjs reads /proc/stat (Linux only).
+Next: edit tests/README.md, then CUSTOMIZING, README, AGENTS.
