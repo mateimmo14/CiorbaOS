@@ -213,7 +213,7 @@ class Serial:
             elif tail.endswith("$"):
                 start = len(self.text)
                 self.send("sudo -k; LC_ALL=C sudo -p 'sudo-pw:' bash --norc\n")
-                if self.wait(r"\nsudo-pw:", start, 6):
+                if self.wait(r"[\r\n]sudo-pw:", start, 6):
                     self.send(password + "\n")
                 time.sleep(3)
         if not root:
