@@ -17,3 +17,4 @@ Third run stopped on a test bug (fixed). Two rehearsal runs on the old ISOs to t
 ## Install test, evening of 2026-12-22
 All five scenarios passed on build 51090105559 without patches (runs 51099113001, 51099121394, 51099849955, 51099858497, 51099866026). They missed accounts-daemon.service failing once at boot and recovering (seen in 51099866026).
 Now install-test.py fails on any system unit that failed since the start (journal of PID 1), saves the full journal of every start, and restarts the installed disk 5 times in the scenarios bors and polonic-autologin. In the main tree uncommitted and on ci/install-test. Not run yet: waits for the final build number. Dispatch: install-test.yml, --ref ci/install-test, scenario=all, run_id=<build>.
+Install test now also fails on systemd ordering cycles (all five earlier runs had one from mnt-hgfs.mount). Waiting for the ISOs of build 51107404420, then scenario=all runs on them from ci/install-test.
